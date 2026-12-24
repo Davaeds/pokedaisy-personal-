@@ -302,7 +302,7 @@ object CompanionSkins {
             label = Color(0xFF414141),
             labelShadow = Color(0xFFB2B2B2),
             value = Color(0xFFFB3820),
-            valueShadow = Color(0xFFE39A92),
+            valueShadow = Color(0xFFF6D3CE),
             tabSelectedFill = Color(0xFFFBFBFB),
             tabIdleFill = Color(0xFFD3DBDB),
             onBackdrop = Color(0xFFFBFBFB),
@@ -478,7 +478,7 @@ object CompanionSkins {
             label = Color(0xFF636363),
             labelShadow = Color(0xFFD6D6CE),
             value = Color(0xFFCB0707),
-            valueShadow = Color(0xFFE0A564),
+            valueShadow = Color(0xFFF7D9D3),
             tabSelectedFill = Color(0xFFFFFFCE),
             tabIdleFill = Color(0xFFEFE7AD),
             onBackdrop = Color(0xFFFFFFFF),
@@ -495,7 +495,7 @@ object CompanionSkins {
             buttonTop = Color(0xE0FFFFFF), buttonLow = Color(0xE0EFE7AD),
             buttonLayers = listOf(Color(0xFF6B6B6B) to 1, Color(0xFFD6B552) to 1),
             text = Color(0xFF383838), shadow = Color(0xFFD6D6CE),
-            accent = Color(0xFFCB0707), accentShadow = Color(0xFFE0A564), onAccent = Color.White,
+            accent = Color(0xFFCB0707), accentShadow = Color(0xFFF7D9D3), onAccent = Color.White,
             muted = Color(0xFF4E4E56),
             cell = Color(0x1F6B5A20), cellOn = Color(0x66F7CE73), divider = Color(0xFFEFE7AD),
             selected = Color(0xFFD83020),
@@ -553,7 +553,7 @@ object CompanionSkins {
             label = Color(0xFF202020),
             labelShadow = Color(0xFFD6D6CE),
             value = Color(0xFFE03018),
-            valueShadow = Color(0xFFF8B8A0),
+            valueShadow = Color(0xFFF9D8CC),
             tabSelectedFill = fill,
             tabIdleFill = band,
             onBackdrop = Color(0xFFFFFFFF),
@@ -584,7 +584,7 @@ object CompanionSkins {
     fun forGame(game: GameKind?, headerCode: String = romHeaderCode): CompanionSkin = when (game) {
         GameKind.POKEMON_X, GameKind.POKEMON_Y -> POKEMON_XY
         GameKind.POKEMON_OMEGA_RUBY, GameKind.POKEMON_ALPHA_SAPPHIRE -> POKEMON_ORAS
-        GameKind.POKEMON_SUN, GameKind.POKEMON_MOON -> POKEMON_SM
+        GameKind.POKEMON_SUN, GameKind.POKEMON_MOON, GameKind.POKEMON_ULTRA_SUN, GameKind.POKEMON_ULTRA_MOON -> POKEMON_SM
         GameKind.HEARTGOLD, GameKind.SOULSILVER -> HEARTGOLD
         // Battle Revolution runs as PLATINUM (its names and moves) but wears its own Wii menus.
         GameKind.PLATINUM -> if (com.pokedaisy.app.companion.data.battleRevolution) BATTLE_REVOLUTION else PLATINUM
@@ -683,7 +683,7 @@ object CompanionSkins {
         gradientFaces = true,
         radiusScale = 2.2f,
         frameScale = 0.4f,
-        dropShadow = Color(0x2E1B2A55),
+        dropShadow = Color(0x141B2A55),
         colors = SkinColors(
             titleLayers = listOf(Color(0xFFD5DCEA) to 1),
             titleFill = Color(0xFFFFFFFF),
@@ -700,7 +700,7 @@ object CompanionSkins {
             tabIdleFill = Color(0xFFFFFFFF),
             onBackdrop = Color(0xFF232B40),
             onBackdropShadow = Color.Transparent,
-            muted = Color(0xFF7A8399),
+            muted = Color(0xFF5F6980),
             mutedShadow = Color.Transparent,
             divider = Color(0xFFE3E8F1),
             frameDark = Color(0xFFC6CFDF),

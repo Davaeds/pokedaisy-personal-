@@ -17,6 +17,8 @@ enum class SharedSetting {
     GAME_VOLUME,
     MUTE_GAME,
     ONE_TAP_MOVES,
+    BATTLE_COACH,
+    HINTS_ON_GAME,
     BATTLE_INFO,
     BATTLE_STYLE,
     BATTLE_VIEW,
@@ -61,8 +63,11 @@ enum class SharedSetting {
     DAY_AND_NIGHT,
     SHINY_ODDS,
     SHINY_ALERT,
+    UNCAUGHT_ALERT,
     LOW_HP_BEEP,
     FIELD_POISON,
+    ALWAYS_CATCH,
+    EASY_FISHING,
     NUZLOCKE,
     FLY_STYLE,
     FLIGHT_AREA,
@@ -74,6 +79,11 @@ enum class SharedSetting {
     RIDE_ON,
     AUTO_REFILL,
     POKEMON_PICTURES,
+    // LOOK's rows (1.7.0's look batch, FlaggedFeatures.modernLook): pure shared state, so an iPad shows them too.
+    VIEW,
+    IN_GAME,
+    FONT_TYPE,
+    FONT_SIZE,
     // Rows given an id for per-game settings (GameSettings.kt); the Android companion's alone so far ([ANDROID_ONLY]).
     FF_MODE,
     FF_MUSIC,
@@ -81,23 +91,44 @@ enum class SharedSetting {
     RUNNING_SHOES,
     DS_CORE,
     DS_RESOLUTION,
+    N3DS_RESOLUTION,
+    N3DS_CORE,
     DS_CPU_BOOST,
+    DS_SMOOTH,
+    BATTLE_ZOOM,
     DS_LAYOUT,
     HIDE_BATTLE_MENU,
     QUICK_HATCH,
+    UNDO_TURN,
     /** SETTINGS FOR: ALL GAMES / THIS GAME. */
-    SETTINGS_FOR;
+    SETTINGS_FOR,
+    CUSTOMIZE,
+    // Rows both hosts run that iOS showed only once they had an id (its shownRows is by id).
+    WILD_PIN,
+    LEVEL_UP_ALL,
+    SPOILERS,
+    HOME_TAB,
+    CHALLENGE_ICONS,
+    ACHIEVEMENT_POPUPS,
+    PROGRESS_POPUPS,
+    ITEM_POPUPS,
+    TWEAKS,
+    SIDE_BARS,
+    DISCORD,
+    BUG_REPORT,
+    DETAILED_LOG;
 
     companion object {
         /** Rows only the Android companion draws: an iPad's SETTINGS (its shownRows) leaves them out as before. */
-        val ANDROID_ONLY = setOf(DS_CORE, HIDE_BATTLE_MENU)
+        val ANDROID_ONLY = setOf(DS_CORE, N3DS_CORE, HIDE_BATTLE_MENU)
 
         fun available(running: Boolean, cheats: Boolean, gba: Boolean): Set<SharedSetting> =
             entries.filterTo(mutableSetOf()) {
                 it !in ANDROID_ONLY && when (it) {
-                    GAME_SPEED, FF -> running
+                    // A running game's own: SPOILERS is per ROM, WILD PIN / LEVEL UP ALL act on the game.
+                    GAME_SPEED, FF, SPOILERS, WILD_PIN, LEVEL_UP_ALL -> running
                     CHEATS -> cheats
-                    BOSS_RETRY -> gba
+                    BOSS_RETRY, UNDO_TURN -> gba
                     else -> true
                 }
             }

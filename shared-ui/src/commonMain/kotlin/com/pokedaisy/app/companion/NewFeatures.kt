@@ -35,10 +35,13 @@ object NewFeatures {
     const val IOS_SAVE_COLLECTION = "ios_save_collection"
     const val IOS_DS_LAYOUT = "ios_ds_layout"
     const val IOS_DS_CPU_BOOST = "ios_ds_cpu_boost"
+    const val IOS_BATTLE_ZOOM = "ios_battle_zoom"
     const val IOS_DS_SAVE_TOOLS = "ios_ds_save_tools"
     const val IOS_PAL_PARK = "ios_pal_park"
     const val IOS_POKE_TRANSFER = "ios_poke_transfer"
     const val IOS_COOP = "ios_coop"
+    /** CRASH REPORTS on iPhone and iPad (IosCrashReports). */
+    const val IOS_CRASH_REPORTS = "ios_crash_reports"
     const val IOS_SCALEFX_SMOOTHING = "ios_scalefx_smoothing"
     const val IOS_DAY_NIGHT = "ios_day_night"
     const val IOS_SHINY_ODDS = "ios_shiny_odds"
@@ -47,6 +50,7 @@ object NewFeatures {
     const val IOS_SHINY_ALERT = "ios_shiny_alert"
     const val IOS_LAST_BALL = "ios_last_ball"
     const val IOS_BOSS_RETRY = "ios_boss_retry"
+    const val IOS_UNDO_TURN = "ios_undo_turn"
     const val IOS_LOW_HP_BEEP = "ios_low_hp_beep"
     const val IOS_FIELD_POISON = "ios_field_poison"
     const val IOS_NUZLOCKE = "ios_nuzlocke"
@@ -75,6 +79,13 @@ object NewFeatures {
     const val IOS_FLASH = "ios_flash"
     const val IOS_HEAL = "ios_heal"
     const val IOS_QUICK_MENU = "ios_quick_menu"
+    /** SETTINGS rows iOS shows since they got a SharedSetting id (WILD PIN, LEVEL UP ALL, SPOILERS, HOME TAB,
+     * CHALLENGE ICONS, the three POPUPS rows, TWEAKS, DISCORD): their shared ids had run out on iOS. */
+    const val IOS_SHOWN_SETTINGS = "ios_shown_settings"
+    /** SIDE BARS, drawn beside the game on iOS too. */
+    const val IOS_SIDE_BARS = "ios_side_bars"
+    /** The QUICK MENU's SOFT RESET on iPhone and iPad. */
+    const val IOS_QUICK_SOFT_RESET = "ios_quick_soft_reset"
     /** Shared registered-item transactions; BIKE / ROD also available on iOS. */
     const val REGISTERED_ITEMS = "registered_items"
 
@@ -151,19 +162,45 @@ object NewFeatures {
     const val REUSABLE_TMS = "reusable_tms"
     /** The POKéMON CENTER anywhere: the QUICK MENU's HEAL and the summary's CENTER (companion.data.PokemonCenter). */
     const val POKEMON_CENTER = "pokemon_center"
+    /** The POKéMON CENTER on the DS games (companion.data.DsCenter): HEAL and FORGET A MOVE; the other two have tags of their own. */
+    const val DS_CENTER = "ds_center"
+    /** The DS bag's TMs / HMs: USE teaches one (companion.data.DsTm). */
+    const val DS_TMS = "ds_tms"
+    /** The 3DS games' bag: USE, GIVE and the summary's TAKE (N3dsBag). */
+    const val N3DS_ITEMS = "n3ds_items"
+    /** The POKéMON CENTER in the 3DS games (N3dsParty). */
+    const val N3DS_CENTER = "n3ds_center"
+    /** QUICK HATCH in the 3DS games. */
+    const val N3DS_HATCH = "n3ds_hatch"
+    /** WILD ENCOUNTERS in the 3DS games (N3dsWild). */
+    const val N3DS_WILD = "n3ds_wild"
+    /** The DS games' POKéMON CENTER: RELEARN A MOVE picked on the companion (companion.data.DsCenter.relearn). */
+    const val DS_RELEARN = "ds_relearn"
+    /** The DS games' POKéMON CENTER: NICKNAME typed on the companion (companion.data.DsCenter.nickname). */
+    const val DS_NICKNAME = "ds_nickname"
     /** SETTINGS > EXP SHARE: the whole party gains EXP from a win (companion.data.ExpShare). */
     const val EXP_SHARE = "exp_share"
     /** SETTINGS > LEVEL CAP: no Pokémon past the next boss's top level (companion.data.LevelCap). */
     const val LEVEL_CAP = "level_cap"
     const val REPEL_REFILL = "repel_refill"
     const val SHINY_ALERT = "shiny_alert"
+    /** SETTINGS > UNCAUGHT ALERT: a wild foe the Pokédex hasn't caught is announced (companion.data.UncaughtAlert). */
+    const val UNCAUGHT_ALERT = "uncaught_alert"
     const val LAST_BALL = "last_ball"
+    /** SETTINGS > BATTLE COACH: the battle numbers on the BATTLE tab, apart from ONE-TAP MOVES (OneTapCoach.kt). */
+    const val BATTLE_COACH = "battle_coach"
+    /** SETTINGS > HINTS ON GAME: the moves' verdicts in the game's own move box (GameMoveHints.kt). */
+    const val HINTS_ON_GAME = "hints_on_game"
     /** SETTINGS > ITEM POPUPS: the OBTAINED card (ItemToast.kt). */
     const val ITEM_POPUPS = "item_popups"
     const val POKEMON_PICTURES = "pokemon_pictures"
     const val BOSS_RETRY = "boss_retry"
+    /** QUALITY OF LIFE > UNDO TURN (GameBattleUndo). */
+    const val UNDO_TURN = "undo_turn"
     const val LOW_HP_BEEP = "low_hp_beep"
     const val FIELD_POISON = "field_poison"
+    const val ALWAYS_CATCH = "always_catch"
+    const val EASY_FISHING = "easy_fishing"
     const val RUNNING_SHOES = "running_shoes"
     const val SETTINGS_LOOK = "settings_look"
     /** SETTINGS > NO HMS NEEDED: the field moves without a Pokémon that knows them (companion.data.HmFree). */
@@ -174,6 +211,10 @@ object NewFeatures {
     const val WILD_PIN = "wild_pin"
     /** SETTINGS > QUICK HATCH: an Egg hatches on the next step, from its summary (companion.data.QuickHatch). */
     const val QUICK_HATCH = "quick_hatch"
+    /** QUICK HATCH on Gold, Silver and Crystal (GbField's hatchSoon: the Egg's cycles and wStepCount). */
+    const val QUICK_HATCH_GEN2 = "quick_hatch_gen2"
+    /** The bag's GIVE (and the summary's TAKE) on Gold, Silver and Crystal (Gen2ItemCalls.give). */
+    const val GIVE_GEN2 = "give_gen2"
     /** SETTINGS > QUALITY OF LIFE > LEVEL UP ALL: the party and PC brought up to one level (companion.data.LevelUpAll). */
     const val LEVEL_UP_ALL = "level_up_all"
 
@@ -184,6 +225,8 @@ object NewFeatures {
     const val MENU_SOUNDS = "menu_sounds"
     /** SHINY ODDS counting starters and gifts too, in the retail GBA games (ShinyOdds.GiftWatch). */
     const val SHINY_ODDS_GIFTS = "shiny_odds_gifts"
+    /** SHINY ODDS' longer list, down to 1 in 1 (CompanionSettingsScreen). */
+    const val MORE_SHINY_ODDS = "more_shiny_odds"
 
     /** SETTINGS > SHADERS > UNLIT SCREEN: the GBA's screen with no light of its own (ScreenShaders.UNLIT). */
     const val UNLIT_SCREEN = "unlit_screen"
@@ -207,6 +250,14 @@ object NewFeatures {
     const val RA_PROXY = "ra_proxy"
     /** SETTINGS > DS TOUCH SCREEN: a DS game's touch screen stretched over the second display. */
     const val DS_TOUCH_FILL = "ds_touch_fill"
+    /** SETTINGS > DS TOUCH SCREEN's TOP / MIDDLE / BOTTOM (DsTouchPlace, 1.7.2). */
+    const val DS_TOUCH_PLACE = "ds_touch_place"
+    /** SETTINGS > ROTATION on one screen (GameRotation, 1.7.2). */
+    const val GAME_ROTATION = "game_rotation"
+    /** HUD > SHOW > HEAL (1.7.2). */
+    const val HUD_HEAL = "hud_heal"
+    /** COMPANION > GUIDE HINTS (1.7.2). */
+    const val GUIDE_HINTS = "guide_hints"
 
     /** SETTINGS > PLAYER LOOK: play as another game's hero (companion.data.PlayerLook). */
     const val PLAYER_LOOK = "player_look"
@@ -237,12 +288,24 @@ object NewFeatures {
 
     /** SETTINGS > DS RESOLUTION: a DS game's 3D drawn at 2x to 8x on the GPU (nds/pk_nds_gl.h). */
     const val DS_RESOLUTION = "ds_resolution"
+    /** SETTINGS > 3DS RESOLUTION: a 3DS game drawn at 1x to 5x the console's own (Azahar's resolution factor). */
+    const val N3DS_RESOLUTION = "n3ds_resolution"
     const val DS_CPU_BOOST = "ds_cpu_boost"
+    /** SETTINGS > DS 60 FPS: the DS games' 30 fps 3D with in-between scenes (nds/pk_nds_smooth.cpp). */
+    const val DS_SMOOTH = "ds_smooth"
+
+    /** SETTINGS > BATTLE ZOOM: a battle's 3D further back, its boxes kept (DS Gen 5 on melonDS, 3DS games). */
+    const val BATTLE_ZOOM = "battle_zoom"
+
+    /** SETTINGS > ASPECT's EXPAND on a 3DS game: the top screen widened to the screen (video_core/pk_wide.h). */
+    const val N3DS_EXPAND = "n3ds_expand"
 
     /** SETTINGS > DS CORE: DSperate, a second DS emulator for weak devices (companion.DsCore). */
     const val DS_CORE = "ds_core"
     /** SETTINGS > DS CORE's BANANADS: BananaOS's DS emulator as a third core (companion.DsCore). */
     const val DS_CORE_BANANADS = "ds_core_bananads"
+    /** 3DS CORE: Azahar RF, a second 3DS core for Adreno GPUs (1.7.2). */
+    const val N3DS_CORE_RF = "n3ds_core_rf"
 
     /** Settings > APP > BETA UPDATES: the in-app updater offers betas and release candidates too (AppUpdater). */
     const val BETA_UPDATES = "beta_updates"
@@ -271,6 +334,8 @@ object NewFeatures {
 
     /** Settings > LIBRARY > PATCH A ROM and the library's + menu: a .bps patch applied to a ROM the library has (RomPatchFlow). */
     const val ROM_PATCH = "rom_patch"
+    /** TOOLS > RANDOMIZE: a shuffled new game made from one of the player's own carts (RomRandomizeFlow). */
+    const val RANDOMIZER = "randomizer"
     /** Settings > TOOLS > LINK PLAY (and a GBA game's library menu): two to four GBA games on one link cable (LinkActivity). */
     const val LINK_PLAY = "link_play"
     /** TOOLS > SAVE EDITOR / TRADE SAVES and a game's library menu > SAVE EDITOR: the save editor, out from behind its flag. */
@@ -298,6 +363,11 @@ object NewFeatures {
     const val QUICK_TURBO = "quick_turbo"
     /** The QUICK MENU's SOFT RESET tile (the SOFT RESET hotkey's, asked first): a touch or Steam Deck player's way. */
     const val QUICK_SOFT_RESET = "quick_soft_reset"
+    /** The Game Boy games' POKéMON CENTER (HEAL THE PARTY, FORGET A MOVE: companion.data.GbCenter) on the summary and the
+     * QUICK MENU's HEAL. */
+    const val GB_CENTER = "gb_center"
+    /** The Game Boy games' QUICK MENU REPEL / BIKE / ROD and AUTO REFILL, through their bag USE. */
+    const val GB_QUICK_ITEMS = "gb_quick_items"
     /** SHINY HUNT's OPTIONS > STEP: + and - count 2 to 6 at a time. */
     const val HUNT_STEP = "hunt_step"
 
@@ -343,16 +413,22 @@ object NewFeatures {
     const val SPOILER_FREE = "spoiler_free"
     /** Settings > FOLDERS > SAVE STATES: a folder of the player's own, the states listed by game with their pictures. */
     const val STATES_FOLDER = "states_folder"
+    /** Settings > FOLDERS > 3DS DATA: the 3DS games' folder (saves, SD card) where the player picks, Azahar's own included. */
+    const val N3DS_FOLDER = "n3ds_folder"
     /** Settings > SUPPORTED ONLY: the library without the games the companion can't read. */
     const val SUPPORTED_ONLY = "supported_only"
     /** Settings > LIBRARY > GAME KITS (docs/plans/game-kits.md; FeatureFlags.gameKits). */
     const val GAME_KITS = "game_kits"
+    /** GAME KITS' OFFICIAL KITS list with GET (TOOLS > GAME KITS, Settings > LIBRARY > GAME KITS) and a game's INFO offering its kit. */
+    const val KIT_DOWNLOADS = "kit_downloads"
     /** SETTINGS > INSTANT TEXT: a text box's words at once (companion.data.InstantText). */
     const val INSTANT_TEXT = "instant_text"
     /** SETTINGS > LOOK AROUND: EXPAND's right stick switched off. */
     const val LOOK_AROUND = "look_around"
     /** SETTINGS > EXPAND MENUS: menu screens wide again (off: plain bars beside them, the default since 1.7.0). */
     const val EXPAND_MENUS = "expand_menus"
+    /** SETTINGS > AUTO ZOOM: one row per kind of screen (text, menus, battles, other), each 1x / KEEP ZOOM / NO EXPAND. */
+    const val AUTO_ZOOM_SCREENS = "auto_zoom_screens"
     /** SETTINGS > BATTLE STYLE: the Gen 5 battle buttons (companion.ui.BattleControlsGen5). */
     const val BATTLE_STYLE = "battle_style"
     /** QUICK MENU > FLASH: the field move from the quick menu (companion.data.Flash); the QUICK MENU row carries it too. */
@@ -377,8 +453,15 @@ object NewFeatures {
     const val SIDE_BARS = "side_bars"
     /** The companion's HOME tab and SETTINGS > HOME TAB (docs/plans/companion-home.md). */
     const val HOME_TAB = "home_tab"
+
+    /** HOME's EDIT button and its shortcuts that run a QUICK MENU action. */
+    const val HOME_ACTIONS = "home_actions"
+    /** HUD > LAYOUT > WINGS: the game a size smaller, the party, the map and a battle's matchup in the room round it. */
+    const val HUD_WINGS = "hud_wings"
     /** SETTINGS > MAP OPENS ON (AreaMapChoice.mode): AREA map, region map or each place's own default. */
     const val MAP_OPENS_ON = "map_opens_on"
+    /** SETTINGS > MAP ITEMS (AreaMapChoice.items): item balls and hidden items on the AREA map and the minimap, off by default. */
+    const val MAP_ITEMS = "map_items"
     /** TAB BAR > SHOW AS: the companion's tabs as icons. */
     const val TAB_ICONS = "tab_icons"
     /** TAB BAR > POSITION / SIZE and the library's MENU BAR / MENU BAR SIZE. */
@@ -411,13 +494,35 @@ object NewFeatures {
     const val ZOOM_SETTING = "zoom_setting"
     /** TOUCH CONTROLS > VIBRATION as a switch with its STRENGTH under it (TouchHaptics). */
     const val TOUCH_VIBRATION = "touch_vibration"
+    /** TOUCH CONTROLS > 3DS GAMES: the circle pad on the touch controls (STICK / D-PAD / BOTH). */
+    const val TOUCH_STICK = "touch_stick"
     /** TOUCH CONTROLS' ZOOM / REWIND extras and X AND Y for GBA / Game Boy games. */
     const val TOUCH_MORE_BUTTONS = "touch_more_buttons"
     /** GAME LOOK: the companion and the HUD in each game's own look (CompanionSkins), and HUD > LOOK GAME. */
     const val GAME_LOOK = "game_look"
 
+    /** CLOUD SYNC > COVERS: each game's library cover beside its save on the website (cloud/CloudCovers.kt). */
+    const val CLOUD_COVERS = "cloud_covers"
+    /** CLOUD SYNC > LIVE VIEW: the game as it stands goes up while it's played, for the website's LIVE tab (cloud/CloudLive.kt). */
+    const val CLOUD_LIVE_VIEW = "cloud_live_view"
     /** SETTINGS > SEND A BUG REPORT: the app's log, the device and the settings to us, for a code (docs/plans/bug-reports.md). */
     const val BUG_REPORTS = "bug_reports"
+    /** SETTINGS > DETAILED LOG: the log of a bug report with what led up to it ([DetailedLog]). */
+    const val DETAILED_LOG = "detailed_log"
+    /** Library menu > EXPORT SAVE (and iOS TOOLS > EXPORT SAVE): copy a game's battery save out to Files / storage. */
+    const val EXPORT_SAVE = "export_save"
+
+    /** GAMEPLAY > GAME CLOCK / SEASON: the game's clock moved to a time of day and a season (companion.data.GameClock). */
+    const val GAME_CLOCK = "game_clock"
+
+    /** A Pokémon's summary: its DEX button (the entry, as a tap on it in the party column opens it). */
+    const val SUMMARY_DEX = "summary_dex"
+    /** DISPLAY OPTIONS > CAMERA NOTCH: the game kept clear of a phone's front camera. */
+    const val CAMERA_NOTCH = "camera_notch"
+    /** SETTINGS > SPEED ON SCREEN: the game's speed in its corner while it isn't 1x. */
+    const val SPEED_ON_SCREEN = "speed_on_screen"
+    /** HOTKEYS > EXPAND: flips ASPECT between EXPAND and ORIGINAL in a game. */
+    const val EXPAND_HOTKEY = "expand_hotkey"
 
     /** The iPad game loop now supports fast-forward and per-game speed. */
     const val IPAD_PLAYBACK = "ipad_playback"
@@ -432,7 +537,13 @@ object NewFeatures {
     const val IOS_SCENE_SPEEDS = "ios_scene_speeds"
     const val IOS_GAME_SCREEN = "ios_game_screen"
 
+    /** BATTLE HINTS' numbers: hits to faint the foe, who moves first and the BEST move, in INFO and BATTLE BUTTONS' move list. */
+    const val BATTLE_NUMBERS = "battle_numbers"
+
     val ALL = listOf(
+        UNCAUGHT_ALERT,
+        GB_CENTER,
+        GB_QUICK_ITEMS,
         IOS_BATTLE_BUTTONS,
         IOS_FIELD_HUD,
         IOS_SETUP_BUTTONS,
@@ -454,11 +565,13 @@ object NewFeatures {
         IOS_SAVE_COLLECTION,
         IOS_DS_LAYOUT,
         IOS_DS_CPU_BOOST,
+        IOS_BATTLE_ZOOM,
         IOS_DS_SAVE_TOOLS,
         IOS_PAL_PARK,
         IOS_POKE_TRANSFER,
         IOS_COOP,
-        IOS_SCREEN_EFFECTS, IOS_COMPANION_EFFECTS, IOS_GAME_SMOOTHING, IOS_XBR_SMOOTHING, IOS_SCALEFX_SMOOTHING, IOS_DAY_NIGHT, IOS_SHINY_ODDS, IOS_FLIGHT, IOS_FOLLOWER, IOS_PLAYER_LOOK, IOS_RIVAL_LOOK, IOS_TEXT_LOOK, IOS_RIDE_ON, IOS_POKEMON_COSTUMES, IOS_AUTO_REFILL, IOS_SHINY_ALERT, IOS_LAST_BALL, IOS_BOSS_RETRY, IOS_LOW_HP_BEEP, IOS_FIELD_POISON, IOS_NUZLOCKE,
+        IOS_CRASH_REPORTS,
+        IOS_SCREEN_EFFECTS, IOS_COMPANION_EFFECTS, IOS_GAME_SMOOTHING, IOS_XBR_SMOOTHING, IOS_SCALEFX_SMOOTHING, IOS_DAY_NIGHT, IOS_SHINY_ODDS, IOS_FLIGHT, IOS_FOLLOWER, IOS_PLAYER_LOOK, IOS_RIVAL_LOOK, IOS_TEXT_LOOK, IOS_RIDE_ON, IOS_POKEMON_COSTUMES, IOS_AUTO_REFILL, IOS_SHINY_ALERT, IOS_LAST_BALL, IOS_BOSS_RETRY, IOS_UNDO_TURN, IOS_LOW_HP_BEEP, IOS_FIELD_POISON, IOS_NUZLOCKE,
         IOS_CHEATS,
         IOS_FIELD_ITEMS,
         IOS_CLASSIC_FLY,
@@ -473,6 +586,8 @@ object NewFeatures {
         IOS_TRADE_EVOLUTION,
         IOS_GAMEPLAY_MODIFIERS,
         IOS_QUICK_MENU,
+        IOS_SHOWN_SETTINGS, IOS_SIDE_BARS,
+        IOS_QUICK_SOFT_RESET,
         REGISTERED_ITEMS,
         IOS_FIELD_OPTIONS,
         IOS_GAME_OPTIONS,
@@ -486,18 +601,19 @@ object NewFeatures {
         IPAD_PLAYBACK,
         HUD, BATTLE_BUTTONS, GAME_HOTKEYS, COMPANION_WINDOW, HUD_PC, QUICK_MENU, HUD_REPEL, SINGLE_SCREEN, MORE_TAB, TOUCH_CONTROLS,
         COMPANION_TAB, REUSABLE_TMS, SHINY_ODDS, UNLIT_SCREEN, LIGHT_COMPANION, X_COMPANION, PLAYER_LOOK, RIVAL_LOOK, TEXT_LOOK, DAY_NIGHT,
-        FOLLOWER, COMPANION_HOTKEY, NUZLOCKE, GBA_BUTTONS, DS_RESOLUTION, TIPS, ROMS_FOLDERS, SAVE_BACKUPS, BACKUPS_WHILE_PLAYING, AUTO_STATE, OTHER_VERSION, BUILT_IN_CHEATS, DISCORD, BOXES_TAB, BOX_TO_BOX,
-        GAME_VOLUME, ROM_PATCH, TRADE_EVOLUTIONS, LEVEL_UP_ALL, DS_LAYOUT, DS_CPU_BOOST, LINK_PLAY, BATTLE_FOCUS, THEMES, SAVE_TRADE, MENU_SOUNDS, SAVE_EDITOR_PLUS, RESET_CONTROLS, FOLD_LAYOUT, TABLETOP_CONTROLS, TOUCH_STYLES, TOUCH_SKINS,
-        AUDIO_EFFECTS, BATTLE_INFO, BATTLE_VIEW, GAME_NAMES, GAME_PATHS, SUPPORTED_ONLY, GAME_KITS, LOOK_AROUND, INSTANT_TEXT, BATTLE_STYLE,
+        FOLLOWER, COMPANION_HOTKEY, NUZLOCKE, GBA_BUTTONS, DS_RESOLUTION, N3DS_RESOLUTION, TIPS, ROMS_FOLDERS, SAVE_BACKUPS, BACKUPS_WHILE_PLAYING, AUTO_STATE, OTHER_VERSION, BUILT_IN_CHEATS, DISCORD, BOXES_TAB, BOX_TO_BOX,
+        GAME_VOLUME, ROM_PATCH, TRADE_EVOLUTIONS, LEVEL_UP_ALL, DS_LAYOUT, DS_CPU_BOOST, DS_SMOOTH, BATTLE_ZOOM, N3DS_EXPAND, LINK_PLAY, BATTLE_FOCUS, THEMES, SAVE_TRADE, MENU_SOUNDS, SAVE_EDITOR_PLUS, RESET_CONTROLS, FOLD_LAYOUT, TABLETOP_CONTROLS, TOUCH_STYLES, TOUCH_SKINS,
+        AUDIO_EFFECTS, BATTLE_INFO, BATTLE_VIEW, GAME_NAMES, GAME_PATHS, SUPPORTED_ONLY, GAME_KITS, KIT_DOWNLOADS, LOOK_AROUND, INSTANT_TEXT, BATTLE_STYLE,
         QUICK_FLASH, ZOOM_SETTING, TOUCH_VIBRATION, TOUCH_MORE_BUTTONS, FREE_FLIGHT, SCENIC_FLY, FLIGHT_AREA, FLY_ON, RIDE_ON,
-        DPAD_KEYS, RA_ICONS, DS_TOUCH_FILL, DS_CORE, DS_CORE_BANANADS, RA_POPUPS, HIDE_BATTLE_MENU, HM_FREE, POKEMON_CENTER, EXP_SHARE, LEVEL_CAP, REPEL_REFILL, SHINY_ALERT, LAST_BALL, ITEM_POPUPS, HUD_MOVE_ADVICE, BOSS_RETRY, LOW_HP_BEEP, FIELD_POISON, RUNNING_SHOES, SETTINGS_LOOK,
+        DPAD_KEYS, RA_ICONS, DS_TOUCH_FILL, DS_TOUCH_PLACE, GAME_ROTATION, HUD_HEAL, GUIDE_HINTS, N3DS_CORE_RF, DS_CORE, DS_CORE_BANANADS, RA_POPUPS, HIDE_BATTLE_MENU, HM_FREE, POKEMON_CENTER, DS_CENTER, DS_TMS, DS_RELEARN, DS_NICKNAME, EXP_SHARE, LEVEL_CAP, REPEL_REFILL, SHINY_ALERT, LAST_BALL, ITEM_POPUPS, HUD_MOVE_ADVICE, BOSS_RETRY, UNDO_TURN, LOW_HP_BEEP, FIELD_POISON, ALWAYS_CATCH, EASY_FISHING, RUNNING_SHOES, SETTINGS_LOOK,
         QUICK_TOUCH, APP_FONT, PIXEL_SMALL, FONT_SIZE, APP_VIEW, PAL_PARK, SAVE_MISSING, TRADE_BACK, SAVE_COLLECTION, POKE_TRANSFER, SAVE_EDITOR_GEN5, SAVE_EDITOR_DP, QUICK_TURBO, CRYSTAL_CARD, GOLD_SILVER_CARD, GEN1_CARD,
         GAME_LOOK, POKEMON_PICTURES, BETA_UPDATES, FOLLOWER_CRYSTAL, MORE_FONT_SIZES, MY_LOOK,
         THEME_EDITOR, CUSTOMIZE, MOVING_BACKGROUNDS, SIDE_BARS, TAB_ICONS, HUD_EDITOR, TOUCH_LAYOUTS, LIBRARY_VIEWS,
         TAB_BAR_PLACE, THEME_COLORS, SETTINGS_FILE, STATES_FOLDER, GAME_SETTINGS, SHINY_HUNT, SPOILER_FREE,
-        WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
-        CLOUD_SYNC, BUG_REPORTS, RA_PROXY, PC_ITEMS, MAP_OPENS_ON, QUICK_SOFT_RESET, HUNT_STEP, PC_GAMES,
-        SHINY_ODDS_GIFTS, EXPAND_MENUS,
+        WILD_PIN, QUICK_HATCH, QUICK_HATCH_GEN2, GIVE_GEN2, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, HOME_ACTIONS, MISSIONS_TAB,
+        CLOUD_SYNC, CLOUD_COVERS, CLOUD_LIVE_VIEW, BUG_REPORTS, DETAILED_LOG, RA_PROXY, PC_ITEMS, MAP_OPENS_ON, MAP_ITEMS, QUICK_SOFT_RESET, HUNT_STEP, PC_GAMES,
+        SHINY_ODDS_GIFTS, MORE_SHINY_ODDS, EXPAND_MENUS, AUTO_ZOOM_SCREENS, EXPORT_SAVE, BATTLE_NUMBERS, BATTLE_COACH, HINTS_ON_GAME, HUD_WINGS, RANDOMIZER,
+        N3DS_FOLDER, N3DS_ITEMS, N3DS_CENTER, N3DS_HATCH, N3DS_WILD, GAME_CLOCK, SUMMARY_DEX, EXPAND_HOTKEY, SPEED_ON_SCREEN, CAMERA_NOTCH, TOUCH_STICK,
     )
 
     private const val DAYS = 7

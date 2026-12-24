@@ -5,6 +5,7 @@ import android.widget.FrameLayout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
@@ -46,6 +47,10 @@ class TouchControlsView(context: Context) : FrameLayout(context) {
     var shoulders by mutableStateOf(true)
     /** A DS game: X and Y on screen too. */
     var dsButtons by mutableStateOf(false)
+    /** A 3DS game: the circle pad too (TOUCH CONTROLS > 3DS GAMES). */
+    var n3dsButtons by mutableStateOf(false)
+    /** The circle pad's push, any thread (-1..1 a side, y down; 0 / 0 let go). */
+    var onStick: ((Float, Float) -> Unit)? = null
 
     /** Extras switched on that do nothing in this game now (ZOOM without EXPAND, REWIND off or a DS game): not drawn. */
     var unavailable by mutableStateOf<Set<TouchButton>>(emptySet())
@@ -69,8 +74,14 @@ class TouchControlsView(context: Context) : FrameLayout(context) {
      * land on a button meanwhile. */
     var passMisses = false
 
+    /** TABLETOP CONTROLS > BOTTOM SIDES: the room (px) on each side of the companion, which this view lies over there. The
+     * buttons keep to it, and a touch on none of them is the companion's. 0 = not that layout. */
+    var sideMargin by mutableIntStateOf(0)
+
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
-        if (passMisses && ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+        if ((passMisses || sideMargin > 0) && ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+            // Hidden (a controller in use): nothing of this view's to press, so nothing it takes from what's under it.
+            if (visibility != VISIBLE) return false
             // Less the buttons stepped aside for a DS battle's menu ([covered]): they took its taps (RUN, the move cards'
             // back arrow) though they were neither drawn nor pressed.
             val p = placed?.let { pl -> covered?.let { pl.uncovering(it.left, it.top, it.right, it.bottom) } ?: pl }
@@ -114,6 +125,16 @@ class TouchControlsView(context: Context) : FrameLayout(context) {
         val p = placed ?: return emptyList()
         if (visibility != VISIBLE) return emptyList()
         return p.items.map { android.graphics.RectF(it.left, it.top, it.right, it.bottom) }
+    }
+
+    /** Where the buttons would be drawn in a [w] x [h] area (px, from its corner) while this shows: WINGS asks before
+     * the stage is laid out whether its wings have room between them ([com.pokedaisy.app.companion.ui.WingsRoom.fits]).
+     * A skin's are where it put them. Empty while hidden. */
+    fun buttonsIn(w: Float, h: Float): List<androidx.compose.ui.geometry.Rect> {
+        if (visibility != VISIBLE) return emptyList()
+        val p = if (skin != null) placed ?: return emptyList()
+            else TouchGeometry.place(style, w, h, resources.displayMetrics.density, portrait, gameAspect, !shoulders, ds = dsButtons, unavailable = unavailable, n3ds = n3dsButtons, sideMarginPx = sideMargin.toFloat())
+        return p.items.map { androidx.compose.ui.geometry.Rect(it.left, it.top, it.right, it.bottom) }
     }
 
     /** As [clearTop] / [clearBottom], for the controls across the columns [l, r) (px): a DS game's floating touch
@@ -162,8 +183,27 @@ class TouchControlsView(context: Context) : FrameLayout(context) {
         if (!TouchInputWindows.supported) return
         val show = visibility == VISIBLE && isAttachedToWindow
         if (!show && inputWindows == null) return
+        if (inputWindowsHeld) return
         val windows = inputWindows ?: TouchInputWindows(this, tracker).also { inputWindows = it }
         windows.sync(hitModel.takeIf { show }, show && inputAllowed(), if (show) inputExclusions() else emptyList())
+    }
+
+    /** The game left the front: no input windows until [resumeInputWindows]. */
+    private var inputWindowsHeld = false
+
+    /** UI thread, from the activity's onPause: the input windows taken down. As the activity stops and starts again Android
+     * has every window of it do so on its own thread while the UI thread waits ("PokeDaisy isn't responding" on leaving a
+     * game: Crashlytics, WindowManagerGlobal.setStoppedState): with none up there's nothing to wait for. */
+    fun holdInputWindows() {
+        inputWindowsHeld = true
+        inputWindows?.dropAndWait()
+    }
+
+    /** UI thread, from onResume: they come back with the next frame. */
+    fun resumeInputWindows() {
+        if (!inputWindowsHeld) return
+        inputWindowsHeld = false
+        invalidate()
     }
 
     /** UI thread, from the activity's onConfigurationChanged: new input windows start from the new configuration
@@ -193,14 +233,16 @@ class TouchControlsView(context: Context) : FrameLayout(context) {
                         onKeys = { gba, turbo -> onMask?.invoke(gba, turbo) },
                         onAction = { b, down -> onMain { onAction?.invoke(b, down) } },
                         onPress = { TouchHaptics.buzz(context, style.vibration) },
+                        onStick = { x, y -> onStick?.invoke(x, y) },
                     ),
-                    gameAspect = gameAspect, gameBoy = !shoulders, ffOn = ffOn, ds = dsButtons, skin = skin,
+                    gameAspect = gameAspect, gameBoy = !shoulders, ffOn = ffOn, ds = dsButtons, n3ds = n3dsButtons, skin = skin,
                     modifier = androidx.compose.ui.Modifier.fillMaxSize(),
                     onPlaced = { placed = it; onPlaced?.invoke() },
                     tracker = tracker,
                     onHitModel = { hitModel = it; syncInputWindows() },
                     unavailable = unavailable,
                     covered = covered,
+                    sideMarginPx = sideMargin.toFloat(),
                 )
             }
         }, LayoutParams(-1, -1))

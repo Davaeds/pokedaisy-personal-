@@ -55,25 +55,107 @@ class HuntLogTest {
         assertNull(c.sample(HuntMethod.ENCOUNTERS, true, true, foes, party).shiny)
     }
 
+    /** The battle after a shiny's can read its foe for a moment: it isn't another shiny. One like it later is. */
+    @Test
+    fun theLastBattlesShinyIsNotReportedAgain() {
+        val c = HuntCounter()
+        fun foe(m: MonView) = c.sample(HuntMethod.ENCOUNTERS, true, true, listOf(m), party)
+        fun field() = c.sample(HuntMethod.ENCOUNTERS, false, false, emptyList(), party)
+        val shiny = mon(16, 1, shiny = true)
+        assertEquals(16, foe(shiny).shiny?.species)
+        field()
+        val stale = foe(shiny)
+        assertEquals(1, stale.add)
+        assertNull(stale.shiny)
+        assertFalse(c.sameShinyStays)
+        assertNull(foe(mon(19, 2)).shiny)
+        field()
+        // Another one of that species, and a shiny in the battle after a stale read.
+        assertEquals(16, foe(mon(16, 3, shiny = true)).shiny?.species)
+        field()
+        assertNull(foe(mon(16, 3, shiny = true)).shiny)
+        assertEquals(19, foe(mon(19, 4, shiny = true)).shiny?.species)
+        // A state loaded in front of the last one: not logged again, but it stays.
+        c.reset()
+        repeat(HuntCounter.STAYS_SAMPLES) { assertNull(foe(mon(19, 4, shiny = true)).shiny) }
+        assertTrue(c.sameShinyStays)
+        field()
+        assertFalse(c.sameShinyStays)
+    }
+
     @Test
     fun resetsCountTheNextPokemonReadAndNotARepeat() {
         val c = HuntCounter()
-        // A static Pokémon: load, walk in, the battle reads it.
+        val mewtwo = listOf(mon(150, 500))
+        // A static Pokémon: load, walk in, the battle reads it: the try once its read has settled (the second read).
         c.reset()
-        assertEquals(1, c.sample(HuntMethod.RESETS, true, true, listOf(mon(150, 500)), party).add)
+        assertEquals(0, c.sample(HuntMethod.RESETS, true, true, mewtwo, party).add)
+        assertEquals(1, c.sample(HuntMethod.RESETS, true, true, mewtwo, party).add)
         // The same battle's later samples: nothing.
-        assertEquals(0, c.sample(HuntMethod.RESETS, true, true, listOf(mon(150, 500)), party).add)
+        assertEquals(0, c.sample(HuntMethod.RESETS, true, true, mewtwo, party).add)
         // Loaded again and the same one came: a repeat, not counted.
         c.reset()
-        val again = c.sample(HuntMethod.RESETS, true, true, listOf(mon(150, 500)), party)
+        c.sample(HuntMethod.RESETS, true, true, mewtwo, party)
+        val again = c.sample(HuntMethod.RESETS, true, true, mewtwo, party)
         assertEquals(0, again.add)
         assertTrue(again.repeat)
         // Loaded again, another one.
         c.reset()
+        c.sample(HuntMethod.RESETS, true, true, listOf(mon(150, 501)), party)
         assertEquals(1, c.sample(HuntMethod.RESETS, true, true, listOf(mon(150, 501)), party).add)
         // No load in between (a second battle): not a try.
         c.sample(HuntMethod.RESETS, false, false, emptyList(), party)
+        c.sample(HuntMethod.RESETS, true, true, listOf(mon(150, 502)), party)
         assertEquals(0, c.sample(HuntMethod.RESETS, true, true, listOf(mon(150, 502)), party).add)
+    }
+
+    @Test
+    fun aBattlesStaleFirstReadIsNotTheTry() {
+        // A 1.7.0 beta report: at a static Mewtwo every load said "Same GOLBAT as last time" and counted nothing. The
+        // loaded state's battlers still held the battle before's Golbat for the battle's first read.
+        val c = HuntCounter()
+        val golbat = listOf(mon(42, 4242))
+        var total = 0
+        for (i in 0 until 4) {
+            total += c.reset()
+            val first = c.sample(HuntMethod.RESETS, true, true, golbat, party)
+            assertFalse("load $i", first.repeat)
+            val settled = c.sample(HuntMethod.RESETS, true, true, listOf(mon(150, 600L + i)), party)
+            assertFalse("load $i", settled.repeat)
+            total += first.add + settled.add
+        }
+        assertEquals(4, total)
+        // A load before the battle's second read: its last read is the try, counted by the load.
+        assertEquals(0, c.reset())
+        c.sample(HuntMethod.RESETS, true, true, listOf(mon(150, 700)), party)
+        assertEquals(1, c.reset())
+        // A battle that ended (a run, a catch) before it settled: its last read, when it ends.
+        c.sample(HuntMethod.RESETS, true, true, listOf(mon(150, 701)), party)
+        assertEquals(1, c.sample(HuntMethod.RESETS, false, false, emptyList(), party).add)
+    }
+
+    @Test
+    fun aDsGamesPlayTimeIsItsFrameClock() {
+        // HeartGold's TrainerInfo (a real save's): play time 20:30:48 at +0x22.
+        val trainer = ByteArray(0x26).also { it[0x22] = 20; it[0x24] = 30; it[0x25] = 48 }
+        val frames = dsPlayFrames(trainer, 0x22)
+        assertEquals((20 * 3600L + 30 * 60 + 48) * 60, frames)
+        // Its own reset puts the saved time back: a reset to RESETS.
+        val saved = dsPlayFrames(ByteArray(0x26).also { it[0x22] = 20; it[0x24] = 29 }, 0x22)
+        assertTrue(HuntCounter.resetBetween(before = frames, now = saved))
+        // A second on: play.
+        val next = dsPlayFrames(ByteArray(0x26).also { it[0x22] = 20; it[0x24] = 30; it[0x25] = 49 }, 0x22)
+        assertFalse(HuntCounter.resetBetween(before = frames, now = next))
+        // A restart's title screen reads no time (0) before the save comes back: the drop is still seen from the last time.
+        var last = frames
+        for (now in listOf(0L, 0L, saved)) {
+            if (now == saved) assertTrue(HuntCounter.resetBetween(before = last, now = now))
+            last = HuntCounter.framesKept(last, now)
+        }
+        assertEquals(saved, last)
+        // Not a time (a short read, minutes past 59): none.
+        assertEquals(0, dsPlayFrames(ByteArray(4), 0x22))
+        assertEquals(0, dsPlayFrames(ByteArray(0x26).also { it[0x24] = 61 }, 0x22))
     }
 
     @Test
@@ -110,6 +192,25 @@ class HuntLogTest {
         // No reset: a read of no party mid-game doesn't make the same party a new try.
         c.sample(HuntMethod.RESETS, false, false, emptyList(), emptyList())
         assertEquals(0, c.sample(HuntMethod.RESETS, false, false, emptyList(), listOf(mon(258, 802))).add)
+    }
+
+    @Test
+    fun aStarterAfterTheLastTrysRivalBattleIsATryEveryReset() {
+        // Black / White: the starter, then the rival's battle, then a soft reset; the battle is still read while the game
+        // boots again, and the next pick comes a few seconds after the save loads (Discord, 1.7.2-beta.6).
+        val c = HuntCounter()
+        c.restart()
+        c.reset()
+        c.sample(HuntMethod.RESETS, false, false, emptyList(), emptyList())
+        assertEquals(1, c.sample(HuntMethod.RESETS, false, false, emptyList(), listOf(mon(495, 900))).add)
+        repeat(3) { i ->
+            val last = listOf(mon(495, 900L + i))
+            c.sample(HuntMethod.RESETS, true, false, listOf(mon(498, 50)), last)   // the rival's battle
+            c.reset()
+            c.sample(HuntMethod.RESETS, true, false, listOf(mon(498, 50)), last)   // still in memory as the game boots
+            c.sample(HuntMethod.RESETS, false, false, emptyList(), emptyList())   // the save: no party yet
+            assertEquals("try $i", 1, c.sample(HuntMethod.RESETS, false, false, emptyList(), listOf(mon(495, 901L + i))).add)
+        }
     }
 
     @Test

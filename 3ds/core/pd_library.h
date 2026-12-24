@@ -21,7 +21,8 @@ struct pd_settings;
 
 #define PD_LIBRARY_MAX 256
 
-enum pd_console { PD_CONSOLE_GBA, PD_CONSOLE_GB, PD_CONSOLE_GBC };
+// A DS game isn't played here: the host hands it to TWiLight Menu++.
+enum pd_console { PD_CONSOLE_GBA, PD_CONSOLE_GB, PD_CONSOLE_GBC, PD_CONSOLE_DS };
 // Which emulator plays a GBA game, picked per game (X on it in the library): AUTO is armGBA today; mGBA is slower but
 // the one to try when a game misbehaves on armGBA; gpSP (EXPERIMENTAL) is the fastest on an Old 3DS but can't call into
 // the game yet (no PC anywhere, FLY, bag USE, one-press picks there). A Game Boy game is always mGBA's.
@@ -85,10 +86,16 @@ struct pd_library_host {
     // A name typed on the console's keyboard (the 3DS's swkbd): [initial] shown first, at most [max] characters. false =
     // cancelled, or no keyboard (the editor's names then can't be changed).
     bool (*edit_text)(void* ctx, const char* hint, const char* initial, int max, char* out, size_t outLen);
+    // A DS game's save (TWiLight Menu++'s, beside its ROM): its length, -1 = none.
+    long (*read_ds_save)(void* ctx, const char* file, uint8_t* buf, long max);
+    // read_save / write_saves take a DS game's save too (the desktop): SAVE EDITOR then lists the DS games.
+    bool dsSaves;
+    // Whether the game has a save at all: the save tools then list only those (NULL = every game they know).
+    bool (*has_save)(void* ctx, const char* file);
 };
 
 enum pd_library_page { PD_PAGE_GAMES, PD_PAGE_EDITOR, PD_PAGE_TRADE, PD_PAGE_SETTINGS, PD_PAGE_COUNT };
-enum pd_library_view { PD_VIEW_ALL, PD_VIEW_RECENT, PD_VIEW_GBA, PD_VIEW_GB, PD_VIEW_HACKS, PD_VIEW_COUNT };
+enum pd_library_view { PD_VIEW_ALL, PD_VIEW_RECENT, PD_VIEW_GBA, PD_VIEW_GB, PD_VIEW_HACKS, PD_VIEW_DS, PD_VIEW_COUNT };
 
 struct pd_library_saves; // pd_library_saves.c's state
 
@@ -110,6 +117,7 @@ struct pd_library {
     struct pd_library_list list; // the games this view lists, in its order
     int picked;     // a game to play (an index into games), -1 = none
     bool quit;      // START: close the app
+    char notice[96]; // a line the host wants shown on the top screen until a key is pressed ("" = none)
     bool dirty;     // something to draw
     int columns;    // GRID's
     // The stylus: where it went down, whether it moved, the hit it went down on.
@@ -139,6 +147,9 @@ void pd_library_draw_top(struct pd_library* l, struct pd_canvas* top);
 void pd_library_draw_loading(struct pd_library* l, struct pd_canvas* bottom, struct pd_canvas* top);
 // The cursor on this game (the one just played, back from it).
 void pd_library_select(struct pd_library* l, const char* file);
+// The cursor on this game and, for a DS game, its page open (its save read again): back from TWiLight Menu++, where
+// PLAY sent it. false when it isn't listed or has no page.
+bool pd_library_open_page(struct pd_library* l, const char* file);
 // The game was started (for RECENT and LAST PLAYED).
 void pd_library_played(struct pd_library* l, int game, uint32_t now);
 
@@ -150,6 +161,13 @@ void pd_library_cache_read(struct pd_library* l, const char* text);
 size_t pd_library_cache_write(const struct pd_library* l, char* out, size_t len);
 
 // The title for a file name: the app's GameTitles.tidy, or the game's own by its file name.
+// Whether it was removed at its maker's request (pd_blocked.h): by its hash, else by the file name that named it. Its save
+// isn't read for the list either. NULL = not.
+struct pd_blocked_game;
+const struct pd_blocked_game* pd_library_blocked(const struct pd_library_game* g);
 void pd_library_title(const char* file, char* out, int len, bool* hack, bool* supported);
+
+// The library's page (the app's daisies over soft colours), 400 x 240 or 320 x 240: SIDE BARS' FLOWERS.
+void pd_page_backdrop(struct pd_canvas* c);
 
 #endif

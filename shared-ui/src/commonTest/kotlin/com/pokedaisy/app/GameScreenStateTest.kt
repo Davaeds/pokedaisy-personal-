@@ -63,6 +63,19 @@ class GameScreenStateTest {
         }
     }
 
+    /** Upright under a camera cutout (Discord, 2026-12-05: a Galaxy S26's hole and corners over the game): the same
+     * layout in the room below it, moved down whole. */
+    @Test fun uprightLayoutMovesBelowTheCutout() {
+        val p = PortraitPanelState(enabled = true)
+        val plain = gameScreenFrames(400, 900, 267, 28, SidePanelState(), p)
+        val moved = plain.shiftedDown(100)
+        assertEquals(100f, moved.game.top)
+        assertEquals(plain.game.height, moved.game.height)
+        assertEquals(plain.companion.bottom + 100f, moved.companion.bottom)
+        assertEquals(plain.portrait!!.gripTop + 100, moved.portrait!!.gripTop)
+        assertSame(plain, plain.shiftedDown(0))
+    }
+
     @Test fun dsCannotBeHiddenAndTabletopAlwaysUsesBothPages() {
         val ds = PortraitPanelState(enabled = true, hidden = true, canHide = false)
         assertTrue(gameScreenFrames(400, 1000, 300, 28, SidePanelState(), ds).companionShown)
@@ -101,5 +114,15 @@ class GameScreenStateTest {
                 }
             }
         }
+    }
+
+    /** What decides whether the achievements' pop-ups show in the companion or over the game: folded away by its grip, it's
+     * not shown, but for a DS game's touch screen, which can't be. */
+    @Test fun aFoldedUprightCompanionIsNotShown() {
+        val open = PortraitPanelState(enabled = true)
+        assertTrue(open.shown)
+        assertFalse(open.copy(hidden = true).shown)
+        assertTrue(open.copy(hidden = true, canHide = false).shown)
+        assertFalse(PortraitPanelState(enabled = false).shown)
     }
 }

@@ -26,6 +26,14 @@ class GameBattleInput(
     private var frames = 0
     private var lastState: Pair<Int, Int>? = null
     var stateObserved: (Int) -> Unit = {}
+    /** UNDO TURN's turns ([GameBattleUndo.onState]): the battle input state each poll, with the action menu's cursor
+     *  ([BattleInputController.menuCursor]). */
+    var turnObserved: (state: Int, cursor: Int) -> Unit = { _, _ -> }
+    /** UNDO TURN's count and button ([GameRuntime.battleUndo]); the host wires them. */
+    var undoTurnsOf: () -> Int = { 0 }
+    var onUndoTurn: () -> Unit = {}
+    override val undoTurns get() = undoTurnsOf()
+    override fun undoTurn() = onUndoTurn()
     val controller = BattleInputController(ScriptInput { bits, owns ->
         script = bits; exclusive = owns
         input?.setScript(bits, owns)
@@ -50,13 +58,15 @@ class GameBattleInput(
         telemetry.refreshBattleInputFast()?.let { state ->
             controller.onState(state.first, state.second, telemetry.battleMenuCursor())
             stateObserved(state.second)
+            turnObserved(state.second, controller.menuCursor)
             val waiting = retryUnshownBattle && state.second != BATTLE_INPUT_NONE && !telemetry.snapshot.value.showsBattle
             if (state != lastState || waiting) { lastState = state; changed() }
         }
     }
 
-    fun keys(held: Int): Int {
-        if (frames++ % 4 == 0) poll()
+    /** [pollNow]: the host's schedule says check the battle now (iOS: [TelemetryCadence]); else every 4th frame. */
+    fun keys(held: Int, pollNow: Boolean = frames++ % 4 == 0): Int {
+        if (pollNow) poll()
         controller.tick()
         return if (exclusive) script else held or script
     }
@@ -80,5 +90,6 @@ class GameBattleInput(
     override fun selectMove(moveIndex: Int) = controller.selectMove(moveIndex)
     override fun back() = controller.back()
     override fun switchTo(personality: Long) = controller.switchTo(personality)
+    override fun switchTo(personality: Long, slot: Int) = controller.switchTo(personality, slot)
     fun cancel() = controller.cancel()
 }

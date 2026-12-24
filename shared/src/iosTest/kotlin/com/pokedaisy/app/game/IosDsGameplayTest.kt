@@ -21,6 +21,9 @@ import kotlin.test.assertTrue
  * - DS options sync (`ndsCpuBoost`, `dsWildOff`, `dsExpShareMode` + `dsExpShareMask`)
  */
 class IosDsGameplayTest {
+    // These tests draw by hand through the view's delegate, so no display link may tick the game meanwhile.
+    init { gameDisplayLinks = false }
+
     @Test
     fun dsExpandWiresCameraEnableWindowDrawZoomLookAroundAndFallbackCleanly() {
         val gvc = GameViewController("/Documents/roms/HeartGold.nds", null)
@@ -414,6 +417,34 @@ class IosDsGameplayTest {
     }
 
     @Test
+    fun syncDsOptionsPushesBattleZoomOncePerChange() {
+        val gvc = GameViewController("/Documents/roms/Black.nds", null)
+        try {
+            val zooms = mutableListOf<Int>()
+            gvc.setNdsActiveForTest(true)
+            gvc.ndsCpuBoostSink = {}
+            gvc.ndsWildOffSink = {}
+            gvc.ndsExpShareSink = { _, _ -> }
+            gvc.ndsHmFreeSink = {}
+            gvc.ndsHmOwnedSink = {}
+            gvc.ndsCodeReadSource = { _, len -> ByteArray(len) }
+            gvc.ndsCodeWriteSink = { _, _ -> true }
+            gvc.ndsBattleZoomSink = { zooms += it }
+
+            // The first frame sends the game's own view (a game before may have left a zoom on), then only changes.
+            gvc.syncDsOptionsOnEmuThread()
+            gvc.syncDsOptionsOnEmuThread()
+            assertEquals(listOf(100), zooms)
+            gvc.ndsBattleZoom = 150
+            gvc.syncDsOptionsOnEmuThread()
+            gvc.syncDsOptionsOnEmuThread()
+            assertEquals(listOf(100, 150), zooms)
+        } finally {
+            gvc.close()
+        }
+    }
+
+    @Test
     fun syncDsOptionsPushesCpuBoostWildOffAndExpShareWithDedup() {
         val gvc = GameViewController("/Documents/roms/Platinum.nds", null)
         try {
@@ -421,11 +452,13 @@ class IosDsGameplayTest {
             val wilds = mutableListOf<Boolean>()
             val exps = mutableListOf<Pair<Int, Int>>()
             val hms = mutableListOf<Boolean>()
+            val owned = mutableListOf<Int>()
             gvc.setNdsActiveForTest(true)
             gvc.ndsCpuBoostSink = { boosts += it }
             gvc.ndsWildOffSink = { wilds += it }
             gvc.ndsExpShareSink = { mode, mask -> exps += mode to mask }
             gvc.ndsHmFreeSink = { hms += it }
+            gvc.ndsHmOwnedSink = { owned += it }
             gvc.ndsCodeReadSource = { _, len -> ByteArray(len) }
             gvc.ndsCodeWriteSink = { _, _ -> true }
 
@@ -441,17 +474,21 @@ class IosDsGameplayTest {
             assertEquals(listOf(false), wilds)
             assertEquals(listOf(1 to 0x1F), exps)
             assertEquals(listOf(true), hms)
+            // The first frame sends the owned HMs too (all until the bag is read): a game before may have left fewer.
+            assertEquals(listOf(com.pokedaisy.app.companion.data.DsHmFree.ALL), owned)
 
             gvc.ndsCpuBoost = false
             gvc.dsWildOff = true
             gvc.dsExpShareMode = 2
             gvc.dsExpShareMask = 0x3F
             gvc.dsHmFree = false
+            gvc.dsHmOwned = 0b101
             gvc.syncDsOptionsOnEmuThread()
             assertEquals(listOf(true, false), boosts)
             assertEquals(listOf(false, true), wilds)
             assertEquals(listOf(1 to 0x1F, 2 to 0x3F), exps)
             assertEquals(listOf(true, false), hms)
+            assertEquals(listOf(com.pokedaisy.app.companion.data.DsHmFree.ALL, 0b101), owned)
         } finally {
             gvc.close()
         }

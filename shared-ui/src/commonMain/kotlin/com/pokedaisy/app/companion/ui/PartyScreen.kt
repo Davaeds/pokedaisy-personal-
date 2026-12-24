@@ -73,7 +73,7 @@ import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 
-private const val PARTY_MAX = 6
+internal const val PARTY_MAX = 6
 /** A slot picked up to drag stands a little larger. */
 private const val DRAGGED_SLOT_SCALE = 1.06f
 
@@ -118,6 +118,8 @@ fun PartyGrid(
     dimmed: (MonView) -> Boolean = { false },
     /** A long press picks a slot up and a drop on another Pokémon trades them; null = slots stay put. */
     onDragSwap: ((Int, Int) -> Unit)? = null,
+    /** More on slot i's box (the battle pane's hold to preview). */
+    slotModifier: (Int) -> Modifier = { Modifier },
     badge: @Composable BoxScope.(MonView) -> Unit = {},
 ) {
     val slots: List<MonView?> = (0 until PARTY_MAX).map { party.getOrNull(it) }
@@ -190,7 +192,8 @@ fun PartyGrid(
                         )
                         // The D-pad starts on the selected slot.
                         .focusStart(i == selected && mon != null)
-                        .onFocusChanged { if (it.hasFocus) focused = i else if (focused == i) focused = -1 },
+                        .onFocusChanged { if (it.hasFocus) focused = i else if (focused == i) focused = -1 }
+                        .then(slotModifier(i)),
                 ) {
                     if (modernView) {
                         ModernXySlot(mon, selected = isSelected, onClick = onClick, tint = xyTint, modifier = Modifier.fillMaxSize(), sound = sound)
@@ -611,6 +614,10 @@ private val PureBluePartyPaletteLight = purePartyPalette(Color.Black, Color.Whit
 private val PureBluePartyPaletteNight = purePartyPalette(Color(0xFFE8E8E8), Color(0xFF181818), Color(0xFF3A3A3A), Color(0xFF63A5FF))
 val PureRedPartyPalette: PartyPalette get() = if (OptionColors.dark) PureRedPartyPaletteNight else PureRedPartyPaletteLight
 val PureBluePartyPalette: PartyPalette get() = if (OptionColors.dark) PureBluePartyPaletteNight else PureBluePartyPaletteLight
+// PureGreen's party screen (headless): its HP bars the screen's dark green.
+private val PureGreenPartyPaletteLight = purePartyPalette(Color.Black, Color.White, Color(0xFFDCDCDC), Color(0xFF008400))
+private val PureGreenPartyPaletteNight = purePartyPalette(Color(0xFFE8E8E8), Color(0xFF181818), Color(0xFF3A3A3A), Color(0xFF7BFF31))
+val PureGreenPartyPalette: PartyPalette get() = if (OptionColors.dark) PureGreenPartyPaletteNight else PureGreenPartyPaletteLight
 
 /**
  * Pokémon Ghost Grey (headless, its party menu): four greys - white slots in a black line, the cursor's slot light grey,
@@ -700,8 +707,9 @@ fun partyPaletteFor(game: GameKind): PartyPalette = when (game) {
     GameKind.BROWN -> BrownPartyPalette
     GameKind.PURE_RED -> PureRedPartyPalette
     GameKind.PURE_BLUE -> PureBluePartyPalette
+    GameKind.PURE_GREEN -> PureGreenPartyPalette
     // Gold's and Silver's party menu is Crystal's, pixel for pixel (sampled headless in both).
-    GameKind.CRYSTAL, GameKind.CRYSTAL_CLEAR, GameKind.PRISM, GameKind.GOLD, GameKind.SILVER, GameKind.CRYSTAL_LEGACY -> CrystalPartyPalette
+    GameKind.CRYSTAL, GameKind.CRYSTAL_CLEAR, GameKind.PRISM, GameKind.GOLD, GameKind.SILVER, GameKind.CRYSTAL_LEGACY, GameKind.AMBROSIA -> CrystalPartyPalette
     GameKind.POLISHED_CRYSTAL -> PolishedCrystalPartyPalette
     GameKind.GLAZED, GameKind.QUETZAL -> GlazedPartyPalette
     GameKind.IMPERIUM -> ImperiumPartyPalette
@@ -797,6 +805,8 @@ fun partySlotStyleFor(game: GameKind): PartySlotStyle? = when (game) {
     GameKind.TEAM_ROCKET -> EliteReduxPartyStyle
     // So is Wishes of Tomorrow's (its own blue backdrop: Theme's backdropColors).
     GameKind.WISHES -> EliteReduxPartyStyle
+    // Emerald Ex's party menu is Emerald's slots and list in mixed case (headless, its battle party screen).
+    GameKind.EMERALD_EX -> EliteReduxPartyStyle
     GameKind.HEART_AND_SOUL, GameKind.HNS_LEGENDS -> HeartAndSoulPartyStyle
     // Unbound FR redrew "HP" / "Lv" as "PV" / "N." and its status icons (GitHub #227): its own art, English's layout.
     GameKind.UNBOUND -> if (romGameCode == com.pokedaisy.app.companion.data.UNBOUND_FR_TEXT) UnboundFrPartyStyle else UnboundPartyStyle
@@ -1164,7 +1174,7 @@ private fun PartySlot(palette: PartyPalette, mon: MonView?, selected: Boolean, o
         GbaText(mon.shownName, text, textShadow, nameM, density.at(textX, g.nameMid, nameM).width(textWidth))
         if (!showHp) return@BoxWithConstraints
 
-        val status = if (mon.hp == 0) "FNT" else mon.status
+        val status = mon.partyAilment
         if (status.isNotEmpty()) {
             StatusChip(status, u, chipText, Modifier.offset { IntOffset((textX + 6 * u).toInt(), (g.levelMid - 5 * u).toInt()) })
         } else {
@@ -1183,8 +1193,8 @@ private fun PartySlot(palette: PartyPalette, mon: MonView?, selected: Boolean, o
                 drawPixelBitmap(bitmap, mapOf('1' to color), x, y, u.toFloat())
             }
         }
-        // A shiny one: INFO's gold sparkle left of the gender sign (the games whose icons don't show it: the Game Boy's).
-        if (mon.shiny && activeGame.isGameBoyGame) {
+        // A shiny one: INFO's gold sparkle left of the gender sign (party icons look the same shiny or not).
+        if (mon.shiny && !mon.isEgg) {
             Canvas(Modifier.fillMaxSize()) {
                 val x = g.fx + g.fw - 24 * u
                 val y = g.levelMid - 4 * u
@@ -1346,6 +1356,7 @@ internal fun HeldItemMarker(itemId: Int, u: Int, x: Float, y: Float) {
             com.pokedaisy.app.companion.data.GameKind.CRYSTAL -> com.pokedaisy.app.companion.data.Gen2Art.CRYSTAL_HOLD_ICONS
             com.pokedaisy.app.companion.data.GameKind.CRYSTAL_CLEAR -> com.pokedaisy.app.companion.data.Gen2Art.CRYSTAL_CLEAR_HOLD_ICONS
             com.pokedaisy.app.companion.data.GameKind.CRYSTAL_LEGACY -> com.pokedaisy.app.companion.data.Gen2Art.CRYSTAL_LEGACY_HOLD_ICONS
+            com.pokedaisy.app.companion.data.GameKind.AMBROSIA -> com.pokedaisy.app.companion.data.Gen2Art.AMBROSIA_HOLD_ICONS
             com.pokedaisy.app.companion.data.GameKind.PRISM -> com.pokedaisy.app.companion.data.Gen2Art.PRISM_HOLD_ICONS
             com.pokedaisy.app.companion.data.GameKind.POLISHED_CRYSTAL -> com.pokedaisy.app.companion.data.Gen2Art.POLISHED_HOLD_ICONS
             com.pokedaisy.app.companion.data.GameKind.GOLD, com.pokedaisy.app.companion.data.GameKind.SILVER ->
@@ -1353,9 +1364,7 @@ internal fun HeldItemMarker(itemId: Int, u: Int, x: Float, y: Float) {
             else -> RomArt.HOLD_ICONS
         })
     } ?: return
-    val mail = if (com.pokedaisy.app.companion.data.activeGame.isGen2) {
-        itemId in com.pokedaisy.app.companion.data.activeGen2.mailItems
-    } else itemId in com.pokedaisy.app.companion.data.MAIL_ITEMS
+    val mail = com.pokedaisy.app.companion.data.isMailItem(itemId)
     Canvas(Modifier.fillMaxSize()) {
         drawImage(
             icons, srcOffset = IntOffset(0, if (mail) 8 else 0), srcSize = androidx.compose.ui.unit.IntSize(8, 8),

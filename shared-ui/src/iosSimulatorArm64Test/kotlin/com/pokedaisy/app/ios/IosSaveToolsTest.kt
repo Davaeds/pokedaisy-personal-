@@ -88,7 +88,7 @@ class IosSaveToolsTest {
         assertEquals(IosSaveGen.GEN3, iosSaveGen(em))
         assertEquals(IosSaveGen.GEN4, iosSaveGen(hg))
         assertEquals(IosSaveGen.GEN4, iosSaveGen(pt))
-        assertNull(iosSaveGen(ptRev0))
+        assertEquals(IosSaveGen.GEN4, iosSaveGen(ptRev0))
         assertEquals(IosSaveGen.GEN4, iosSaveGen(dp))
         assertEquals(IosSaveGen.GEN5, iosSaveGen(bw))
         assertEquals(IosSaveGen.GEN5, iosSaveGen(b2))
@@ -96,28 +96,28 @@ class IosSaveToolsTest {
 
         assertTrue(isIosDsSaveMenuEligible(hg))
         assertTrue(isIosDsSaveMenuEligible(bw))
-        assertFalse(isIosDsSaveMenuEligible(ptRev0))
+        assertTrue(isIosDsSaveMenuEligible(ptRev0))
         assertFalse(isIosDsSaveMenuEligible(otherDs))
 
         val all = listOf(fr, em, hg, pt, ptRev0, dp, bw, b2, otherDs)
         val scanned = scanIosSaveCandidates(all)
-        assertEquals(listOf(fr, em, hg, pt, dp, bw, b2), scanned.map { it.path })
+        assertEquals(listOf(fr, em, hg, pt, ptRev0, dp, bw, b2), scanned.map { it.path })
         assertEquals(listOf(fr, em), editableIosGames(all, gen = IosSaveGen.GEN3))
-        assertEquals(listOf(hg, pt, dp), editableIosGames(all, gen = IosSaveGen.GEN4))
+        assertEquals(listOf(hg, pt, ptRev0, dp), editableIosGames(all, gen = IosSaveGen.GEN4))
         assertEquals(listOf(bw, b2), editableIosGames(all, gen = IosSaveGen.GEN5))
 
         // Same-gen trade partners only (both pre-scanned production overload and convenience overload)
         assertEquals(listOf(em), iosTradePartners(scanned, fr).map { it.path })
-        assertEquals(listOf(pt, dp), iosTradePartners(scanned, hg).map { it.path })
+        assertEquals(listOf(pt, ptRev0, dp), iosTradePartners(scanned, hg).map { it.path })
         assertEquals(listOf(b2), iosTradePartners(scanned, bw).map { it.path })
         assertEquals(listOf(em), iosTradePartners(all, fr, IosSaveGen.GEN3))
-        assertEquals(listOf(pt, dp), iosTradePartners(all, hg, IosSaveGen.GEN4))
+        assertEquals(listOf(pt, ptRev0, dp), iosTradePartners(all, hg, IosSaveGen.GEN4))
         assertEquals(listOf(b2), iosTradePartners(all, bw, IosSaveGen.GEN5))
 
         // MissingDex candidate generations match Android
         assertEquals(listOf(em), iosMissingCandidates(all, fr, IosSaveGen.GEN3))
-        assertEquals(listOf(fr, em, pt, dp), iosMissingCandidates(all, hg, IosSaveGen.GEN4))
-        assertEquals(listOf(hg, pt, dp, b2), iosMissingCandidates(all, bw, IosSaveGen.GEN5))
+        assertEquals(listOf(fr, em, pt, ptRev0, dp), iosMissingCandidates(all, hg, IosSaveGen.GEN4))
+        assertEquals(listOf(hg, pt, ptRev0, dp, b2), iosMissingCandidates(all, bw, IosSaveGen.GEN5))
     }
 
     @Test fun sameBasenameGbaAndNdsResolvesToMatchingSave() = withWorkspace { ws ->
@@ -619,6 +619,31 @@ class IosSaveToolsTest {
         assertEquals(NewFeatures.NEW_TAG, settings.hotkeyBadge(Hotkeys.Action.DS_LAYOUT))
         assertEquals(NewFeatures.NEW_TAG, settings.hotkeyBadge(Hotkeys.Action.TOUCH_SCREEN))
         assertNull(settings.hotkeyBadge(Hotkeys.Action.SAVE_STATE))
+    }
+
+    /** Rows iOS only just shows, and its new SOFT RESET tile, are NEW on iOS's own ids, not the shared ones that ran out. */
+    @Test fun newlyShownRowsAndSoftResetGetIosNewTags() {
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        val old = now - 30L * 24 * 60 * 60 * 1000L
+        val fresh = setOf(NewFeatures.IOS_SHOWN_SETTINGS, NewFeatures.IOS_QUICK_SOFT_RESET)
+        fresh.forEach { assertTrue(it in NewFeatures.ALL, "missing $it in NewFeatures.ALL") }
+        NewFeatures.init(NewFeatures.ALL.filter { it !in fresh }.associateWith { old }, save = {}, now = now)
+        assertFalse(NewFeatures.isNew(NewFeatures.DISCORD, now = now))
+
+        val settings = IosCompanionSettings(
+            romPath = null, romCode = null, game = null,
+            onClose = {}, onRestart = {}, onDisableResume = { true },
+            onEditTouch = {}, readTouchStage = { null }, nds = false,
+        )
+        listOf(
+            com.pokedaisy.app.companion.SharedSetting.WILD_PIN, com.pokedaisy.app.companion.SharedSetting.TWEAKS,
+            com.pokedaisy.app.companion.SharedSetting.DISCORD, com.pokedaisy.app.companion.SharedSetting.ACHIEVEMENT_POPUPS,
+        ).forEach { assertEquals(NewFeatures.NEW_TAG, settings.rowBadge(it), "$it") }
+        assertNull(settings.rowBadge(com.pokedaisy.app.companion.SharedSetting.CLICK_SOUND))
+        assertEquals(NewFeatures.NEW_TAG, settings.quickActionBadge(com.pokedaisy.app.companion.QuickAction.SOFT_RESET))
+        assertNull(settings.quickActionBadge(com.pokedaisy.app.companion.QuickAction.PC))
+        assertEquals(NewFeatures.NEW_TAG, settings.quickMenuBadge)
+        assertTrue(com.pokedaisy.app.companion.QuickAction.SOFT_RESET in settings.quickMenuSupportedActions)
     }
 
     // ---- Test Workspace & Synthetic ROM / Save Builders ----

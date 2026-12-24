@@ -1,5 +1,6 @@
 package com.pokedaisy.app.companion.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
 import com.pokedaisy.app.companion.ui.theme.themed
 import com.pokedaisy.app.companion.ui.theme.DarkMode
 import com.pokedaisy.app.companion.i18n.tk
@@ -190,6 +191,9 @@ object OptionColors {
             ((inGame && CompanionSkins.enabled) || com.pokedaisy.app.companion.ui.theme.UiStyles.override != null)
     /** The game's hue for the windows' tint and values; none under Unbound's own palette, which has its colours already. */
     private val gameTint: Float? get() = CompanionSkins.gameHue?.takeUnless { unboundRetro }
+    /** [c] is one of the windows' own frames', not a colour that says something (the one on show, the foe's). */
+    internal fun windowLine(c: Color): Boolean = c == listLayers.firstOrNull()?.first || c == titleLayers.firstOrNull()?.first ||
+        c == headerLayers.firstOrNull()?.first || c == cutLine || c == frameDark || c == style?.button?.outline
     /** A MENU STYLE joins its windows edge to edge: a title strip straight on its list, tabs on the window's side. */
     val joined get() = style != null
     private fun List<Pair<Color, Int>>.tinted() = map { (color, width) -> tint(color) to width }
@@ -235,9 +239,10 @@ object OptionColors {
     /** FireRed's red (at night a soft coral: the user's call, 2026-11-29, less contrast); a theme's own colour (THEME). */
     val value get() = sk?.value ?: (if (gen1) G1_INK else if (plainTheme) c(0xFFCB0707, 0xFFF2A49B)
         else gameValue ?: AppColors.theme.let { if (dark) it.valueNight else it.value })
-    val valueShadow get() = sk?.valueShadow ?: (if (gen1) Color.Transparent else if (plainTheme) c(0xFFE0A564, 0xFF3E2430)
+    // A faint pink by day, not FireRed's orange (the user's call, 2026-12-20: much lighter under red text, everywhere).
+    val valueShadow get() = sk?.valueShadow ?: (if (gen1) Color.Transparent else if (plainTheme) c(0xFFF7D9D3, 0xFF3E2430)
         else (gameValue ?: AppColors.theme.let { if (dark) it.valueNight else it.value }).let {
-            if (dark) lerp(it, Color.Black, 0.62f) else lerp(it, Color.White, 0.6f)
+            if (dark) lerp(it, Color.Black, 0.62f) else lerp(it, Color.White, 0.82f)
         })
     /** IN GAME GAME COLORS' values ([CompanionSkins.gameHue]): a deep colour of the game's hue (light in dark mode). */
     private val gameValue: Color? get() = gameTint?.let {
@@ -266,7 +271,7 @@ object OptionColors {
     val frameDark get() = sk?.frameDark ?: (if (gen1) c(0xFF181818, 0xFF000000) else w(0xFF293131, 0xFF050608))
     val frameLight get() = sk?.frameLight ?: (if (gen1) G1_PAPER else w(0xFF8C8CCE, 0xFF6F6FB8))
     /** Text straight on a game backdrop: white with the hint bar's grey shadow (black on Gen 1's white,
-     * the windows' grey on PokéDaisy's light backdrop). Dark mode's backdrops are dimmed: white. */
+     * the windows' grey on PokeDaisy's light backdrop). Dark mode's backdrops are dimmed: white. */
     val onBackdrop get() = sk?.onBackdrop ?: (if (gen1) G1_INK else if (daisy) label else Color(0xFFFFFFFF))
     val onBackdropShadow get() = sk?.onBackdropShadow ?: (if (gen1) Color.Transparent else if (daisy) labelShadow
         else if (AppColors.theme.darkPage && !inGame) Color(0xFF000000) else c(0xFF404850, 0xFF000000))
@@ -285,6 +290,13 @@ object OptionColors {
     /** Connected cells: your side's (and every list's) and the foe's; null in CLASSIC. */
     val cells get() = style?.let { it.cells ?: com.pokedaisy.app.companion.ui.theme.CellColors(it.separatorDark, it.listFill, it.stripe ?: it.well, it.sectionFill, it.sectionText, it.sectionShadow) }
     val foeCells get() = style?.let { it.foeCells } ?: cells
+    /** [cells] / [foeCells] for a block already drawn as one: never null. [style] is read from plain globals (the running
+     * game, its skin), so a block that recomposes alone after the style went away (a game switched under it) found
+     * null and crashed (Crashlytics, 1.6.2.2: battle INFO's StyledInfoBody); it then draws in the plain windows' colours
+     * until its parent catches up. */
+    val cellsOrPlain get() = cells ?: plainCells
+    val foeCellsOrPlain get() = foeCells ?: plainCells
+    private val plainCells get() = com.pokedaisy.app.companion.ui.theme.CellColors(divider, listFill, rowStripe, titleFill, titleText, titleShadow)
     val foeBandShadow get() = style?.let { it.foeShadow ?: it.sectionShadow }
     /** The foe's colour as text on its washed panel: the shadow on light paper, the band itself on dark. */
     val foeInk get() = if (dark) foeBand else foeBandShadow?.let { tint(it) }
@@ -423,6 +435,10 @@ fun DrawScope.drawRowDivider(color: Color, u: Float, start: Float) {
     )
 }
 
+/** Every other row of a long list ([odd]) banded, as [OptionLine]'s stripe is, for rows that draw themselves. */
+@Composable
+fun Modifier.rowBand(odd: Boolean): Modifier = if (odd) background(OptionColors.rowStripe) else this
+
 /**
  * Nested rounded-rect *strokes*, outermost first - [drawLayeredBox]'s frame
  * without the fill, for framing something that draws its own content (a map,
@@ -459,6 +475,8 @@ fun OptionTitleWindow(
     titleMaxLines: Int = 1,
     /** A window sits right under it ([WindowGap]): under a MENU STYLE its bottom stays open, a strip on that window. */
     joined: Boolean = false,
+    /** VIEW MODERN: rounder than usual, beside a [modernCard] (setup's). */
+    corner: Dp? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) { KeepCaps {
     val open = joined && OptionColors.joined
@@ -468,9 +486,10 @@ fun OptionTitleWindow(
         modifier = modifier
             .fillMaxWidth()
             .drawBehind {
-                drawLayeredBox(OptionColors.headerLayers.inPx(u.toPx()), OptionColors.headerFill, radius = 2 * u.toPx(), openBottom = open)
+                drawLayeredBox(OptionColors.headerLayers.inPx(u.toPx()), OptionColors.headerFill,
+                    radius = corner?.takeIf { modernView }?.let { it.toPx() / CompanionSkins.current.radiusScale } ?: (2 * u.toPx()), openBottom = open)
             }
-            .padding(horizontal = u * 12, vertical = u * 6),
+            .padding(horizontal = u * TITLE_SIDE, vertical = u * 6),
     ) {
         leading?.let { it(); Spacer(Modifier.width(u * 6)) }
         if (onBack != null) {
@@ -486,7 +505,7 @@ fun OptionTitleWindow(
         }
         if (trailing == null) {
             Box(Modifier.weight(1f)) {
-                GbaText(tr(title), OptionColors.headerText, OptionColors.headerShadow, m, maxLines = titleMaxLines)
+                GbaText(tr(title), OptionColors.headerText, OptionColors.headerShadow, m, maxLines = titleMaxLines, bold = modernView)
             }
         } else {
             // The title whole; the trailing (the game's name) right-aligned after a gap, and the one
@@ -499,6 +518,9 @@ fun OptionTitleWindow(
         actions()
     }
 }}
+
+/** GBA pixels from a title window's side to its contents. */
+internal const val TITLE_SIDE = 12
 
 /** The room between a title window and the window under it: none under a MENU STYLE, whose windows join. */
 @Composable
@@ -520,10 +542,14 @@ fun OptionListWindow(
     val look = optionLook
     val layers = look.listLayers
     val frame = layers.sumOf { it.second }
+    val tabsBeside = LocalTabsBeside.current
     Box(
         modifier = modifier
             .drawBehind {
-                drawLayeredBox(layers.inPx(u.toPx()), fill, radius = 2 * u.toPx())
+                val framed = layers.inPx(u.toPx())
+                if (tabsBeside && cutBoxes && framed.isNotEmpty() && fill.alpha == 1f) drawCutPanel(
+                    fill, gbaPixelPx(), cutFrameColor(framed), cutFrameWidth(framed, gbaPixelPx()), squareTopLeft = true, squareBottomLeft = true,
+                ) else drawLayeredBox(framed, fill, radius = 2 * u.toPx())
             }
             .padding(
                 horizontal = u * (frame + 2 + look.windowPadSides + margin),
@@ -541,7 +567,7 @@ fun OptionListWindow(
                 radius = (2 * u.toPx() - drawn).coerceAtLeast(0f),
             )
         }
-        androidx.compose.runtime.CompositionLocalProvider(LocalWindowInset provides edge, content = content)
+        androidx.compose.runtime.CompositionLocalProvider(LocalWindowInset provides edge, LocalTabsBeside provides false, content = content)
     }
 }
 
@@ -564,7 +590,8 @@ fun OptionLine(
     selected: Boolean,
     m: GbaTextMetrics,
     modifier: Modifier = Modifier,
-    height: Dp = m.rowHeight,
+    /** Null: a row high, and a line more with a [subtitle] (a one-line row cut it off: GAME KITS, Discord, 1.7.1-beta.5). */
+    height: Dp? = null,
     labelWeight: Float = 0.58f,
     /** A dashed line under the row, between it and the next. */
     divider: Boolean = false,
@@ -598,6 +625,8 @@ fun OptionLine(
     cursorArrow: Boolean = false,
     /** The label in this font (FONT TYPE's pick-list), else the app's. */
     labelFont: com.pokedaisy.app.companion.ui.theme.FontChoice? = null,
+    /** A label longer than its line wraps, the row growing past [height] to fit it. */
+    labelWraps: Boolean = false,
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -615,12 +644,13 @@ fun OptionLine(
     val style = OptionColors.style
     val lit = selected || focused
     val subtitleLine = if (subtitle != null) subtitleMetrics(m).lineHeight else 0.dp
+    val rowHeight = height ?: if (subtitle != null) m.rowHeight + subtitleLine + m.u * 2 else m.rowHeight
     Box(
         contentAlignment = Alignment.CenterStart,
         modifier = modifier
             .focusRequester(self)
             .fillMaxWidth()
-            .height(height)
+            .then(if (labelWraps) Modifier.heightIn(min = rowHeight) else Modifier.height(rowHeight))
             .then(
                 Modifier.background(
                     when {
@@ -670,7 +700,7 @@ fun OptionLine(
                     labelIcon?.let { Box(Modifier.size(labelIconSize ?: m.lineHeight)) { it() }; Spacer(Modifier.width(m.u * 4)) }
                     val labelColor = if (enabled) OptionColors.label else OptionColors.muted
                     val labelShadow = if (enabled) OptionColors.labelShadow else OptionColors.mutedShadow
-                    GbaText(tr(label), labelColor, labelShadow, m, font = labelFont)
+                    GbaText(tr(label), labelColor, labelShadow, m, font = labelFont, maxLines = if (labelWraps) Int.MAX_VALUE else 1)
                     labelBadge?.let {
                         // NEW (a just-shipped feature, companion.NewFeatures) in the Library's green; anything else red.
                         val new = it == com.pokedaisy.app.companion.NewFeatures.NEW_TAG
@@ -754,7 +784,7 @@ fun subtitleMetrics(m: GbaTextMetrics): GbaTextMetrics =
 fun OptionBadge(
     text: String, m: GbaTextMetrics, modifier: Modifier = Modifier, fill: Color = OptionColors.value,
     shadow: Color = if (OptionColors.gen1) Color.Transparent else TAG_SHADOW,
-) { KeepCaps {
+) { androidx.compose.runtime.CompositionLocalProvider(LocalKeepCaps provides true) {
     GameTagBox(tr(text), fill, m.px, modifier, OptionColors.badgeText, shadow = shadow)
 }}
 
@@ -835,10 +865,14 @@ fun OptionButton(
     labelBadge: String? = null,
     /** GBA pixels the label sits higher than centred: "+1" / "-1", whose signs sit low, on a short button (SHINY HUNT's). */
     labelLift: Int = 0,
+    /** Drawn as focused without the focus: a cursor the caller steers (a co-op prompt over the game, the game's buttons). */
+    highlighted: Boolean = false,
+    /** The physical button that presses it (L, R, X, Y), marked on it where there are buttons ([PadHints]). */
+    padKey: String? = null,
 ) {
     val u = m.u
     val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    val focused = interaction.collectIsFocusedAsState().value || highlighted
     val stack = LocalOverlayStack.current
     val self = remember { FocusRequester() }
     if (enabled) LocalOverlayStart.current?.register(self, current = focusStart)
@@ -854,15 +888,17 @@ fun OptionButton(
     // Else a style's key (a face standing on an edge), unless the button has colours of its own.
     val key = if (colors != null || frameLayers != null || skin != null) null else OptionColors.buttonKey
     val fg = when {
-        !enabled -> OptionColors.muted
+        !enabled -> if (modernButtons) ModernButtons.off.third else skin?.buttonFill?.let { androidx.compose.ui.graphics.lerp(it, skin.buttonText ?: OptionColors.label, 0.55f) } ?: OptionColors.muted
         labelColors != null -> labelColors.first
         colors != null -> colors.text
+        modernButtons -> if (emphasis) Color.White else ModernButtons.text
         emphasis -> OptionColors.value
         skin?.buttonText != null -> skin.buttonText
         key != null -> key.text
         else -> OptionColors.label
     }
     val shadow = when {
+        modernButtons -> Color.Transparent
         !enabled -> OptionColors.mutedShadow
         labelColors != null -> labelColors.second
         colors != null -> colors.shadow
@@ -877,9 +913,14 @@ fun OptionButton(
         modifier = modifier
             .focusRequester(self)
             // The button's own corner: its box below is drawn at a 3u radius.
-            .gbaFocusRing(focused, PixelRoundedShape(u * 3))
+            .gbaFocusRing(focused, if (modernButtons) androidx.compose.foundation.shape.RoundedCornerShape(BUTTON_CORNER) else PixelRoundedShape(u * 3))
             .heightIn(min = if (verticalPadding < 4) m.lineHeight else m.rowHeight)
             .drawBehind {
+                // RAINBOW's in its own colour, the main one solid, the rest (a field move's too, its blue in the words) light.
+                if (modernButtons) {
+                    modernButton(colors?.fill ?: ModernButtons.accent.takeIf { emphasis && labelColors == null }, enabled)
+                    return@drawBehind
+                }
                 if (key != null) {
                     drawKey(key, u.toPx(), 3 * u.toPx(), face = if (focused) key.low else key.face)
                     return@drawBehind
@@ -904,8 +945,11 @@ fun OptionButton(
                 } else Modifier,
             )
             .padding(horizontal = u * sidePadding)
-            .padding(top = u * verticalPadding, bottom = u * (verticalPadding + if (key != null) 2 else 0)),
+            .padding(top = u * verticalPadding, bottom = if (modernButtons) u * verticalPadding + ModernButtons.lift else u * (verticalPadding + if (key != null) 2 else 0)),
     ) {
+        // Where the button is: R's on the right, the others' before the words.
+        val mark = padKey?.takeIf { PadHints.shown }
+        if (mark != null && !mark.startsWith("R")) PadMark(mark, fg, m, Modifier.padding(end = u * 4))
         if (icon != null) {
             Icon(icon, contentDescription, tint = fg, modifier = Modifier.size(m.lineHeight))
         }
@@ -914,11 +958,14 @@ fun OptionButton(
             ShadowedPixelIcon(pixelIcon, pixelIconColor ?: fg, shadow, m, cell = cell)
         }
         if ((icon != null || pixelIcon != null) && label != null) Spacer(Modifier.width(u * 4))
-        if (label != null) GbaText(tr(label), fg, shadow, m, bold = gameBoldLabels(),
-            modifier = if (labelLift != 0) Modifier.offset(y = -u * labelLift) else Modifier)
+        if (label != null) androidx.compose.runtime.CompositionLocalProvider(LocalButtonText provides modernButtons) {
+            GbaText(tr(label), fg, shadow, if (modernButtons) m.forButton() else m, bold = gameBoldLabels(),
+                modifier = if (labelLift != 0) Modifier.offset(y = -u * labelLift) else Modifier)
+        }
         labelBadge?.let {
             OptionBadge(it, m, Modifier.padding(start = u * 4), fill = OptionColors.newBadge)
         }
+        if (mark != null && mark.startsWith("R")) PadMark(mark, fg, m, Modifier.padding(start = u * 4))
     }
 }
 
@@ -966,7 +1013,7 @@ val LocalScrimBleed = androidx.compose.runtime.staticCompositionLocalOf { androi
 
 /** A full-size black-out of [color] drawn [LocalScrimBleed] past the element's bounds. */
 @Composable
-fun Modifier.bleedingScrim(color: Color): Modifier {
+fun Modifier.bleedingScrim(color: Color, strength: () -> Float = { 1f }): Modifier {
     val bleed = LocalScrimBleed.current
     val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
     return drawBehind {
@@ -974,10 +1021,42 @@ fun Modifier.bleedingScrim(color: Color): Modifier {
         val t = bleed.calculateTopPadding().toPx()
         val r = bleed.calculateRightPadding(dir).toPx()
         val b = bleed.calculateBottomPadding().toPx()
-        drawRect(color, topLeft = androidx.compose.ui.geometry.Offset(-l, -t),
+        drawRect(color, alpha = strength(), topLeft = androidx.compose.ui.geometry.Offset(-l, -t),
             size = androidx.compose.ui.geometry.Size(size.width + l + r, size.height + t + b))
     }
 }
+
+/** How far a menu that just opened has come in, 0 to 1 (the user's ask, 2026-12-20): quick, and slowing to a stop. All there at once
+ * with LIGHT COMPANION. */
+@Composable
+fun rememberMenuIn(delayMs: Int = 0): androidx.compose.runtime.State<Float> {
+    val still = com.pokedaisy.app.companion.LightCompanion.on || androidx.compose.ui.platform.LocalInspectionMode.current
+    val p = remember { androidx.compose.animation.core.Animatable(if (still) 1f else 0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        p.animateTo(1f, androidx.compose.animation.core.tween(200, delayMs, androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)))
+    }
+    return p.asState()
+}
+
+/** A menu coming in by [progress]: it fades in and rises a little; MODERN's grows the last few percent too (RETRO's pixels keep
+ * their size). */
+@Composable
+fun Modifier.menuIn(progress: androidx.compose.runtime.State<Float>, shadows: Boolean = true): Modifier {
+    val grow = modernView
+    return graphicsLayer {
+        val p = progress.value
+        if (p >= 1f) return@graphicsLayer
+        // Faded piece by piece, not as one picture: that would cut the windows' shadows off at their edges.
+        if (shadows) compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+        alpha = (p * 1.6f).coerceAtMost(1f)
+        translationY = ((1f - p) * 10.dp.toPx()).toInt().toFloat()
+        if (grow) { scaleX = 0.965f + 0.035f * p; scaleY = scaleX }
+    }
+}
+
+/** A menu's row coming in, [delayMs] after the menu opened. */
+@Composable
+fun Modifier.menuIn(delayMs: Int): Modifier = menuIn(rememberMenuIn(delayMs), shadows = false)
 
 /**
  * Black-out overlay for pickers/confirmations. An in-composition overlay, not
@@ -989,6 +1068,7 @@ fun Modifier.bleedingScrim(color: Color): Modifier {
 fun OptionOverlay(onDismiss: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     CompanionBackHandler(onBack = onDismiss)
     val noRipple = remember { MutableInteractionSource() }
+    val shown = rememberMenuIn()
     // With an [OverlayStack] (a top-screen activity's D-pad): the focus moves in, stays in, and goes back to what
     // opened it when this closes; B / BACK closes the newest.
     val stack = LocalOverlayStack.current
@@ -1003,9 +1083,10 @@ fun OptionOverlay(onDismiss: () -> Unit, modifier: Modifier = Modifier, content:
             onDispose { starts.entries -= entry }
         }
     }
-    if (stack != null) {
-        val dismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
-        val e = remember { OverlayStack.Entry({ dismiss() }, stack.lastClicked) }
+    val dismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
+    val entry = if (stack != null) remember { OverlayStack.Entry({ dismiss() }, stack.lastClicked) } else null
+    if (stack != null && entry != null) {
+        val e = entry
         androidx.compose.runtime.DisposableEffect(e) {
             stack.entries += e
             onDispose {
@@ -1028,15 +1109,20 @@ fun OptionOverlay(onDismiss: () -> Unit, modifier: Modifier = Modifier, content:
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxSize()
-            .bleedingScrim(Color(0xE6000000))
+            .bleedingScrim(Color(0xE6000000)) { shown.value }
             // The scrim and the window's tap-swallower aren't stops for the D-pad.
             .focusProperties { canFocus = false }
             .soundClickable(interactionSource = noRipple, indication = null, onClick = onDismiss)
+            // Clear of Android's own bar along the bottom, which the page runs under.
+            .padding(bottom = LocalEdgeInsets.current.calculateBottomPadding())
             .padding(16.dp),
     ) {
         Box(
             modifier
-                .focusProperties { exit = { FocusRequester.Cancel } }
+                .menuIn(shown)
+                // The focus stays in while this is the newest pop-up; one opened from it (a pick-list over RANDOMIZE's
+                // wizard) can take it.
+                .focusProperties { exit = { if (stack == null || stack.entries.lastOrNull() === entry) FocusRequester.Cancel else FocusRequester.Default } }
                 .focusGroup()
                 .focusProperties { canFocus = false }
                 .clickable(interactionSource = noRipple, indication = null, onClick = {}),
@@ -1044,6 +1130,24 @@ fun OptionOverlay(onDismiss: () -> Unit, modifier: Modifier = Modifier, content:
             androidx.compose.runtime.CompositionLocalProvider(LocalOverlayStart provides start.takeIf { stack != null }) { content() }
         }
     }
+}
+
+/**
+ * A pop-up's content whose D-pad focus starts afresh whenever [key] changes - a wizard's page or step in one [OptionOverlay]
+ * (RANDOMIZE): the page's current choice if it has one, else its first control, a frame after it composes. The overlay
+ * itself only places the focus once, when it opens, so a new page's rows had none and the D-pad did nothing.
+ */
+@Composable
+fun OverlayPage(key: Any?, content: @Composable () -> Unit) {
+    val stack = LocalOverlayStack.current
+    val start = remember(key) { OverlayStart() }
+    if (stack != null) {
+        androidx.compose.runtime.LaunchedEffect(start) {
+            androidx.compose.runtime.withFrameNanos { }
+            (start.preferred ?: start.first)?.let { runCatching { it.requestFocus() } }
+        }
+    }
+    androidx.compose.runtime.CompositionLocalProvider(LocalOverlayStart provides start.takeIf { stack != null }) { content() }
 }
 
 /** A pop-up's first control and its current choice, as they compose: where its focus starts. */
@@ -1108,7 +1212,10 @@ fun <T> OptionSelector(
     labelFont: (T) -> com.pokedaisy.app.companion.ui.theme.FontChoice? = { null },
     /** A small picture before an option's label (THEME's colours), a line high. */
     labelIcon: (T) -> (@Composable () -> Unit)? = { null },
+    /** A cursor the caller steers (the game's buttons over the game, no Compose focus): the white row, [options]' size = CANCEL. */
+    cursor: Int? = null,
 ) {
+    androidx.compose.runtime.LaunchedEffect(title) { com.pokedaisy.app.diag.Trail.note { "list: $title" } }
     // The options a step smaller than the title, in rows at least a little taller than a line needs, the window at least
     // this wide (the user's call: the pick-lists read big and cramped).
     val smallOm = rememberGbaTextMetrics(1f)
@@ -1140,7 +1247,8 @@ fun <T> OptionSelector(
                         options.forEachIndexed { i, opt ->
                             val on = opt == selected
                             OptionLine(
-                                label(opt), null, selected = on && (focusedRow < 0 || focusedRow == i), om, marker = on,
+                                label(opt), null,
+                                selected = if (cursor != null) cursor == i else on && (focusedRow < 0 || focusedRow == i), om, marker = on,
                                 height = if (subtitle(opt) != null) rowHeight + subtitleMetrics(om).lineHeight else rowHeight,
                                 labelWeight = 0.85f, divider = true, labelBadge = badge(opt), stripe = i % 2 == 1,
                                 enabled = enabled(opt), subtitle = subtitle(opt), labelFont = labelFont(opt),
@@ -1149,7 +1257,7 @@ fun <T> OptionSelector(
                             ) { onPick(opt) }
                         }
                         OptionLine(
-                            tk("CANCEL"), null, selected = false, om, height = rowHeight,
+                            tk("CANCEL"), null, selected = cursor == options.size, om, height = rowHeight,
                             onFocus = { focusedRow = options.size }, onClick = onDismiss,
                         )
                     }
@@ -1172,10 +1280,15 @@ fun OptionConfirm(
     cancelLabel: String? = tk("CANCEL"),
     /** What the cancel button does when it is not the same as dismissing (BACK or a tap outside). */
     onCancel: () -> Unit = onDismiss,
+    /** A cursor the caller steers (the game's buttons over the game): true = on [confirmLabel], false = on the cancel button. */
+    cursorConfirm: Boolean? = null,
+    /** Drawn at the title's right end (a countdown). */
+    trailing: String? = null,
 ) {
+    androidx.compose.runtime.LaunchedEffect(title) { com.pokedaisy.app.diag.Trail.note { "question: $title" } }
     OptionOverlay(onDismiss, Modifier.widthIn(max = 480.dp)) {
         Column {
-            OptionTitleWindow(title, m)
+            OptionTitleWindow(title, m, trailing = trailing)
             Spacer(Modifier.height(m.u * 4))
             OptionListWindow(m, Modifier.fillMaxWidth()) {
                 Column {
@@ -1190,8 +1303,13 @@ fun OptionConfirm(
                         horizontalArrangement = Arrangement.spacedBy(m.u * 4),
                         modifier = Modifier.fillMaxWidth().padding(horizontal = m.u * 4, vertical = m.u * 4),
                     ) {
-                        cancelLabel?.let { OptionButton(it, m, onClick = onCancel, modifier = Modifier.weight(1f).height(m.rowHeight * 1.4f)) }
-                        OptionButton(confirmLabel, m, onClick = onConfirm, emphasis = true, modifier = Modifier.weight(1f).height(m.rowHeight * 1.4f))
+                        cancelLabel?.let {
+                            OptionButton(it, m, onClick = onCancel, modifier = Modifier.weight(1f).height(m.rowHeight * 1.4f), highlighted = cursorConfirm == false)
+                        }
+                        OptionButton(
+                            confirmLabel, m, onClick = onConfirm, emphasis = true, modifier = Modifier.weight(1f).height(m.rowHeight * 1.4f),
+                            highlighted = cursorConfirm == true,
+                        )
                     }
                 }
             }

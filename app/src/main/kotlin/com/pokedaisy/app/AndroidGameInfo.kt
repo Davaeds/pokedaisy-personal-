@@ -4,6 +4,7 @@ import android.content.Context
 import com.pokedaisy.app.GameInfo.Section
 import com.pokedaisy.app.GameInfo.GamePick
 import com.pokedaisy.app.achievements.RetroAchievements
+import com.pokedaisy.app.companion.data.displayName
 import com.pokedaisy.app.companion.i18n.tr
 import java.io.File
 import java.text.DateFormat
@@ -25,11 +26,30 @@ object AndroidGameInfo {
         val linked = RomFolder.isLinked(prefs, rom)
         val blocked = com.pokedaisy.app.companion.data.BlockedGames.forSha1(sha1)
         val supported = if (hashes) CompanionSupport.isSupported(rom) else null
-        // A game kit (docs/plans/game-kits.md): under its author's name, and the game isn't ours to support.
-        val kit = if (hashes && supported == false) runCatching { CompanionSupport.kitFor(rom) }.getOrNull() else null
+        // A game kit (docs/plans/game-kits.md): under its author's name. One naming this exact ROM reads it, also a game the
+        // app supports by itself (the kit wins: docs/manual/game-kits.md).
+        val kit = if (hashes) runCatching { CompanionSupport.kitFor(rom) }.getOrNull() else null
+        // Not read by the app, but an official kit fits it (the catalog, matched here by its hashes: nothing is sent).
+        val official = if (hashes && supported == false && kit == null && blocked == null && FeatureFlags.gameKits(context)) runCatching {
+            com.pokedaisy.app.companion.kits.OfficialKitCatalogs.load(System.currentTimeMillis(), OfficialKitSync::fetch)
+                .match(sha1, crc, BuildConfig.VERSION_NAME)
+        }.getOrNull() else null
         val bestEffort = if (supported == false && blocked == null) com.pokedaisy.app.companion.data.BestEffortStore.load(sha1) else null
         val bestEffortAs = bestEffort?.let { com.pokedaisy.app.companion.data.BestEffort.candidate(it.id)?.title }
 
+        val n3dsTitle = if (rom.extension.lowercase() in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS)
+            com.pokedaisy.app.n3ds.N3dsCart.header(rom)?.titleId else null
+        // Only a game the app reads by itself: a kit, a match or an unknown ROM has no answers of its own. A 3DS cart goes by its
+        // title id, a randomized one by its own row of the table, an official one in another language by its code.
+        val works = if (supported == true && kit == null && blocked == null) com.pokedaisy.app.companion.data.Support.whatWorks(
+            when (n3dsTitle) {
+                null -> sha1?.let { GameTitles.BY_SHA1[it] }
+                    ?: "(Randomized)".takeIf { code?.take(3) in setOf("BPR", "BPE") && GameTitles.isRandomized(context, rom) }
+                    ?: GameTitles.title(context, rom).takeUnless { GameTitles.isRandomized(context, rom) }
+                com.pokedaisy.app.n3ds.N3dsCart.POKEMON_X_LEGACY, com.pokedaisy.app.n3ds.N3dsCart.POKEMON_Y_LEGACY -> "X Legacy"
+                else -> com.pokedaisy.app.n3ds.N3dsCart.KINDS[n3dsTitle]?.displayName()
+            }, code, com.pokedaisy.app.companion.data.SupportDevice.ANDROID,
+        ) else null
         val gameRows = buildList {
             add(tr("NAME") to name)
             add(tr("GAME") to (game ?: tr("Unknown")))
@@ -38,11 +58,13 @@ object AndroidGameInfo {
                 kit != null && kit.official -> tr("With an official game kit: {0}", kit.info.name)
                 kit != null -> tr("With a game kit: {0} by {1}", kit.info.name, kit.info.author)
                 blocked != null -> tr("Removed at its developer's request")
+                official != null -> tr("With its official game kit (GET THE KIT): {0} {1}", official.first.title, official.second.version)
                 supported == true -> tr("Supported")
                 bestEffort != null && bestEffort.full -> tr("Supported (best effort, as {0})", bestEffortAs ?: "?")
                 bestEffort != null -> tr("Partly (best effort, as {0})", bestEffortAs ?: "?")
                 else -> tr("Not supported")
             })
+            works?.let { add(tr("FEATURES") to GameInfoDetails.worksLine(it)) }
             if (rom.absolutePath in prefs.recentRomPaths()) {
                 add(tr("LAST PLAYED") to tr("#{0} in recent games", prefs.recentRomPaths().indexOf(rom.absolutePath) + 1))
             }
@@ -61,11 +83,21 @@ object AndroidGameInfo {
             sizeLabel(rom.length()), dateLabel(rom.lastModified()), RomIdentity.headerTitle(rom),
             code ?: "?", RomIdentity.revision(rom), crc, sha1,
         )
-        val save = SavesLocation.saveFor(context, prefs, rom)
-        val savesDir = save.parentFile ?: SavesLocation.dir(context, prefs)
-        val backups = GameSaves.backups(savesDir.toOkioPath(), save.nameWithoutExtension)
-        val saveSection = GameInfoDetails.save(save.toOkioPath(), backups, ::dateLabel, ::sizeLabel)
-        val states = crc?.let { SaveStates.of(context, it, prefs).files.directory }
+        // A 3DS game's save is its `main` in the app's 3DS folder, never a .sav in GAME SAVES (a player on 1.7.0 read
+        // that path in INFO and moved their Azahar save there).
+        val saveSection = if (n3dsTitle != null) {
+            val main = com.pokedaisy.app.n3ds.N3dsSaves.mainFile(com.pokedaisy.app.n3ds.N3dsSaves.root(context), n3dsTitle)
+            val backups = com.pokedaisy.app.n3ds.N3dsSaves.backups(context, n3dsTitle).map { it.parentFile.toOkioPath() }   // each its time folder
+            GameInfoDetails.save(main.toOkioPath(), backups, ::dateLabel, ::sizeLabel, showChip = false)
+        } else {
+            val save = SavesLocation.saveFor(context, prefs, rom)
+            val savesDir = save.parentFile ?: SavesLocation.dir(context, prefs)
+            val backups = GameSaves.backups(savesDir.toOkioPath(), save.nameWithoutExtension)
+            GameInfoDetails.save(save.toOkioPath(), backups, ::dateLabel, ::sizeLabel)
+        }
+        // A 3DS game's states are kept under its title id (PokeDaisyActivity.load3ds), not its file's CRC32: INFO said 0 of 10
+        // with slots full (a Discord report, 1.7.1).
+        val states = (n3dsTitle?.let { "%016x".format(it) } ?: crc)?.let { SaveStates.of(context, it, prefs).files.directory }
 
         return GameInfo(
             name,
@@ -76,11 +108,13 @@ object AndroidGameInfo {
                 GameInfoDetails.states(states, ::dateLabel),
                 Section("RetroAchievements", achievementRows(rom, hashes)),
             ),
-            supportUrl = if (supported == false && bestEffort?.full != true && blocked == null && kit == null) RomSupportRequest.url(rom, sha1) else null,
+            supportUrl = if (supported == false && bestEffort?.full != true && blocked == null && kit == null && official == null) RomSupportRequest.url(rom, sha1) else null,
             bestEffortSha1 = sha1.takeIf { bestEffort != null },
             gamePick = sha1?.takeIf { supported == false && blocked == null && code != null && com.pokedaisy.app.companion.data.BestEffort.canTry(code) }
                 ?.let { GamePick(it, code!!, bestEffort?.id) },
             blocked = blocked.takeIf { kit == null },
+            officialKit = official?.first?.id,
+            works = works,
         )
     }
 

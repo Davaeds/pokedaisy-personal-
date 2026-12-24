@@ -27,11 +27,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -67,6 +68,8 @@ fun QuickViewPills(
     cursor: Boolean = false,
     /** A long press on a pill, then a drag, moves it along the row; the new order when it's let go (null: fixed order). */
     onReorder: ((List<LibraryView>) -> Unit)? = null,
+    /** Where D-pad DOWN from any pill goes (an immersive view's game in front), else the nearest thing below. */
+    downTo: FocusRequester? = null,
 ) { KeepCaps {
     val scroll = rememberScrollState()
     var viewport by remember { mutableIntStateOf(0) }
@@ -75,18 +78,22 @@ fun QuickViewPills(
     // The open pill scrolled into view (a phone's row is wider than the screen) when it's picked or the library
     // opens on it: just far enough, a pill's gap to spare.
     val density = LocalDensity.current
-    val gap = with(density) { (m.u * 4).roundToPx() }
+    // Clear of the fade at the row's ends too, where the buttons' keys stand ([fadedEnds]).
+    val gap = with(density) { (if (PadHints.shown && views.size > 1) 28.dp else m.u * 4).roundToPx() }
     // The edges are the Row's; the scroll's content starts at its padding.
     val start = with(density) { contentPadding.calculateLeftPadding(LayoutDirection.Ltr).roundToPx() }
-    val open = edges[selected]?.let { (it.first + start)..(it.last + start) }
-    LaunchedEffect(selected, open, viewport) {
-        if (open == null || viewport == 0) return@LaunchedEffect
+    val lead = if (PadHints.shown && views.size > 1) with(density) { (m.u * 3).roundToPx() } else start
+    val open = edges[selected]?.let { (it.first + lead)..(it.last + lead) }
+    // Again when the row has grown (the counts came in after it was up): scrolled by the old length, it stopped short of the pill.
+    val length = scroll.maxValue
+    LaunchedEffect(selected, open, viewport, length) {
+        if (open == null || viewport == 0 || length == Int.MAX_VALUE) return@LaunchedEffect
         val target = when {
             open.first - gap < scroll.value -> open.first - gap
             open.last + gap > scroll.value + viewport -> open.last + gap - viewport
             else -> return@LaunchedEffect
         }
-        scroll.scrollTo(target.coerceIn(0, scroll.maxValue))
+        scroll.scrollTo(target.coerceIn(0, length))
     }
     // The order while a pill is dragged (the views' own otherwise), the dragged one and how far it's moved from its place.
     var order by remember(views) { androidx.compose.runtime.mutableStateOf(views) }
@@ -98,8 +105,15 @@ fun QuickViewPills(
     // The drag's callbacks outlive recompositions: they read the newest views and callback, never a stale copy.
     val currentViews by androidx.compose.runtime.rememberUpdatedState(views)
     val currentReorder by androidx.compose.runtime.rememberUpdatedState(onReorder)
+    // L / R at the row's ends, where there are buttons: the pills scroll between them, fading out where there's more.
+    val keys = PadHints.shown && views.size > 1
+    val side = if (keys) with(density) { start.toDp() } else 0.dp
+    fun step(by: Int) { views.getOrNull(views.indexOf(selected) + by)?.let(onPick) }
+    Row(modifier.padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
+    if (keys) PadKey("L", Modifier.padding(end = m.u * 2)) { step(-1) }
     Row(
-        modifier.onSizeChanged { viewport = it.width }.horizontalScroll(scroll, enabled = dragging == null).padding(contentPadding),
+        (if (keys) Modifier.weight(1f, fill = false).fadedEnds(scroll) else Modifier).onSizeChanged { viewport = it.width }
+            .horizontalScroll(scroll, enabled = dragging == null).padding(if (keys) PaddingValues(horizontal = m.u * 3) else contentPadding),
         horizontalArrangement = Arrangement.spacedBy(m.u * 4),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -149,6 +163,7 @@ fun QuickViewPills(
                     val x = row.localPositionOf(c, androidx.compose.ui.geometry.Offset.Zero).x.toInt()
                     edges[view] = x..(x + c.size.width)
                 } }.then(if (on && focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                    .then(if (downTo != null) Modifier.focusProperties { down = downTo } else Modifier)
                     .zIndex(if (lifted) 1f else 0f)
                     .graphicsLayer {
                         translationX = if (lifted) edges[view]?.let { fingerX - (it.first + it.last) / 2f } ?: dragX else 0f
@@ -160,6 +175,8 @@ fun QuickViewPills(
                     .then(drag),
             ) { onPick(view) }
         }
+    }
+    if (keys) PadKey("R", Modifier.padding(start = m.u * 2)) { step(1) }
     }
 }}
 
@@ -185,22 +202,19 @@ private fun QuickViewPill(
             .clickable(interactionSource = interaction, indication = null, role = Role.Tab, onClick = onClick)
             .drawBehind {
                 val px = u.toPx()
-                val r = PILL_RADIUS * px
+                // A type's tag in the GBA games: one flat colour with soft corners, a light line along its top and a dark
+                // one along its bottom. The open view's is that; the others are its outline round the windows' paper.
+                // (library.c's draw_pills is the desktop's.)
+                fun part(color: Color, side: Float, top: Float, bottom: Float, radius: Float) = drawSoftPixelRect(
+                    color, Offset(side * px, top * px), Size(size.width - 2 * side * px, size.height - (top + bottom) * px), radius * px, px,
+                )
+                part(if (on) lerp(look.back, look.shadow, 0.59f) else look.back, 0f, 0f, 0f, PILL_RADIUS.toFloat())
                 if (on) {
-                    // CategoryArt's backdrop: two shades in diagonal stripes, a cell of 2 GBA pixels.
-                    drawPixelRoundRect(look.back, radius = r)
-                    clipPath(pixelRoundRectPath(size, r, px)) {
-                        val cell = 2 * px
-                        val cols = kotlin.math.ceil(size.width / cell).toInt()
-                        val rows = kotlin.math.ceil(size.height / cell).toInt()
-                        for (y in 0 until rows) for (x in 0 until cols) {
-                            if ((x + y) % 4 < 1) drawRect(look.stripe, Offset(x * cell, y * cell), Size(cell, cell))
-                        }
-                    }
-                    drawPixelRoundFrame(look.shadow, Offset.Zero, size, r, 2 * px)
+                    part(lerp(look.back, Color.White, 0.35f), 1f, 1f, 1f, PILL_RADIUS - 1f)
+                    part(lerp(look.back, look.shadow, 0.27f), 1f, 2f, 1f, PILL_RADIUS - 1f)
+                    part(look.back, 1f, 2f, 3f, PILL_RADIUS - 1f)
                 } else {
-                    drawPixelRoundRect(fill, radius = r)
-                    drawPixelRoundFrame(look.back, Offset.Zero, size, r, 3 * px)
+                    part(fill, 2f, 2f, 2f, PILL_RADIUS - 2f)
                 }
             }
             // Lower and narrower on a short screen (the RG DS), where every row of height counts.
@@ -231,11 +245,12 @@ fun quickViewLabel(view: LibraryView): String = when (view) {
     LibraryView.FAVORITES -> tr("FAVORITES")
     LibraryView.RECENT -> tr("RECENT")
     LibraryView.HACKS -> tr("HACKS")
+    LibraryView.RANDOMIZED -> tr("RANDOM")
     else -> view.label
 }
 
 /** A pill's corner, in GBA pixels: a rounded box rather than a full pill. */
-private const val PILL_RADIUS = 5
+private const val PILL_RADIUS = 7
 
 /** Each quick view's colours: [CategoryLook]s, the consoles' being [CategoryLooks]' own. */
 object QuickViewLooks {
@@ -249,6 +264,7 @@ object QuickViewLooks {
         LibraryView.ALL -> ALL
         LibraryView.FAVORITES -> FAVORITES
         LibraryView.RECENT -> RECENT
+        LibraryView.RANDOMIZED -> RandomLook
         else -> CategoryLooks.of(view.platform ?: view.category!!)
     }
 }
@@ -276,7 +292,7 @@ private fun ModernQuickViewPill(
                 val r = size.height / 2f
                 CompanionSkins.MODERN.dropShadow?.let { drawSoftShadow(it, r) }
                 if (on) drawRoundRect(
-                    androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(look.back, Color.White, 0.18f), look.back)),
+                    androidx.compose.ui.graphics.Brush.verticalGradient(listOf(lerp(look.back, Color.White, 0.18f), look.back)),
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(r),
                 ) else {
                     drawRoundRect(OptionColors.titleFill, cornerRadius = androidx.compose.ui.geometry.CornerRadius(r))
@@ -292,9 +308,10 @@ private fun ModernQuickViewPill(
         val glyph = when (view) {
             LibraryView.FAVORITES -> ModernGlyph.STAR
             LibraryView.RECENT -> ModernGlyph.STATES
+            LibraryView.RANDOMIZED -> ModernGlyph.RANDOM
             else -> null
         }
-        val mark = if (on) Color.White else look.back.let { if (dark) androidx.compose.ui.graphics.lerp(it, Color.White, 0.25f) else it }
+        val mark = if (on) Color.White else look.back.let { if (dark) lerp(it, Color.White, 0.25f) else it }
         if (glyph != null) ModernIcon(glyph, mark, Modifier.size(small.lineHeight * 1.1f))
         else androidx.compose.foundation.Canvas(Modifier.size(small.lineHeight * 0.55f)) { drawCircle(mark) }
         Spacer(Modifier.width(u * 4))

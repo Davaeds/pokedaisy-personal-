@@ -34,6 +34,9 @@ SCHEMA_VERSION = 1
 CONFIG_SCHEMA = "gen3_config"
 GROUP_ORDER = ["retail", "ports", "hacks"]
 RETAIL_ORDER = ["firered", "leafgreen", "emerald", "ruby_sapphire"]
+BLOCKED_GAMES = "shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/BlockedGames.kt"
+BLOCKED_SHA1S = "shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt"
+BLOCKED_ROMS_MAX = 8  # pd_blocked.h's PD_BLOCKED_ROMS
 META_KEYS = {"base", "private", "lazy", "port", "blocked"}
 TYPES = {"long", "int", "bool", "char", "string", "item_descs", "int_range", "long_list", "int_list", "int_set",
          "long_set", "int_map", "ref"}
@@ -649,6 +652,10 @@ def bare(kotlin):
     return kotlin[:-1] if kotlin.endswith("?") else kotlin
 
 
+# An enum a kit may name any value of, by its short name (every other `ref` names what some config uses).
+KIT_ENUMS = {"BoxRecordFormat": ("ENCRYPTED", "PLAIN", "CFRU")}
+
+
 def kit_refs(configs, records, blocked):
     """{(schema name, field): {name: Kotlin expression}}: every name a kit may give a field - what a config that
     isn't a blocked game's sets it to (a val, a {ref} or a {kotlin} expression), and every record / list of its
@@ -688,19 +695,38 @@ def kit_refs(configs, records, blocked):
             walk(r["entries"], r["schema"])
             if r["base"]:
                 add(("@base", r["schema"]["class"]), r["base"])
+    # Records named after a blocked game are left out of every list below (the guard at the end checks the rest).
+    marks = {k.upper() for k in blocked} | {k.upper().rsplit("_V", 1)[0] for k in blocked}
+    listed = [r for r in records.values() if r.get("kotlin") is not False and not any(m in r["name"] for m in marks)]
     for sname in kit_schemas():
         for fname, f in _schemas[sname]["fields"].items():
-            for r in records.values():
+            for r in listed:
                 kind = r["schema"]["class"] if r["kind"] == "record" else f"List<{r['of']}>"
-                if r.get("kotlin") is not False and kind == bare(f["kotlin"]) and (f["type"] == "ref" or "record" in f):
+                if kind == bare(f["kotlin"]) and (f["type"] == "ref" or "record" in f):
                     add((sname, fname), r["name"])
     classes = {_schemas[n]["class"] for n in kit_schemas()}
-    for r in records.values():
-        if r["kind"] == "record" and r.get("kotlin") is not False and r["schema"]["class"] in classes:
+    # What a spelled-out record's field is when nothing sets it (VANILLA_PARTY_MON), by name too.
+    for sname in kit_schemas():
+        for fname, f in _schemas[sname]["fields"].items():
+            if "record" in f and isinstance(f.get("default"), str) and RECORD_NAME.fullmatch(f["default"]):
+                add((sname, fname), f["default"])
+    for r in listed:
+        if r["kind"] == "record" and r["schema"]["class"] in classes:
             add(("@base", r["schema"]["class"]), r["name"])
+    # A spelled-out record's `base` may also name any value a field of its class can name (a built-in Kotlin table, like
+    # an Epsilon Emerald build's FIELD_ITEMS_*), so a kit can change a few of its numbers.
+    for sname in kit_schemas():
+        for fname, f in _schemas[sname]["fields"].items():
+            cls = bare(f["kotlin"])
+            if "record" in f and cls in classes:
+                for name in refs.get((sname, fname), {}):
+                    if RECORD_NAME.fullmatch(name):
+                        add(("@base", cls), name)
+    for (sname, fname, cls) in [(n, fn, bare(f["kotlin"])) for n in kit_schemas() for fn, f in _schemas[n]["fields"].items()]:
+        for name in KIT_ENUMS.get(cls, ()):
+            refs.setdefault((sname, fname), {})[name] = f"{cls}.{name}"
     refs = {k: v for k, v in refs.items() if k[0] != "@base" or k[1] in classes}
     # A guard on the walk above: nothing named after a blocked game reaches a kit.
-    marks = {k.upper() for k in blocked} | {k.upper().rsplit("_V", 1)[0] for k in blocked}
     for key, names in refs.items():
         for name in names:
             if any(m in name for m in marks):
@@ -717,7 +743,7 @@ KIT_ACCESSORS = {
     ("string", "String"): "string", ("string", "String?"): "stringOrNull", ("int_range", "IntRange?"): "intRangeOrNull",
     ("item_descs", "ItemDescTable?"): "itemDescsOrNull", ("long_list", "List<Long>"): "longList",
     ("int_list", "List<Int>"): "intList", ("int_set", "Set<Int>"): "intSet", ("long_set", "Set<Long>"): "longSet",
-    ("int_map", "Map<Int, Int>"): "intMap",
+    ("int_map", "Map<Int, Int>"): "intMap", ("int", "Int?"): "intOrNull", ("long", "Long?"): "longOrNull",
 }
 
 
@@ -788,6 +814,12 @@ def kit_arg(s, n, refs, fns, required):
         rcls = load_schema(f["record"])["class"]
         expr = (f"t.record{tparam}(\"{n}\", {default}, {nullable}, {ref_fn}) {{ node, base, current -> "
                 f"{kit_fn('kitBuild', rcls)}(node, base?.let {{ {kit_fn('kitBase', rcls)}(it) }} ?: current) }}")
+    elif f["type"] == "ref" and bare(f["kotlin"]) == "EvoLayout" and not required:
+        # Written out as an inline table too (KitNode.evoLayout, since 1.7.2).
+        expr = f"t.evoLayout(\"{n}\", {default}, {ref_fn})"
+    elif (s["name"], n) == (CONFIG_SCHEMA, "bagPocketOrder"):
+        # Written out as a list of pocket names too (KitNode.pocketOrder, since 1.7.2).
+        expr = f"t.pocketOrder(\"{n}\", {default}, {ref_fn})"
     elif f["type"] == "ref":
         expr = f"t.ref{tparam}(\"{n}\", {default}, {nullable}, {ref_fn})"
     else:
@@ -795,7 +827,11 @@ def kit_arg(s, n, refs, fns, required):
         if acc is None:
             raise GameDataError(f"{s['name']}.{n}: a kit can't read a {f['type']} as {f['kotlin']} yet (KIT_ACCESSORS)")
         expr = f"t.{acc}{tparam}(\"{n}\", {default}, {ref_fn})"
-    if required:
+    if required and f["kotlin"].endswith("?") and "record" not in f and f["type"] != "ref":
+        # Required but nullable ('none' is a value): set or not, not null or not.
+        expr = expr.replace(f"t.{acc}{tparam}(\"{n}\", null,", f"t.{acc}(\"{n}\", null,")
+        expr = f"(if (t.has(\"{n}\")) {expr} else kitMissing(\"{n}\"))"
+    elif required:
         expr = f"kitRequired({expr}, \"{n}\")"
     return expr
 
@@ -965,8 +1001,8 @@ class Resolver:
             if last:
                 return v, f
             ftype = f["type"]
-            if ftype in ("long_list", "int_list"):
-                fields = v or []
+            if ftype in ("long_list", "int_list", "int_range"):
+                fields = [] if v == NONE else v or []
                 continue
             if isinstance(v, dict) and "record" in v:  # a sub-table
                 inner = self.record_fields(v["base"], where)[0] if v["base"] else {}
@@ -1028,7 +1064,15 @@ def c_value(v, f, names, lists, where, none):
         if expr.startswith("WildLayout("):  # a WildPokemonHeader of its own shape
             kv = {k: int(n, 0) for k, n in re.findall(r"(\w+)\s*=\s*(0x[0-9A-Fa-f]+|\d+)", expr)}
             d = dict(land=0, water=1, rockSmash=2, fishing=3); d.update(kv)
-            return "&(const struct pd_wild_layout){ " + ", ".join(f".{k} = {d[k]}" for k in ("stride", "land", "water", "rockSmash", "fishing")) + " }"
+            text = ", ".join(f".{k} = {d[k]}" for k in ("stride", "land", "water", "rockSmash", "fishing"))
+            odds = re.search(r"odds\s*=\s*WildOdds\.(\w+)", expr)
+            if odds and odds.group(1) not in ("GEN3", "QUETZAL"):
+                fail(where, f"{expr}: the C has no such odds (pd_guide.c)")
+            if "sand" in d:  # the pointer's place + 1 (0 = the game has no such table)
+                text += f", .sand = {d['sand'] + 1}"
+            if odds and odds.group(1) == "QUETZAL":
+                text += ", .quetzalOdds = true"
+            return "&(const struct pd_wild_layout){ " + text + " }"
         if expr.startswith("NightWild("):
             kv = {k: n for k, n in re.findall(r"(\w+)\s*=\s*(0x[0-9A-Fa-f]+L?|-?\d+)", expr)}
             day = re.search(r"day\s*=\s*(\d+)\.\.(\d+)", expr)
@@ -1040,6 +1084,11 @@ def c_value(v, f, names, lists, where, none):
             if len(banks) != 1:
                 fail(where, f"{expr}: the C reads one bank")
             return "{ " + ", ".join(banks[0]) + " }"
+        if expr.startswith("WildSetVar("):  # one var picks every map's header from its run
+            m = re.fullmatch(r"WildSetVar\((0x[0-9A-Fa-f]+|\d+)\)", expr)
+            if not m:
+                fail(where, f"{expr} has a part the C can't read (it keeps the app's defaults: up to 4 sets)")
+            return m.group(1)
         if expr.startswith("mapOf("):  # wildSetVars: (group shl 8 or num) to var
             pairs = re.findall(r"\((\d+) shl 8 or (\d+)\) to (0x[0-9A-Fa-f]+|\d+)", expr)
             if expr.count(" to ") != len(pairs):
@@ -1047,13 +1096,16 @@ def c_value(v, f, names, lists, where, none):
             return "(const uint32_t[]){ " + ", ".join(f"0x{int(g) << 8 | int(n):X}, {v}" for g, n, v in pairs) + ", 0xFFFFFFFF }"
         if expr.startswith("BaseStatsLayout("):  # a hack's gBaseStats shape, spelled out
             kv = dict(re.findall(r"(\w+)\s*=\s*(0x[0-9A-Fa-f]+|\d+|true|false)", expr))
-            known = {"stride", "genderOff", "eggGroupsOff", "abilitiesOff", "abilityU16", "statsU16", "typesOff", "catchRateOff"}
+            known = {"stride", "genderOff", "eggGroupsOff", "abilitiesOff", "abilityU16", "statsU16", "typesOff", "catchRateOff",
+                     "oldStatsOff"}
             if not set(kv) <= known or expr.count("=") != len(kv):
                 fail(where, f"{expr} has a part the C can't read")
             kv.setdefault("stride", "28"); kv.setdefault("abilitiesOff", "0x16"); kv.setdefault("typesOff", "6")
             kv.setdefault("abilityU16", "false"); kv.setdefault("statsU16", "false")
             return "&(const struct pd_base_stats){ " + ", ".join(
-                f".{k} = {kv[k]}" for k in ("stride", "abilitiesOff", "typesOff", "abilityU16", "statsU16")) + " }"
+                f".{k} = {kv[k]}" for k in ("stride", "abilitiesOff", "typesOff", "abilityU16", "statsU16")) + \
+                (f", .growthOff = {kv['eggGroupsOff']} - 1" if "eggGroupsOff" in kv else "") + \
+                (f", .oldStatsOff = {kv['oldStatsOff']}" if "oldStatsOff" in kv else "") + " }"
         n = kotlin_const_expr(v.get("ref") or expr)
         if n is None:
             fail(where, f"{v} is Kotlin; the C needs the value in gamedata/")
@@ -1136,6 +1188,8 @@ def kotlin_pocket_order(name, lists, where):
 TEXT_KINDS = {"species": "String", "items": "String", "moves": "MoveInfo", "typeNames": "String", "typeChart": "Int",
               "speciesTypes": "SpeciesTypes", "genderRatios": "Ratios", "mapsecs": "MapSecInfo", "mapsecsRom": "Boolean"}
 KT_MAP = re.compile(r"^(?:internal |private )?val (\w+)(?:: Map<Int, (String|MoveInfo|Int|SpeciesTypes|MapSecInfo)>)?(?: = mapOf\(| by lazy \{ mapOf\(| by lazy \{)$")
+# A table the app writes as another one plus its differences (`by lazy { base + mapOf(` ... `) }`).
+KT_MAP_OVER = re.compile(r"^(?:internal |private )?val (\w+)(?:: Map<Int, (String|MoveInfo|Int|SpeciesTypes|MapSecInfo)>)? by lazy \{ (\w+) \+ mapOf\($")
 KT_STR_ENTRY = re.compile(r'^\s*(\d+|0x[0-9A-Fa-f]+) to "((?:[^"\\]|\\.)*)",?\s*$')
 KT_INT_ENTRY = re.compile(r"^\s*(\d+|0x[0-9A-Fa-f]+) to (-?\d+),?\s*$")
 # An optional third type (Too Many Types 2's types[3]) is read and dropped: the 3DS tables keep two.
@@ -1167,6 +1221,30 @@ def kt_unescape(raw, where):
 KT_UNHEX = re.compile(r'unhexRatios\("([0-9a-fA-F]*)"\)')
 
 
+def kotlin_ratio_lines(lines, at, field, where):
+    """A HackText's `genderRatios = ...` from line [at]: unhexRatios(".."), an intArrayOf( ... ) or another hack's copied with
+    a few set (`hackX.genderRatios!!.copyOf().also { it[35] = 127 ... }`)."""
+    m = KT_UNHEX.search(lines[at])
+    if m:
+        return list(bytes.fromhex(m.group(1)))
+    head = lines[at].strip()[len(field) + 3:]
+    body = []
+    for entry in lines[at + 1:]:
+        if entry.strip() in (")", "),", "}", "},"):
+            break
+        body.append(entry.strip())
+    if head == "intArrayOf(":
+        return [int(v) for v in re.findall(r"\d+", " ".join(body))]
+    m = re.fullmatch(r"(\w+)\.genderRatios!!\.copyOf\(\)\.also \{", head)
+    sets = [re.fullmatch(r"it\[(\d+)\] = (\d+)", b) for b in body]
+    if not m or not all(sets):
+        fail(where, f"can't read `{lines[at].strip()[:80]}` as gender ratios")
+    out = kotlin_gender_ratios(f"{m.group(1)}.{field}", where)
+    for s in sets:
+        out[int(s.group(1))] = int(s.group(2))
+    return out
+
+
 def kotlin_gender_ratios(name, where):
     """The ratios (one byte a species id) of `val genderRatiosX: IntArray by lazy { unhexRatios("..") }`, or of the
     `genderRatios = unhexRatios("..")` inside `hackVal: HackText` (read up to that block's closing brace)."""
@@ -1182,11 +1260,9 @@ def kotlin_gender_ratios(name, where):
                     if entry == "}":
                         break
                     if entry.strip().startswith(field + " = "):
-                        m = KT_UNHEX.search(entry)
-                        if m:
-                            return list(bytes.fromhex(m.group(1)))
-                fail(where, f"{hack} has no `{field} = unhexRatios(\"..\")`")
-            elif re.match(r"^(?:internal )?val " + name + r": IntArray by lazy \{", line):
+                        return kotlin_ratio_lines(lines, lines.index(entry, n), field, where)
+                fail(where, f"{hack} has no `{field} = `")
+            elif re.match(r"^(?:internal )?val " + name + r": IntArray (?:by lazy \{|= unhex)", line):
                 m = KT_UNHEX.search(line)
                 if not m:
                     fail(where, f"{name} isn't one `unhexRatios(\"..\")` line")
@@ -1217,12 +1293,12 @@ def kotlin_text_table(name, kind, where):
         with open(path, encoding="utf-8") as fh:
             lines = fh.read().split("\n")
         for n, line in enumerate(lines):
-            m = KT_MAP.match(line)
+            m = KT_MAP.match(line) or KT_MAP_OVER.match(line)
             if not m or m.group(1) != name:
                 continue
             if m.group(2) and m.group(2) != TEXT_KINDS[kind] and not (kind == "mapsecs" and m.group(2) == "String"):
                 fail(where, f"{name} is a Map<Int, {m.group(2)}>, not a {kind} table")
-            table = {}
+            table = dict(kotlin_text_table(m.group(3), kind, where)) if m.re is KT_MAP_OVER else {}
             for entry in lines[n + 1:]:
                 if entry.strip() == "mapOf(":
                     continue
@@ -1266,7 +1342,11 @@ def kotlin_hack_table(hack, field, kind, where):
             for m in range(n + 1, len(lines)):
                 if lines[m] == "}":  # the HackText's own closing brace: another hack's table isn't this one's
                     break
-                if lines[m].strip() != f"{field} = mapOf(":
+                one = re.fullmatch(field + r" = mapOf\((.*)\),?", lines[m].strip()) if kind in ("typeNames", "mapsecs") else None
+                if one:  # all on one line (Epsilon Emerald's `typeNames = mapOf(18 to "Fairy"),`)
+                    return {int(k): kt_unescape(v, where) for k, v in re.findall(r'(\d+) to "((?:[^"\\]|\\.)*)"', one.group(1))}
+                # `base.moves + mapOf(`: what this build lays over another's, whose own table the TOML names before it.
+                if not re.fullmatch(field + r" = (?:base\." + field + r" \+ )?mapOf\(", lines[m].strip()):
                     continue
                 table = {}
                 for entry in lines[m + 1:]:
@@ -1324,6 +1404,7 @@ def c_text(texts, rel):
         f"// Generated by scripts/gen_gamedata.py from the app's SpeciesNames*.kt / ItemNames*.kt / MoveData*.kt / TypeChart*.kt /",
         f"// SpeciesTypes*.kt / MapSecData*.kt ({rel}'s [text.*]) - don't edit by hand: change the Kotlin or the TOML and run `make gamedata`.",
         "// A hack's own names, dense by id (NULL = none); a config without one reads retail's (pd_tables.c).",
+        '#include "pd_game.h"',
         '#include "pd_tables.h"',
     ]
     for val, (kind, table) in arrays.items():
@@ -1354,11 +1435,50 @@ def c_text(texts, rel):
     return "\n".join(out) + "\n"
 
 
+def c_packed_bag(key, spec, where):
+    """A [packed_bag.*]: a bag with a bit per machine and a pocket per item (pd_game.h's struct pd_packed_bag), its tables the
+    app's Kotlin vals (an IntArray of items, a Map of item to POCKET_*, whose numbers PD_POCKET_* keeps)."""
+    def lines_of(name, head):
+        for path in sorted(glob.glob(os.path.join(DATA, "*.kt"))):
+            with open(path, encoding="utf-8") as fh:
+                m = re.search(r"^(?:internal )?val " + name + head + r"(.*?)^(?:    )?\)$", fh.read(), re.M | re.S)
+            if m:
+                return m.group(1)
+        fail(where, f"no `val {name}` in the app's data/")
+    flags = [int(v) for v in re.findall(r"\d+", lines_of(spec["flagItems"], r": IntArray = intArrayOf\("))]
+    pockets = {int(k): int(v) for k, v in re.findall(r"(\d+) to (\d+)", lines_of(spec["itemPockets"], r": Map<Int, Int> by lazy \{\s*mapOf\("))}
+    if not flags or not pockets:
+        fail(where, f"[packed_bag.{key}] read no items")
+    n = max(pockets) + 1
+    out = ["", f"// [packed_bag.{key}]: {spec['flagItems']}, {spec['itemPockets']} (0xFF = no such item).",
+           f"static const uint16_t pd_packed_{key}_flags[{len(flags)}] = {{"]
+    out += [f"    {', '.join(str(v) for v in flags[i:i + 24])}," for i in range(0, len(flags), 24)]
+    out += ["};", f"static const uint8_t pd_packed_{key}_pockets[{n}] = {{"]
+    out += [f"    {', '.join(str(pockets.get(j, 255)) for j in range(i, min(i + 24, n)))}," for i in range(0, n, 24)]
+    out += ["};", f"const struct pd_packed_bag pd_packed_bag_{key} = {{", f"    .stride = {int(spec['stride'])}, .flagPocket = {int(spec['flagPocket'])},",
+            f"    .flagItems = pd_packed_{key}_flags, .flagCount = {len(flags)},",
+            f"    .itemPockets = pd_packed_{key}_pockets, .itemPocketCount = {n},", "};"]
+    return "\n".join(out) + "\n"
+
+
+def c_loose_table(key, spec, where):
+    """A [table.*]: one of the app's tables on its own, sparse (pd_tables.h's pd_species_types_row / pd_type_pair rows)."""
+    kind = spec.get("kind")
+    if kind not in ("speciesTypes", "typeChart"):
+        fail(where, f"[table.{key}]: kind is speciesTypes or typeChart")
+    t = kotlin_text_table(spec["from"], kind, where)
+    struct, rows = (("pd_species_types_row", [f"{{ {k}, {a}, {b} }}" for k, (a, b) in sorted(t.items())]) if kind == "speciesTypes" else
+                    ("pd_type_pair", [f"{{ {k // 100}, {k % 100}, {v} }}" for k, v in sorted(t.items())]))
+    out = ["", f"// [table.{key}]: {spec['from']}.", f"const struct {struct} pd_table_{key}[] = {{"]
+    out += [f"    {', '.join(rows[i:i + 8])}," for i in range(0, len(rows), 8)]
+    return "\n".join(out + ["};", f"const int pd_table_{key}_count = {len(rows)};"]) + "\n"
+
+
 def c_target(path, configs, records, schema):
     rel = os.path.relpath(path, ROOT)
     tables = read_toml(path)
     top = {k: v for k, v, *_ in tables[0]["entries"]}
-    names, parts, wanted, texts = {}, {}, [], {}
+    names, parts, wanted, texts, packed, loose = {}, {}, [], {}, {}, {}
     for tab in tables[1:]:
         where = f"{rel}:{tab['line']}"
         entries = {k: (v, line) for k, v, _, _, line in tab["entries"]}
@@ -1375,6 +1495,10 @@ def c_target(path, configs, records, schema):
                 if k not in TEXT_KINDS:
                     fail(where, f"[text.{key}]: `{k}` isn't one of species / items / moves / typeNames / typeChart / speciesTypes / genderRatios / mapsecs / mapsecsRom")
             texts[key] = ({k: v for k, (v, _) in entries.items()}, where)
+        elif tab["name"].startswith("packed_bag."):
+            packed[tab["name"][11:]] = ({k: v for k, (v, _) in entries.items()}, where)
+        elif tab["name"].startswith("table."):
+            loose[tab["name"][6:]] = ({k: v for k, (v, _) in entries.items()}, where)
         elif tab["name"].startswith("part."):
             parts[tab["name"][5:]] = [(k, v, f"{rel}:{line}") for k, (v, line) in entries.items()]
         elif tab["name"].startswith("config."):
@@ -1412,6 +1536,7 @@ def c_target(path, configs, records, schema):
         f'#include "pd_game.h"',
     ]
     out += [f"extern const struct pd_text pd_text_{key};" for key in texts]
+    out += [f"extern const struct pd_packed_bag pd_packed_bag_{key};" for key in packed]
     for key, cname, want, lead, where, _, _, values in wanted:
         c = configs[key]
         out.append("")
@@ -1436,8 +1561,198 @@ def c_target(path, configs, records, schema):
     out += ["", "#endif"]
     outputs = [(os.path.join(ROOT, top["output"]), "\n".join(out) + "\n")]
     if texts:
-        outputs.append((os.path.join(ROOT, top["text_output"]), c_text(texts, rel)))
+        outputs.append((os.path.join(ROOT, top["text_output"]), c_text(texts, rel) + "".join(c_packed_bag(k, v, w) for k, (v, w) in packed.items())
+                        + "".join(c_loose_table(k, v, w) for k, (v, w) in loose.items())))
+    if "kit_output" in top:
+        outputs.append((os.path.join(ROOT, top["kit_output"]), c_kit(top, rel, names, parts, wanted, lists, res, configs, records, schema)))
+    if "blocked_output" in top:
+        outputs.append((os.path.join(ROOT, top["blocked_output"]), c_blocked(rel)))
     return outputs
+
+
+# --- games removed at their makers' request: the port's copy of the app's list (pd_blocked_gen.c) ---
+
+def c_blocked(rel):
+    """BlockedGames.kt as C. The app's list is the only one written by hand: anything here it can't read stops the build."""
+    with open(os.path.join(ROOT, BLOCKED_GAMES), encoding="utf-8") as f:
+        kt = re.sub(r"/\*.*?\*/", "", f.read(), flags=re.S)
+    with open(os.path.join(ROOT, BLOCKED_SHA1S), encoding="utf-8") as f:
+        sha1s = dict(re.findall(r'const val (\w+_SHA1)\s*=\s*"([0-9a-fA-F]{40})"', f.read()))
+
+    def text(src, what):
+        """A string, strings added up, or the name of a val that is one of those."""
+        src = src.strip().rstrip(",")
+        if re.fullmatch(r"\w+", src):
+            m = re.search(rf"val {src}\s*=\s*((?:\"[^\"]*\"\s*\+?\s*)+)", kt)
+            src = m.group(1) if m else ""
+        if not re.fullmatch(r'\s*"[^"\\$]*"(\s*\+\s*"[^"\\$]*")*\s*', src):
+            fail(rel, f"{BLOCKED_GAMES}: can't read {what}")
+        return "".join(re.findall(r'"([^"]*)"', src))
+
+    games = []
+    for m in re.finditer(r"val (\w+) = BlockedGame\((.*?)\n    \)", kt, re.S):
+        name, body = m.group(1), m.group(2)
+        part = dict(re.findall(r"(?ms)^        (\w+) = (.*?)(?=^        \w+ = |\Z)", re.sub(r"(?m)//.*$", "", body.replace("https://", "https:@@")) + "\n"))
+        shas = re.findall(r"TelemetrySampler\.(\w+)", part.get("sha1s", ""))
+        crcs = re.findall(r'"([0-9a-f]{8})"', part.get("crc32s", ""))
+        if not shas or len(shas) != len(crcs) or any(n not in sha1s for n in shas):
+            fail(rel, f"{BLOCKED_GAMES}: {name}'s hashes couldn't be read (a SHA-1 and a CRC32 for each ROM)")
+        action = part.get("action", "").strip().rstrip(",").replace("https:@@", "https://")
+        if re.fullmatch(r"\w+", action):
+            a = re.search(rf"val {action}\s*=\s*(BlockedAction\([^)]*\))", kt)
+            action = a.group(1) if a else "?"
+        link = re.fullmatch(r'BlockedAction\("([^"]*)", "(https://[^"]*)"\)', action)
+        if action and not link:
+            fail(rel, f"{BLOCKED_GAMES}: can't read {name}'s action")
+        games.append((name, text(part.get("title", ""), f"{name}'s title"), text(part.get("reason", ""), f"{name}'s reason"),
+                      link.groups() if link else None, [sha1s[n].lower() for n in shas], crcs))
+    listed = re.search(r"val ALL: List<BlockedGame> = listOf\(([^)]*)\)", kt)
+    names = [n.strip() for n in listed.group(1).split(",") if n.strip()] if listed else []
+    if names != [g[0] for g in games]:
+        fail(rel, f"{BLOCKED_GAMES}: ALL has {names}, the games read are {[g[0] for g in games]}")
+    out = ["// Generated by scripts/gen_gamedata.py from the app's BlockedGames.kt - don't edit by hand: change the list",
+           "// there and run `make gamedata`. Games PokeDaisy doesn't read, at their makers' request (pd_blocked.h).",
+           '#include "pd_blocked.h"', "", "const struct pd_blocked_game pd_blocked_games[] = {"]
+    for _, title, reason, link, shas, crcs in games:
+        out += [f'    {{ "{title}",', f'      "{reason}",',
+                f'      "{link[0]}", "{link[1]}",' if link else "      NULL, NULL,",
+                "      { " + ",\n        ".join(f'"{x}"' for x in shas) + " },",
+                "      { " + ", ".join(f"0x{c}" for c in crcs) + " } },"]
+        if len(shas) >= BLOCKED_ROMS_MAX:
+            fail(rel, f"{BLOCKED_GAMES}: more ROMs of one game than pd_blocked.h's PD_BLOCKED_ROMS")
+    out += ["    { NULL, NULL, NULL, NULL, { NULL }, { 0 } },", "};"]
+    return "\n".join(out) + "\n"
+
+
+# --- game kits on the 3DS / desktop core: what a kit's [config] may set there (3ds/core/pd_kit.c) ---
+
+# The records the target attaches (`@items.`) and where a kit's [config] spells the same one out.
+KIT_ATTACHED = {"items": "fieldItems", "flash": "fieldItems.flash", "tm": "fieldItems.tm", "tradeevo": "fieldItems.tradeEvo"}
+
+
+def c_kit_field(path, schema, where):
+    """The schema field a target's path ends in (an index into a list: that list's element)."""
+    fields, f = schema, None
+    for p in path.split("."):
+        if p.isdigit():
+            return dict(f, type="long", default=None, index=True)
+        f = fields["fields"].get(p)
+        if f is None:
+            fail(where, f"{path}: no `{p}` in {fields['class']}")
+        if "record" in f:
+            fields = load_schema(f["record"])
+    return f
+
+
+def c_kit(top, rel, names, parts, wanted, lists, res, configs, records, schema):
+    """pd_kit_fields_gen.h: every config field the port reads by the name a kit gives it, the configs and records a kit may
+    build on, and the values it may name. Everything comes from the target's own parts, so a kit can set what the port reads."""
+    struct, prefix = top["struct"], top["prefix"]
+    blocked = blocked_keys(configs)
+    out = [
+        f"// Generated by scripts/gen_gamedata.py from gamedata/ ({rel}) - don't edit by hand: change",
+        "// the TOML there and run `make gamedata` (gamedata/README.md). Included by pd_game.c only (pd_kit.h reads it).",
+        "#ifndef PD_KIT_FIELDS_GEN_H",
+        "#define PD_KIT_FIELDS_GEN_H",
+        "",
+        '#include "pd_kit.h"',
+    ]
+    specs = []  # (C field, the kit's path, the path the resolver follows, none, where)
+    for part in parts.values():
+        for field, spec, where in part:
+            path, none = (spec["path"], spec.get("none")) if isinstance(spec, dict) else (spec, None)
+            kit = path
+            if path.startswith("@"):
+                head, _, tail = path[1:].partition(".")
+                kit = f"{KIT_ATTACHED[head]}.{tail}"
+            specs.append((field, kit, path, none, where))
+
+    # Configs a kit may build on that the port has no game for (retail before the app lays its own pages over it).
+    extra = []
+    for key in top.get("kit_bases", []):
+        if key not in configs:
+            fail(rel, f"kit_bases: {key} isn't a config")
+        cname = f"PD_KIT_BASE_{key.upper()}"
+        extra.append((key, cname))
+        out += ["", f"static const struct {struct} {cname} = {{"]
+        for field, _, path, none, where in specs:
+            if not path.startswith("@"):
+                v, f = res.walk(key, path, where)
+                out.append(f"    .{field} = {c_value(v, f, names, lists, where, none)},")
+        out.append("};")
+    bases = [(w[0], f"{prefix}{w[1]}") for w in wanted if w[0] not in blocked] + extra
+    out += ["", "const struct pd_kit_base pd_kit_bases[] = {"]
+    out += [f'    {{ "{k}", &{c} }},' for k, c in sorted(bases)] + ["    { NULL, NULL },", "};"]
+
+    # A record by name: a config that has it, whose fields under the record's path are then the record's values.
+    found = {}
+    for key, cname in bases:
+        fields = dict(res.config_fields(key))
+        fields.update(res.overrides.get(key, {}))
+        todo = [(n, v) for n, v in fields.items()]
+        todo += [(KIT_ATTACHED[n], r) for n, r in res.attached.get(key, {}).items()]
+        while todo:
+            path, v = todo.pop()
+            if isinstance(v, str) and records.get(v, {}).get("kind") == "record":
+                found.setdefault((v, path), cname)
+                todo += [(f"{path}.{n}", x) for n, x in res.record_fields(v, rel)[0].items()]
+    out += ["", "const struct pd_kit_record pd_kit_records[] = {"]
+    out += [f'    {{ "{n}", "{p}", &{c} }},' for (n, p), c in sorted(found.items())] + ["    { NULL, NULL, NULL },", "};"]
+
+    # The values a kit may name: the target's own C names.
+    ptrs, nums = [], []
+    for k, v in names.items():
+        if isinstance(v, dict):
+            nums += [(k2, c) for k2, c in v.items()] + [(f"{k}.{k2}", c) for k2, c in v.items()]
+        elif v.startswith("&"):
+            ptrs.append((k, v))
+    out += ["", "const struct pd_kit_value pd_kit_values[] = {"]
+    out += [f'    {{ "{k}", {c}, 0 }},' for k, c in sorted(ptrs)]
+    out += [f'    {{ "{k}", NULL, {c} }},' for k, c in sorted(nums)] + ["    { NULL, NULL, 0 },", "};"]
+
+    # The bag orders the configs name, for a kit that names one too.
+    orders = {}
+    for key in configs:
+        if key in blocked:
+            continue
+        v = dict(res.config_fields(key)).get("bagPocketOrder")
+        if isinstance(v, str) and v not in orders:
+            orders[v] = [POCKET_C[i] for i in lists[v]["items"]] if v in lists else kotlin_pocket_order(v, lists, rel)
+    out += ["", "const struct pd_kit_order pd_kit_orders[] = {"]
+    out += [f'    {{ "{n}", {len(o)}, {{ {", ".join(o)} }} }},' for n, o in sorted(orders.items())] + ["    { NULL, 0, { 0 } },", "};"]
+
+    kinds = {"int": "PD_KF_NUMBER", "long": "PD_KF_NUMBER", "bool": "PD_KF_BOOL", "string": "PD_KF_TEXT", "item_descs": "PD_KF_ITEM_DESCS",
+             "long_list": "PD_KF_LIST", "int_list": "PD_KF_LIST", "int_set": "PD_KF_LIST", "long_set": "PD_KF_LIST", "int_map": "PD_KF_PAIRS"}
+    out += ["", f"#define FIELD(path, f, kind, none, def, ...) {{ path, offsetof(struct {struct}, f), sizeof(((struct {struct}*) 0)->f), kind, none, def, __VA_ARGS__ }}",
+            f"#define LIST(path, f, kind) {{ path, offsetof(struct {struct}, f), sizeof(((struct {struct}*) 0)->f), kind, "
+            f"(int) sizeof(((struct {struct}*) 0)->f[0]), 0, NULL }}",
+            "const struct pd_kit_field pd_kit_fields[] = {"]
+    for field, kit, path, none, where in specs:
+        head = path.partition(".")[0]
+        f = c_kit_field(kit, schema, where)
+        if field == "bagOrder":
+            out.append(f'    FIELD("{kit}", {field}, PD_KF_POCKETS, PD_KIT_NO_NONE, 0, NULL),')
+            continue
+        kind = kinds.get(f["type"])
+        if kind in ("PD_KF_LIST", "PD_KF_PAIRS"):
+            out.append(f'    LIST("{kit}", {field}, {kind}),')
+            continue
+        if kind is None:
+            kind = "PD_KF_NAMED"
+        num, ptr = "0", "NULL"
+        default = None if f["required"] else f["default"]
+        if default is not None and default != NONE:
+            try:
+                c = c_value(default, f, names, lists, where, none)
+            except GameDataError:
+                c = "0"
+            if c.startswith(("&", '"')):
+                ptr = c
+            elif re.fullmatch(r"-?(0x[0-9A-Fa-f]+|\d+)|true|false|PD_\w+", c):
+                num = c
+        out.append(f'    FIELD("{kit}", {field}, {kind}, {"PD_KIT_NO_NONE" if none is None else none}, {num}, {ptr}),')
+    out += ["    { NULL, 0, 0, 0, 0, 0, NULL },", "};", "#undef FIELD", "#undef LIST", "", "#endif"]
+    return "\n".join(out) + "\n"
 
 
 # --- Game Boy games (3ds/core/pd_gb_gen.c): their names, type tables and the small int tables the readers use ---
@@ -1462,6 +1777,12 @@ GB_TEXTS = {
                          "typeEffectivenessYellowLegacy", "speciesTypeDataYellow"),
     "gb_pure_rgb": ("speciesNamesPureRgb", "itemNamesPureRgb", "moveDataPureRgb", "typeNamesPureRgb",
                     "typeEffectivenessPureRgb", "speciesTypeDataPureRgb"),
+    "gb_brown": ("speciesNamesBrown", "itemNamesBrown", "moveDataBrown", "typeNamesBrown", "typeEffectivenessBrown",
+                 "speciesTypeDataBrown"),
+    "gb_brown_v601": ("speciesNamesBrown", "itemNamesBrownV601", "moveDataBrownV601", "typeNamesBrown",
+                      "typeEffectivenessBrown", "speciesTypeDataBrown"),
+    "gb_shin_red": ("speciesNamesYellow", "itemNamesShinRed", "moveDataShinRed", "typeNamesShinRed",
+                    "typeEffectivenessShinRed", "speciesTypeDataYellow"),
     "gb_crystal": ("speciesNamesCrystal", "itemNamesCrystal", "moveDataCrystal", "typeNamesCrystal",
                    "typeEffectivenessCrystal", "speciesTypeDataCrystal"),
     "gb_gold_silver": ("speciesNamesCrystal", "itemNamesGoldSilver", "moveDataCrystal", "typeNamesCrystal",
@@ -1476,6 +1797,8 @@ GB_TEXTS = {
                          "typeEffectivenessCrystal", "speciesTypeDataCrystal"),
     "gb_prism": ("speciesNamesPrism", "itemNamesPrism", "moveDataPrism", "typeNamesPrism",
                  "typeEffectivenessPrism", "speciesTypeDataPrism"),
+    "gb_ambrosia": ("speciesNamesAmbrosia", "itemNamesAmbrosia", "moveDataAmbrosia", "typeNamesAmbrosia",
+                    "typeEffectivenessAmbrosia", "speciesTypeDataAmbrosia"),
     "gb_polished": ("speciesNamesPolishedCrystal", "itemNamesPolishedCrystal", "moveDataPolishedCrystal",
                     "typeNamesPolishedCrystal", "typeEffectivenessPolishedCrystal", "speciesTypeDataPolishedCrystal"),
     "gb_polished_faithful": ("speciesNamesPolishedCrystal",
@@ -1487,20 +1810,25 @@ GB_TEXTS = {
 # Their place names (ActiveTables' activeMapSecData): Gen 1 by wCurMap, Gen 2 by landmark.
 GB_MAPSECS = {"gb_yellow": "mapSecDataYellow", "gb_yellow_legacy": "mapSecDataYellow",
               **{f"gb_yellow_{l}": f"mapSecDataYellow + mapNamesYellow{l.capitalize()}" for l in ("de", "fr", "it", "es")},
-              "gb_pure_rgb": "mapSecDataPureRgb", "gb_crystal": "mapSecDataCrystal",
+              "gb_brown": "mapSecDataBrown", "gb_brown_v601": "mapSecDataBrownV601",
+              "gb_shin_red": "mapSecDataYellow", "gb_pure_rgb": "mapSecDataPureRgb", "gb_crystal": "mapSecDataCrystal",
               "gb_gold_silver": "mapSecDataGoldSilver",
               "gb_crystal_de": "mapSecDataCrystal + landmarkNamesCrystalDe",
               "gb_gold_silver_de": "mapSecDataGoldSilver + landmarkNamesGoldSilverDe", "gb_crystal_clear": "mapSecDataCrystalClear", "gb_prism": "mapSecDataPrism",
+              "gb_ambrosia": "mapSecDataAmbrosia",
               "gb_polished": "mapSecDataPolishedCrystal", "gb_polished_faithful": "mapSecDataPolishedCrystal"}
 GB_INT_TABLES = {  # C name: (Kotlin intArrayOf val, C element type)
     "pd_gb_internal_to_dex_yellow": "gen1InternalToDexYellow",
     "pd_gb_internal_to_dex_pure_rgb": "gen1InternalToDexPureRgb",
     "pd_gb_internal_to_dex_yellow_legacy": "gen1InternalToDexYellowLegacy",
+    "pd_gb_internal_to_dex_brown": "gen1InternalToDexBrown",
     "pd_gb_gender_crystal": "gen2GenderRatiosCrystal",
     "pd_gb_gender_prism": "gen2GenderRatiosPrism",
+    "pd_gb_gender_ambrosia": "gen2GenderRatiosAmbrosia",
     "pd_gb_gender_polished": "gen2GenderRatiosPolishedCrystal",
     "pd_gb_tm_crystal": "gen2TmItemsCrystal",
     "pd_gb_tm_prism": "gen2TmItemsPrism",
+    "pd_gb_tm_ambrosia": "gen2TmItemsAmbrosia",
     "pd_gb_tm_polished": "gen2TmItemsPolishedCrystal",
     "pd_gb_polished_variants": "polishedVariantForms",
 }

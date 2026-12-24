@@ -1,8 +1,13 @@
+// localtime_r: strict C11 on glibc declares it only for POSIX code.
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L
+#endif
 #include "pd_style.h"
 
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #include "pd_games.h"
 #include "pd_gb.h"
@@ -113,7 +118,7 @@ static const struct retro_palette RETRO[2] = {
       { 0x2E4A8A, 0x1C2333, 0x212A3C, 0x2F55B8, 0xFFFFFF, 0x0E1A40 },
       { 0x7A3A4A, 0x2A1E22, 0x34252A, 0x7E3A4C, 0xFFFFFF, 0x2A0E16 } },
 };
-// Each THEME's hue (Theme.kt's ThemeSpec.hue): the style's blues move to it. POKéDAISY and RAINBOW keep the blues.
+// Each THEME's hue (Theme.kt's ThemeSpec.hue): the style's blues move to it. POKEDAISY and RAINBOW keep the blues.
 static const struct { int id; float hue; } THEME_HUES[] = {
     { 20, 345 }, { 22, 200 }, { 23, 155 }, { 24, 265 }, { 25, 22 }, { 26, 110 }, { 27, 50 },
     { 40, 4 }, { 41, 340 }, { 42, 135 }, { 43, 290 }, { 44, 28 }, { 46, 140 }, { 47, 45 },
@@ -231,6 +236,148 @@ void pd_section_title(struct pd_canvas* c, int x, int y, int w, int h, const cha
     pd_text(c, x + 4, pd_text_y(y, h), title, pd_cur->groupTitleText, pd_cur->groupTitleShadow);
 }
 
+// The app's Seasons.kt: a limited-time theme's window runs a few days around its holiday. The window's dates are the
+// device's own (localtime), as ThemeClock.today is; Lunar New Year comes from the app's table, so a year past it has no
+// window until the table grows there too.
+enum { SEASON_LUNAR_NEW_YEAR, SEASON_VALENTINES, SEASON_ST_PATRICKS, SEASON_EASTER, SEASON_HALLOWEEN, SEASON_CHRISTMAS, SEASON_NEW_YEAR };
+
+static int theme_season(int id) {
+    switch (id) {
+    case 40: return SEASON_LUNAR_NEW_YEAR;
+    case 41: return SEASON_VALENTINES;
+    case 42: return SEASON_ST_PATRICKS;
+    case 43: return SEASON_EASTER;
+    case 44: return SEASON_HALLOWEEN;
+    case 46: return SEASON_CHRISTMAS;
+    case 47: return SEASON_NEW_YEAR;
+    default: return -1;
+    }
+}
+
+// Days since 1970-01-01 (Howard Hinnant's civil calendar), so a window's ends compare without mktime's DST.
+static long day_number(int y, int m, int d) {
+    y -= m <= 2;
+    long era = (y >= 0 ? y : y - 399) / 400;
+    unsigned yoe = (unsigned) (y - era * 400);
+    unsigned doy = (unsigned) ((153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1);
+    unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + (long) doe - 719468;
+}
+
+// Western Easter Sunday (the anonymous Gregorian computus, Seasons.kt).
+static void easter_date(int y, int* month, int* day) {
+    int a = y % 19, b = y / 100, c = y % 100, d = b / 4, e = b % 4, f = (b + 8) / 25, g = (b - f + 1) / 3;
+    int h = (19 * a + b - d - g + 15) % 30, i = c / 4, k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7;
+    int m = (a + 11 * h + 22 * l) / 451;
+    *month = (h + l - 7 * m + 114) / 31;
+    *day = (h + l - 7 * m + 114) % 31 + 1;
+}
+
+static bool lunar_new_year(int y, int* month, int* day) {
+    switch (y) {
+    case 2026: *month = 2; *day = 17; return true;
+    case 2027: *month = 2; *day = 6; return true;
+    case 2028: *month = 1; *day = 26; return true;
+    case 2029: *month = 2; *day = 13; return true;
+    case 2030: *month = 2; *day = 3; return true;
+    case 2031: *month = 1; *day = 23; return true;
+    case 2032: *month = 2; *day = 11; return true;
+    case 2033: *month = 1; *day = 31; return true;
+    case 2034: *month = 2; *day = 19; return true;
+    case 2035: *month = 2; *day = 8; return true;
+    default: return false;
+    }
+}
+
+static bool season_window(int season, int y, int m, int d) {
+    long today = day_number(y, m, d);
+    for (int yy = y - 1; yy <= y + 1; yy++) {
+        long start, end;
+        switch (season) {
+        case SEASON_LUNAR_NEW_YEAR: {
+            int lm, ld;
+            if (!lunar_new_year(yy, &lm, &ld)) continue;
+            long lny = day_number(yy, lm, ld);
+            start = lny - 7;
+            end = lny + 15;
+            break;
+        }
+        case SEASON_VALENTINES:
+            if (yy != y) continue;
+            start = day_number(y, 2, 7); end = day_number(y, 2, 15);
+            break;
+        case SEASON_ST_PATRICKS:
+            if (yy != y) continue;
+            start = day_number(y, 3, 10); end = day_number(y, 3, 18);
+            break;
+        case SEASON_EASTER: {
+            int em, ed;
+            easter_date(yy, &em, &ed);
+            long easter = day_number(yy, em, ed);
+            start = easter - 7;
+            end = easter + 2;
+            break;
+        }
+        case SEASON_HALLOWEEN:
+            if (yy != y) continue;
+            start = day_number(y, 10, 17); end = day_number(y, 11, 3);
+            break;
+        case SEASON_CHRISTMAS:
+            start = day_number(yy, 12, 1); end = day_number(yy + 1, 1, 3);
+            break;
+        case SEASON_NEW_YEAR:
+            start = day_number(yy - 1, 12, 28); end = day_number(yy, 1, 4);
+            break;
+        default:
+            return false;
+        }
+        if (today >= start && today <= end) return true;
+    }
+    return false;
+}
+
+int pd_theme_season_key(const struct pd_theme* t, time_t now) {
+    if (!t || !t->seasonal) return 0;
+    const int season = theme_season(t->id);
+    if (season < 0) return 0;
+    struct tm local;
+#ifdef _WIN32
+    if (localtime_s(&local, &now)) return 0;
+#else
+    if (!localtime_r(&now, &local)) return 0;
+#endif
+    int year = local.tm_year + 1900;
+    // December's New Year window is the next year's celebration.
+    if (season == SEASON_NEW_YEAR && local.tm_mon == 11) year++;
+    // January's Christmas days still belong to the year before.
+    if (season == SEASON_CHRISTMAS && local.tm_mon == 0) year--;
+    return year * 10 + season + 1;
+}
+
+bool pd_theme_available(const struct pd_theme* t, time_t now) {
+    if (!t || !t->seasonal) return true;
+    int season = theme_season(t->id);
+    if (season < 0) return false;
+    struct tm local;
+#ifdef _WIN32
+    if (localtime_s(&local, &now)) return false;
+#else
+    if (!localtime_r(&now, &local)) return false;
+#endif
+    return season_window(season, local.tm_year + 1900, local.tm_mon + 1, local.tm_mday);
+}
+
+const struct pd_theme* pd_theme_current(const struct pd_settings* s) {
+    if (!s) return &pd_themes[0];
+    time_t now = time(NULL);
+    for (int i = 0; i < pd_theme_count; i++) {
+        if (pd_themes[i].id != s->theme) continue;
+        if (pd_theme_available(&pd_themes[i], now)) return &pd_themes[i];
+        break;
+    }
+    return &pd_themes[0];
+}
+
 void pd_look_apply(const struct pd_game* g, const struct pd_settings* s) {
     // LANGUAGE follows the same calls: the setting when given (a call without settings keeps the last), the game's letter.
     static int language = PD_LANG_AUTO;
@@ -238,15 +385,13 @@ void pd_look_apply(const struct pd_game* g, const struct pd_settings* s) {
     pd_tr_apply(language, g ? g->language : 0);
     int dark = s && s->darkMode ? 1 : 0;
     pd_dark = dark;
-    const struct pd_theme* theme = &pd_themes[0];
-    for (int i = 0; s && i < pd_theme_count; i++)
-        if (pd_themes[i].id == s->theme) theme = &pd_themes[i];
+    const struct pd_theme* theme = s ? pd_theme_current(s) : &pd_themes[0];
     const struct pd_game_entry* e = g ? g->entry : NULL;
     const struct pd_gb_config* gb = g && g->cfg ? g->cfg->gb : NULL;
     pd_gb_look = gb != NULL;
     if (gb) {
         // Gen 1's windows by cart (the app's isYellow / Red and Blue's Super Game Boy colours / PureRGB's), Gen 2's for the rest.
-        int k = gb->gen == 2 ? PD_GB_LOOK_GEN2 : gb == &pd_gb_red || gb == &pd_gb_blue ? PD_GB_LOOK_RED :
+        int k = gb->gen == 2 ? PD_GB_LOOK_GEN2 : gb == &pd_gb_red || gb == &pd_gb_blue || gb == &pd_gb_shin ? PD_GB_LOOK_RED :
             gb == &pd_gb_pure_red ? PD_GB_LOOK_PURE : PD_GB_LOOK_YELLOW;
         pd_cur = &pd_gb_looks[k][dark];
         pd_gb_ink = pd_cur->label;
@@ -331,5 +476,26 @@ void ui_art_at(struct pd_canvas* c, const struct pd_art* art, int x, int y, int 
             const char* k = strchr(art->keys, art->rows[r][col]);
             if (k && art->rows[r][col] != '.') pd_fill(c, x + col / step * px, y + r / step * px, px, px, art->colors[k - art->keys]);
         }
+    }
+}
+
+uint32_t pd_bars_color(const struct pd_settings* s, bool gameBoy) {
+    switch (s->sideBars) {
+    case PD_BARS_DEFAULT: return gameBoy ? 0xFFFFFF : 0x000000;
+    case PD_BARS_WHITE: return 0xFFFFFF;
+    case PD_BARS_GRAY: return 0x585C68;
+    case PD_BARS_THEME: {
+        const uint32_t wash = pd_theme_current(s)->wash;
+        uint32_t out = 0x3D6FE0; // the classic look has no wash: the app's blue
+        if (wash != 0xFFFFFF) {
+            out = 0;
+            for (int sh = 0; sh <= 16; sh += 8) {
+                const int c = 255 - (255 - (int) (wash >> sh & 0xFF)) * 3;
+                out |= (uint32_t) (c < 0 ? 0 : c) << sh;
+            }
+        }
+        return s->darkMode ? pd_mix(out, 0x000000, 128) : out;
+    }
+    default: return 0x000000;
     }
 }

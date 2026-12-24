@@ -34,7 +34,9 @@ object Gen3SaveReader {
         val code = rom.gameCode()
         // Full-size hacks under a retail header (or Ultra Violet's own) can move save offsets or change Pokémon records;
         // past 16 MB only the hacks the editor knows ([HACKS]) open.
-        if (length >= MAX_ROM_SIZE && (code == "BPEE" || code == "BPRE" || code == "PUVV")) {
+        // Light Platinum+ is retail Ruby rev 0 edited in place at retail's size (its own species and moves in Ruby's
+        // ids): hashed too, so its saves aren't read or traded as retail Ruby's.
+        if (length >= MAX_ROM_SIZE && (code == "BPEE" || code == "BPRE" || code == "PUVV" || code == "AXVE")) {
             val sha = if (key == null) rom.sha1() else synchronized(shaCacheLock) { shaCache.getOrPut(key) { rom.sha1() } }
             // A hack the editor knows: its own layout, its rules read from the ROM (once). Behind [SaveEditorHacks].
             if (sha != null) HACKS[sha]?.let { hack -> return hack.format.takeIf { SaveEditorHacks.enabled && loadRules(hack, rom, sha) } }
@@ -76,6 +78,9 @@ object Gen3SaveReader {
         /** Vanilla-shaped tables given outright (Gaia's: its config doesn't name its TM tables). */
         val romTables: Gen3RomTables? = null,
     )
+
+    /** Every hack the editor reads, by SHA-1: SupportTest compares them with support/'s answers. */
+    internal val hackSha1s: Set<String> get() = HACKS.keys
 
     private val HACKS: Map<String, Hack> by lazy {
         with(com.pokedaisy.app.companion.data.TelemetrySampler) {
@@ -231,11 +236,12 @@ object Gen3SaveReader {
      * - Recharged Yellow: a SaveBlock1 of its own past the bag (Recharged Emerald's is in [HACKS]).
      * - FireRed & LeafGreen+ v1.5.1 (a 16 MB BPRE rev 0 the companion doesn't support yet): its bag isn't where FireRed's
      *   is - read there, a new game's key items pocket held Poke Balls and an item 11823 (EditorRomSweepTest).
+     * - Light Platinum, with and without the "+": Ruby edited in place, its own species and moves in Ruby's ids.
      */
     private val NOT_RETAIL_SAVES = with(com.pokedaisy.app.companion.data.TelemetrySampler) {
         setOf(
             RECHARGED_YELLOW_V1_8_0_SHA1, RECHARGED_YELLOW_V1_9_0_SHA1, RECHARGED_YELLOW_V1_9_4_SHA1, RECHARGED_YELLOW_V1_9_7_SHA1,
-            FIRERED_LEAFGREEN_PLUS_V1_5_1_SHA1,
+            FIRERED_LEAFGREEN_PLUS_V1_5_1_SHA1, LIGHT_PLATINUM_PLUS_UNVERSIONED_SHA1, LIGHT_PLATINUM_PLUS_B_UNVERSIONED_SHA1, LIGHT_PLATINUM_UNVERSIONED_SHA1,
         )
     }
 

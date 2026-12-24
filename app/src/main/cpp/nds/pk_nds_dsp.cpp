@@ -7,8 +7,10 @@
 // written once the game's writes have been quiet for SAVE_QUIET_FRAMES, states behind our header carrying the save's
 // CRC32 (pk_nds_state_matches_save), the field read (pk_nds_field.cpp, RAM only, as on the Linux port). What it
 // doesn't have yet, all melonDS internals: EXPAND (pk_nds_wide), DS RESOLUTION (pk_nds_gl), the game's own functions
-// (pk_nds_call: PC / FLY), STEADY music's second core (pk_nds_music), DS CPU BOOST - those calls do nothing here and
-// report off; the settings grey them out.
+// (pk_nds_call: PC / FLY), DS CPU BOOST - those calls do nothing here and report off; the settings grey them out.
+// STEADY music is here, its own way: a second DSperate from the game's state, its ARM9 stopped (pk_ndsd_music_start).
+// The code helpers (EXP SHARE ... REUSABLE TMS, NO HMS NEEDED's hooks) are here too: they write the game's code through
+// ds::mem::store_code (codeWrite), which tells the JIT to drop what it compiled from those bytes.
 //
 // States are DSperate's own format and never cross cores: a melonDS state isn't loaded here (2 from
 // pk_nds_state_matches_save, so a resume boots from the save file instead), nor this core's there. A state is loaded
@@ -18,6 +20,8 @@
 
 #include "pk_nds_cores.h"
 #include "pk_nds_field.h"
+#include "pk_nds_music_stream.h"
+#include "pk_nds_call_memory.h"
 
 #include "core/nds.h"
 #include "core/state/state.h"
@@ -25,6 +29,9 @@
 
 #include <android/log.h>
 #include <unistd.h>
+#if defined(__aarch64__) || defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -33,6 +40,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <new>
 #include <string>
 #include <vector>
 
@@ -60,6 +68,7 @@ using ds::s16;
 namespace {
 
 constexpr int SAVE_QUIET_FRAMES = 30;
+constexpr size_t BOUNDLESS_SAVE = 0x100000;
 constexpr u32 STATE_MAGIC = PK_NDS_STATE_MAGIC_DSPERATE;
 constexpr u32 STATE_VERSION = 1;
 constexpr u32 ROM_WINDOW = 0x08000000; // pk_nds_read: the cart's ROM file from here
@@ -77,6 +86,7 @@ struct Ds {
     u32 bottom[PK_NDS_W * PK_NDS_H] {};
     // Audio: DSperate's mixer runs at ~32728 Hz (its output_rate_hz); the engine wants [rate] a second.
     std::vector<s16> in;                     // stereo frames taken from the SPU, not yet resampled
+    size_t inHead = 0;                       // read offset into `in` (avoids O(N) erase(begin) every frame)
     std::vector<s16> audio;                  // the last frame's, resampled
     int audioFrames = 0;
     double rate = 48000;                     // output frames per emulated second (pk_nds_set_audio_rate)
@@ -89,9 +99,26 @@ struct Ds {
     bool draw = true, drawNext = true;       // pk_nds_set_draw
     bool drawn = true;                       // pk_nds_frame_drawn
     std::vector<ds::cheat::Code> cheats;     // what pk_nds_set_cheats gave (a loaded state's console gets them too)
+    PkNdsHelpers helpers {};                 // the code-patch helpers (pk_nds_helpers_tick), as on melonDS
+    bool hmFree = false;                     // NO HMS NEEDED (pk_nds_call_hm_free: its hooks in or out)
 };
 
 Ds* d = nullptr;
+
+// STEADY music (pk_nds_music.cpp's way, on DSperate): a second console loaded from the game's state with its ARM9
+// stopped for good, so the ARM7's sound driver plays the song on at 1x by itself while the game runs fast. Booted once a
+// game (the ROM is mapped, not read: the second console costs little memory) and kept for the next song.
+struct Music {
+    std::unique_ptr<ds::NDS> nds;
+    bool playing = false;
+    std::vector<s16> in;                     // as Ds::in / Ds::pos, for its own SPU
+    size_t inHead = 0;
+    double pos = 0;
+    float gain = 1.f, gainStep = 0.f;        // pk_ndsd_music_fade_out: down by gainStep a frame
+};
+
+Music music;
+
 // The stylus, from any thread: bit 31 = down, x in bits 8-15, y in bits 0-7 (as pk_nds.cpp).
 std::atomic<u32> touch {0};
 
@@ -110,12 +137,19 @@ bool readFile(const char* path, std::vector<u8>& out)
 
 u32 crcOf(const u8* data, size_t len) { return (u32) crc32(0, data, (uInt) len); }
 
+// The console's language for the next boot's firmware (pk_ndsd_set_language; -1 = DSperate's own, English).
+std::atomic<int> firmwareLanguage {-1};
+
 // A console with the ROM in, booted straight into the game (FreeBIOS, generated firmware: no BIOS / firmware files).
-std::unique_ptr<ds::NDS> boot(const std::string& rom)
+// The firmware carries the player's language: Mystery Dungeon's European carts read it from the chip.
+std::unique_ptr<ds::NDS> bootOrThrow(const std::string& rom)
 {
     auto nds = std::make_unique<ds::NDS>();
     std::string err;
-    if (!nds->load_bios("", "", "", {}, &err)) {
+    ds::bios::UserSettings user;
+    const int lang = firmwareLanguage.load();
+    if (lang >= 0 && lang <= 5) user.language = (u8) lang;
+    if (!nds->load_bios("", "", "", user, &err)) {
         LOGE("DSperate: no BIOS (%s)", err.c_str());
         return nullptr;
     }
@@ -126,6 +160,20 @@ std::unique_ptr<ds::NDS> boot(const std::string& rom)
     nds->setup_direct_boot();
     nds->io.start_rtc_clock();   // the device's clock (the games' day / night, berries)
     return nds;
+}
+
+// As [bootOrThrow], null when there's no memory for it ([noMemory] says so). DSperate reads a cart it can't map into the
+// heap instead, which a 32-bit process already holding a 512 MB one hasn't got either: the app died of a bad_alloc on a
+// resume, LOAD STATE or the first fast-forwarded song (Boundless Black 2 on armeabi-v7a, Crashlytics 1.7.0 - 1.7.1).
+std::unique_ptr<ds::NDS> boot(const std::string& rom, bool* noMemory = nullptr)
+{
+    try {
+        return bootOrThrow(rom);
+    } catch (const std::bad_alloc&) {
+        LOGE("DSperate: no memory for the ROM");
+        if (noMemory) *noMemory = true;
+        return nullptr;
+    }
 }
 
 bool attachJit(ds::NDS& nds)
@@ -148,7 +196,22 @@ void detachJit()
 // DSperate draws 0xAARRGGBB words; the screen (EmulatorView) uploads RGBA bytes, i.e. 0xAABBGGRR words.
 void convert(const u32* src, u32* dst)
 {
-    for (int i = 0; i < PK_NDS_W * PK_NDS_H; i++) {
+    constexpr int count = PK_NDS_W * PK_NDS_H;
+    int i = 0;
+#if defined(__aarch64__) || defined(__ARM_NEON)
+    const uint8_t* s = reinterpret_cast<const uint8_t*>(src);
+    uint8_t* out = reinterpret_cast<uint8_t*>(dst);
+    const uint8x16_t ff = vdupq_n_u8(0xFF);
+    for (; i + 16 <= count; i += 16) {
+        uint8x16x4_t px = vld4q_u8(s + i * 4);
+        uint8x16_t b = px.val[0];
+        px.val[0] = px.val[2];
+        px.val[2] = b;
+        px.val[3] = ff;
+        vst4q_u8(out + i * 4, px);
+    }
+#endif
+    for (; i < count; i++) {
         u32 p = src[i];
         dst[i] = 0xFF000000u | ((p & 0xFF) << 16) | (p & 0xFF00) | ((p >> 16) & 0xFF);
     }
@@ -169,32 +232,47 @@ bool writeSaveFile()
     return ok;
 }
 
-// The SPU's frames since the last call, resampled (linearly) to d->rate a second into d->audio.
-void takeAudio()
+// [spu]'s frames since the last call, resampled (linearly) to [rate] a second into [out] (at most [cap] stereo frames);
+// [in] / [inHead] / [pos] carry what's left over between calls. Returns the frames written.
+int resample(ds::spu::Spu& spu, std::vector<s16>& in, size_t& inHead, double& pos, double rate, s16* out, int cap)
 {
-    auto& spu = d->nds->spu;
     s16 chunk[2048];
     size_t n;
-    while ((n = spu.take(chunk, 1024)) > 0) d->in.insert(d->in.end(), chunk, chunk + n * 2);
-    const size_t have = d->in.size() / 2;
-    const double step = spu.output_rate_hz() / d->rate;
-    int out = 0;
-    const int cap = (int) d->audio.size() / 2;
-    while (out < cap && d->pos + 1 < (double) have) {
-        size_t i = (size_t) d->pos;
-        double f = d->pos - (double) i;
-        for (int c = 0; c < 2; c++) {
-            double a = d->in[i * 2 + c], b = d->in[(i + 1) * 2 + c];
-            d->audio[out * 2 + c] = (s16) std::lround(a + (b - a) * f);
-        }
-        out++;
-        d->pos += step;
+    while ((n = spu.take(chunk, 1024)) > 0) in.insert(in.end(), chunk, chunk + n * 2);
+    const size_t have = (in.size() - inHead) / 2;
+    const s16* base = in.data() + inHead;
+    const double step = spu.output_rate_hz() / rate;
+    int got = 0;
+    while (got < cap && pos + 1 < (double) have) {
+        size_t i = (size_t) pos;
+        int64_t frac = (int64_t) ((pos - (double) i) * 65536.0 + 0.5);
+        int32_t a0 = base[i * 2], b0 = base[(i + 1) * 2];
+        int32_t a1 = base[i * 2 + 1], b1 = base[(i + 1) * 2 + 1];
+        out[got * 2]     = (s16) (a0 + (((int64_t) (b0 - a0) * frac + 32768) >> 16));
+        out[got * 2 + 1] = (s16) (a1 + (((int64_t) (b1 - a1) * frac + 32768) >> 16));
+        got++;
+        pos += step;
     }
     // Keep from the frame the next output frame starts at (it and the one after are what it mixes).
-    size_t used = std::min((size_t) d->pos, have);
-    d->in.erase(d->in.begin(), d->in.begin() + (ptrdiff_t) (used * 2));
-    d->pos -= (double) used;
-    d->audioFrames = out;
+    size_t used = std::min((size_t) pos, have);
+    inHead += used * 2;
+    pos -= (double) used;
+    if (inHead >= in.size()) {
+        in.clear();
+        inHead = 0;
+    } else if (inHead >= 4096) {
+        size_t rem = in.size() - inHead;
+        std::memmove(in.data(), in.data() + inHead, rem * sizeof(s16));
+        in.resize(rem);
+        inHead = 0;
+    }
+    return got;
+}
+
+// The game's SPU frames since the last call, resampled to d->rate a second into d->audio.
+void takeAudio()
+{
+    d->audioFrames = resample(d->nds->spu, d->in, d->inHead, d->pos, d->rate, d->audio.data(), (int) d->audio.size() / 2);
 }
 
 u32 mainRead32(u32 addr)
@@ -212,6 +290,58 @@ void mainWrite32(u32 addr, u32 v)
     u8* m = d->nds->bus.main_ram.get();
     const u32 mask = d->nds->bus.main_ram_size() - 1;
     for (int i = 0; i < 4; i++) m[(addr + i) & mask] = (u8) (v >> (8 * i));
+}
+
+// Code in main RAM or the ITCM written from outside the game (the helpers' patches, INSTANT TEXT's routine, NO HMS NEEDED's
+// hooks): through DSperate's own store for code (mem::store_code), which tells the recompiler to drop its translations of
+// those bytes (an unchanged value is no write at all). With no recompiler attached (the interpreter) it's a plain write.
+u8* hostOf(u32 addr)
+{
+    ds::mem::Bus& bus = d->nds->bus;
+    if ((addr & 0xFF000000u) == MAIN_RAM) return bus.main_ram.get() + (addr & (bus.main_ram_size() - 1));
+    if (addr < MAIN_RAM) return bus.itcm.get() + (addr & (ds::mem::Bus::ITCM_SIZE - 1));   // the ITCM, mirrored below main RAM
+    return nullptr;
+}
+
+void codeWrite(u32 addr, const void* src, u32 len)
+{
+    // A store never crosses a DSperate page (2 KB) the hook can't see: one call a byte run within each.
+    const u8* b = static_cast<const u8*>(src);
+    while (len > 0) {
+        u8* host = hostOf(addr);
+        if (!host) return;
+        const u32 room = ds::mem::PAGE_SIZE - (addr & (ds::mem::PAGE_SIZE - 1));
+        const u32 n = std::min(len, room);
+        ds::mem::store_code(host, b, n);
+        addr += n; b += n; len -= n;
+    }
+}
+
+void codeWrite16(u32 addr, u16 v)
+{
+    const u8 b[2] = {(u8) v, (u8) (v >> 8)};
+    codeWrite(addr, b, 2);
+}
+
+// pk_nds_call.cpp's view of this console (NO HMS NEEDED's hooks, INSTANT TEXT's ITCM routine): every write as code.
+PkNdsCallMemory callMemory()
+{
+    return {
+        nullptr,
+        [](void*, u32 addr) { return mainRead32(addr); },
+        [](void*, u32 addr, u32 v) {
+            const u8 b[4] = {(u8) v, (u8) (v >> 8), (u8) (v >> 16), (u8) (v >> 24)};
+            if ((addr & 0xFF000000u) == MAIN_RAM) codeWrite(addr, b, 4);
+        },
+        [](void*, u32 addr, void* dst, u32 len) {
+            u8* out = static_cast<u8*>(dst);
+            for (u32 i = 0; i < len; i++) {
+                const u8* h = hostOf((addr + i) & 0x01FFFFFFu);
+                out[i] = h ? *h : 0;
+            }
+        },
+        [](void*, u32 addr, const void* src, u32 len) { codeWrite(addr & 0x01FFFFFFu, src, len); },
+    };
 }
 
 // A screen of one colour (pk_nds.cpp's oneColour): black between scenes, or a top screen with nothing on it.
@@ -252,15 +382,39 @@ void setCheats(ds::NDS& nds)
     nds.cheats.forget_writes();
 }
 
+// The sound unit's channels, which DSperate keeps to itself (a sample's address can't be read back from the registers).
+// An explicit instantiation may name a private member, so the submodule stays as it is.
+template <auto Member> struct SpuChannels {
+    friend auto& spuChannels(ds::spu::Spu& spu) { return spu.*Member; }
+};
+template struct SpuChannels<&ds::spu::Spu::ch_>;
+auto& spuChannels(ds::spu::Spu& spu);
+
+bool songStreamed(ds::NDS& n)
+{
+    static PkNdsStreamWatch watch;   // emu thread
+    PkNdsLoopChannel now[16];
+    for (int i = 0; i < 16; i++) {
+        const auto& c = spuChannels(n.spu)[i];
+        now[i] = {c.cnt, c.src, c.loop + c.len};
+    }
+    uint32_t capture[2];
+    for (int i = 0; i < 2; i++) capture[i] = n.spu.read(0x04000508 + i, 1) & 0x80 ? n.spu.read(0x04000510 + i * 8, 4) : 0;
+    return watch.streamed(now, capture, mainRead32);
+}
+
 } // namespace
 
 extern "C" {
+
+void pk_ndsd_set_language(int language) { firmwareLanguage.store(language); }
 
 bool pk_ndsd_init(const char* romPath, const char* savePath, int sampleRate)
 {
     pk_ndsd_deinit();
     // Fast memory maps the guest in 4 KB views; a 16 KB-page kernel can't: the recompiler goes through the page table.
-    if (sysconf(_SC_PAGESIZE) != 4096) setenv("DS_FASTMEM", "0", 0);
+    // Nor under an ABI translator, which never sees the patched access sites (pk_nds_abi_translated).
+    if (sysconf(_SC_PAGESIZE) != 4096 || pk_nds_abi_translated()) setenv("DS_FASTMEM", "0", 0);
     d = new Ds();
     d->romPath = romPath;
     d->rate = sampleRate > 0 ? sampleRate : 48000;
@@ -277,6 +431,11 @@ bool pk_ndsd_init(const char* romPath, const char* savePath, int sampleRate)
         d->saveReadOnly = probe == nullptr;
         if (probe) fclose(probe);
         if (d->saveReadOnly) LOGI("save opened read-only (new saves won't persist): %s", savePath);
+        // Boundless Black 2 (IMWE) needs a 1 MB save, and its code is in no save list: DSperate named a 512 KB chip from
+        // its first access and every save failed (Discord, 1.7.0: "save error" on the first save). A blank or a 512 KB
+        // file (one of those failed saves) is the 1 MB chip, its rest erased; melonDS picks 1 MB by itself.
+        if (std::memcmp(d->nds->cart->header().game_code, "IMWE", 4) == 0 && save.size() < BOUNDLESS_SAVE)
+            save.resize(BOUNDLESS_SAVE, 0xFF);
         if (!save.empty() && !d->nds->cart->load_save(save.data(), save.size()).fitted) {
             // Not the size of this game's save chip: the file is left alone (a write would cut it to the chip's size).
             LOGE("DSperate: the save isn't this game's save size (%zu bytes); not starting, so it isn't overwritten",
@@ -303,6 +462,11 @@ bool pk_ndsd_init(const char* romPath, const char* savePath, int sampleRate)
 
 void pk_ndsd_deinit(void)
 {
+    // The music copy belongs to the game: another game (or this one again) boots its own.
+    music.playing = false;
+    music.nds.reset();
+    music.in.clear();
+    music.inHead = 0;
     if (!d) return;
     if (d->nds) {
         pk_ndsd_flush_save();
@@ -349,6 +513,12 @@ void pk_ndsd_run_frame(void)
     }
     takeAudio();
     d->fieldBits = pk_ndsd_field_bits();
+    // The code-patch helpers after every frame, as melonDS's runFrame (pk_nds_helpers_tick), then NO HMS NEEDED's hooks.
+    if (d->field) {
+        pk_nds_helpers_tick(d->field, &d->helpers, mainRead32, mainWrite32, codeWrite16);
+        uint32_t changed[8];
+        pk_nds_call_hm_free(callMemory(), d->field, d->hmFree, pk_nds_hm_owned(), changed);
+    }
     const u32 writes = n.cart->sram_writes();
     if (writes != d->saveWrites) {
         d->saveWrites = writes;
@@ -374,6 +544,8 @@ void pk_ndsd_set_audio_rate(double rate)
 {
     if (d && rate > 0) d->rate = rate;
 }
+
+bool pk_ndsd_save_read_only(void) { return d && d->saveReadOnly; }
 
 bool pk_ndsd_flush_save(void)
 {
@@ -420,6 +592,29 @@ bool pk_ndsd_save_state(const char* path)
     return ok;
 }
 
+// A console booted with the cart and then given a state (our header already off it), or null with why in [err];
+// [noMemory]: for want of memory, not for the state.
+static std::unique_ptr<ds::NDS> consoleWithState(const u8* state, size_t len, std::string& err, bool& noMemory)
+{
+    noMemory = false;
+    try {
+        auto n = boot(d->romPath, &noMemory);
+        if (!n) {
+            err = noMemory ? "no memory for another copy of the ROM" : "the ROM didn't load";
+            return nullptr;
+        }
+        ds::state::Reader r(state, len);
+        if (!n->load_state(r, err)) return nullptr;
+        n->io.start_rtc_clock();   // the device's time again, not the state's
+        setCheats(*n);
+        return n;
+    } catch (const std::bad_alloc&) {
+        err = "no memory for the state";
+        noMemory = true;
+        return nullptr;
+    }
+}
+
 bool pk_ndsd_load_state(const char* path)
 {
     if (!d) return false;
@@ -432,20 +627,53 @@ bool pk_ndsd_load_state(const char* path)
         return false;
     }
     // Into a second console: a failed load leaves its machine unusable, and the running game stays as it was.
-    auto next = boot(d->romPath);
-    if (!next) return false;
-    ds::state::Reader r(data.data() + 16, data.size() - 16);
     std::string err;
-    if (!next->load_state(r, err)) {
+    const u8* state = data.data() + 16;
+    const size_t stateLen = data.size() - 16;
+    bool noMemory = false;
+    auto next = consoleWithState(state, stateLen, err, noMemory);
+    if (!next && noMemory && music.nds) {
+        // The cart doesn't fit in memory again (a 32-bit process and a 512 MB one): the music's copy goes first...
+        music.playing = false;
+        music.nds.reset();
+        next = consoleWithState(state, stateLen, err, noMemory);
+    }
+    if (!next && noMemory) {
+        // ...then the game's own console, kept as a state to put back if the new one doesn't load.
+        ds::state::Writer was;
+        if (!d->nds->save_state(was, err)) {
+            LOGE("loadstate: no memory for a second console, and the game's own state failed: %s", err.c_str());
+            return false;
+        }
+        const bool wasDirty = d->nds->cart->sram_dirty();
+        detachJit();
+        d->nds.reset();
+        next = consoleWithState(state, stateLen, err, noMemory);
+        if (!next) {
+            LOGE("loadstate failed: %s (%s)", path, err.c_str());
+            d->nds = consoleWithState(was.data().data(), was.data().size(), err, noMemory);
+            if (!d->nds) {
+                LOGE("loadstate: the game didn't come back: %s", err.c_str());
+                pk_ndsd_deinit();
+                return false;
+            }
+            d->jit = attachJit(*d->nds);
+            // Its save memory is the one it had: a save still being written goes on and reaches the file as usual.
+            d->saveWrites = d->nds->cart->sram_writes();
+            if (!wasDirty) d->nds->cart->clear_sram_dirty();
+            d->saveQuiet = 0;
+            return false;
+        }
+    }
+    if (!next) {
         LOGE("loadstate failed: %s (%s)", path, err.c_str());
         return false;
     }
-    next->io.start_rtc_clock();   // the device's time again, not the state's
-    setCheats(*next);
     detachJit();
     d->nds = std::move(next);
     d->jit = attachJit(*d->nds);
     d->in.clear();
+    d->inHead = 0;
     d->pos = 0;
     // The state put its save memory back: the file follows, as on melonDS and the GBA (the resume only loads one
     // whose save matches the file: pk_nds_state_matches_save).
@@ -453,6 +681,7 @@ bool pk_ndsd_load_state(const char* path)
     if (!d->nds->cart->sram().empty()) writeSaveFile();
     d->nds->cart->clear_sram_dirty();
     d->saveQuiet = 0;
+    pk_nds_field_reset_wild();   // a new RAM image (WILD ENCOUNTERS, WILD PIN), as melonDS's load
     return true;
 }
 
@@ -497,6 +726,11 @@ void pk_ndsd_read(uint32_t addr, uint8_t* dst, int len)
         }
         return;
     }
+    // Our part of the ITCM (the hooks' code), as melonDS's pk_ndsm_read gives it: the bus can't see the TCM.
+    if (addr >= PK_NDS_HOOK_ADDR && (uint64_t) addr + (uint64_t) len <= MAIN_RAM) {
+        for (int i = 0; i < len; i++) dst[i] = *hostOf(addr + (u32) i);
+        return;
+    }
     for (int i = 0; i < len; i++) dst[i] = n.bus.dma_read8(ds::Cpu::ARM9, addr + (u32) i);
 }
 
@@ -538,8 +772,37 @@ void pk_ndsd_set_wild_off(bool off)
     if (d) d->wildOff = off;
 }
 
-bool pk_ndsd_code_write(uint32_t, const uint8_t*, int) { return false; }
-void pk_ndsd_set_hm_free(bool) {}   // melonDS only (its code hooks); DSperate shows the row N/A
+// INSTANT TEXT / REUSABLE TMS's code (pk_ndsm_code_write's rules): main RAM, or our part of the ITCM.
+bool pk_ndsd_code_write(uint32_t addr, const uint8_t* src, int len)
+{
+    if (!d || !src || len <= 0) return false;
+    if ((addr & 0xFF000000u) == MAIN_RAM) {
+        codeWrite(addr, src, (u32) len);
+        return true;
+    }
+    if (addr >= PK_NDS_HOOK_ADDR && addr + (u32) len <= MAIN_RAM) {
+        pk_nds_call_itcm_write(callMemory(), addr, src, (u32) len);
+        return true;
+    }
+    return false;
+}
+// native-capture/dsp_dump's scriptgo: any of our ITCM (the job hook's code too), written as code. Nothing in the app calls it.
+void pk_ndsd_tool_itcm_write(uint32_t addr, const uint8_t* src, uint32_t len)
+{
+    if (d && src && addr >= PK_NDS_HOOK_ADDR && addr + len <= MAIN_RAM) codeWrite(addr, src, len);
+}
+
+// WILD PIN: the shared field read holds it (pk_nds_field_set_wild_pin*), as on melonDS.
+void pk_ndsd_set_wild_pin(int zone, int first, int count, const uint32_t* orig, int species, int min, int max)
+{
+    pk_nds_field_set_wild_pin(zone, first, count, orig, species, min, max);
+}
+void pk_ndsd_set_wild_pin_writes(int map, const uint32_t* triples, int n) { pk_nds_field_set_wild_pin_writes(map, triples, n); }
+int pk_ndsd_wild_pin_state(void) { return pk_nds_field_wild_pin_state(); }
+void pk_ndsd_set_hm_free(bool on)
+{
+    if (d) d->hmFree = on;
+}
 
 void pk_ndsd_set_keep_start_menu(bool on)
 {
@@ -547,9 +810,34 @@ void pk_ndsd_set_keep_start_menu(bool on)
 }
 
 void pk_ndsd_set_cpu_boost(bool) {}
+void pk_ndsd_set_smooth(bool) {}   // DS 60 FPS: melonDS only
+void pk_ndsd_set_battle_zoom(int) {}   // BATTLE ZOOM: melonDS only
 
-// EXP SHARE: melonDS's alone (its FULL EXP patches the battle overlay's code, which DSperate's recompiler wouldn't see).
-void pk_ndsd_set_exp_share(int, uint32_t) {}
+// The code-patch helpers (pk_nds_helpers_tick, after every frame in pk_ndsd_run_frame): what each is set to.
+void pk_ndsd_set_exp_share(int mode, uint32_t mask)
+{
+    if (d) { d->helpers.expShare = mode; d->helpers.expMask = mask; }
+}
+void pk_ndsd_set_level_cap(int level)
+{
+    if (d) d->helpers.levelCap = level;
+}
+void pk_ndsd_set_always_catch(bool on)
+{
+    if (d) d->helpers.alwaysCatch = on;
+}
+void pk_ndsd_set_low_hp_quiet(bool on)
+{
+    if (d) d->helpers.lowHpQuiet = on;
+}
+void pk_ndsd_set_easy_fishing(bool on)
+{
+    if (d) d->helpers.easyFishing = on;
+}
+void pk_ndsd_set_field_poison_quiet(bool on)
+{
+    if (d) d->helpers.fieldPoisonQuiet = on;
+}
 
 int pk_ndsd_set_cheats(const uint32_t* words, int nWords, const int32_t* lengths, int nCheats)
 {
@@ -571,14 +859,93 @@ int pk_ndsd_set_cheats(const uint32_t* words, int nWords, const int32_t* lengths
     return (int) d->cheats.size();
 }
 
-// STEADY music copies melonDS's state into a second melonDS: none here (-1 = the song isn't readable, so FF plays
-// SPED-UP).
-int pk_ndsd_bgm(void) { return -1; }
-int pk_ndsd_bgm_state(void) { return 0x7F00; }
-bool pk_ndsd_music_start(void) { return false; }
-int pk_ndsd_music_read(int16_t*, int) { return 0; }
-void pk_ndsd_music_fade_out(int) {}
-void pk_ndsd_music_stop(void) {}
+// STEADY music (see Music above). The song and its player's state are the field read's, as on melonDS (pk_nds.cpp's
+// pk_ndsm_bgm / pk_ndsm_bgm_state): -1 for a cart whose sound system isn't mapped, so FF plays SPED-UP there.
+int pk_ndsd_bgm(void)
+{
+    if (!d || !d->field || !d->field->currentBgm) return -1;
+    // Gen 5: a stack of songs (a battle's over the field's), the playing one at its depth.
+    u32 depth = d->field->bgmDepth ? mainRead32(d->field->bgmDepth) : 0;
+    if (depth > 7) return -1;
+    if (songStreamed(*d->nds)) return -1;   // the copy can't play it: SPED-UP, as a cart with no song mapped
+    return (int) (mainRead32(d->field->currentBgm + 0x1C * depth) & 0xFFFF);
+}
+
+int pk_ndsd_bgm_state(void) { return d && d->field ? pk_nds_bgm_settle(d->field, mainRead32) : 0x7F00; }
+
+bool pk_ndsd_music_start(void)
+{
+    music.playing = false;
+    if (!d) return false;
+    ds::state::Writer w;
+    std::string err;
+    if (!d->nds->save_state(w, err)) {
+        LOGE("DSperate music: the game's state failed: %s", err.c_str());
+        return false;
+    }
+    if (!music.nds && !(music.nds = boot(d->romPath))) return false;   // no memory for it: the caller plays it SPED-UP
+    ds::NDS& n = *music.nds;
+    ds::state::Reader r(w.data().data(), w.data().size());
+    if (!n.load_state(r, err)) {
+        // A failed load leaves the console unusable: the next start boots another.
+        LOGE("DSperate music: the copy didn't load: %s", err.c_str());
+        music.nds.reset();
+        return false;
+    }
+    // The ARM9 stopped for good: halted with no interrupt that could wake it (Io::update_irq wakes an ARM9 only on
+    // IME and IE & IF). The game's logic, screens and commands to the sound driver stop with it; the ARM7 plays on.
+    n.io.cpu_io[0].ime = 0;
+    n.io.cpu_io[0].ie = 0;
+    n.arm9->halted = true;
+    n.io.update_irq(ds::Cpu::ARM9);
+    // Nobody sees its screens: no 2D lines, no 3D raster, not even on a frame that captures the display.
+    n.gpu.set_frameskip_capture(true);
+    n.gpu.set_frame_skip(true);
+    n.gpu.set_screen_visible(1, false);
+    // Whatever its SPU had mixed but not handed out yet is the game's own stream's.
+    s16 drop[2048];
+    while (n.spu.take(drop, 1024) > 0) {}
+    music.in.clear();
+    music.inHead = 0;
+    music.pos = 0;
+    music.gain = 1.f;
+    music.gainStep = 0.f;
+    music.playing = true;
+    return true;
+}
+
+int pk_ndsd_music_read(int16_t* out, int maxFrames)
+{
+    if (!d || !music.playing || maxFrames <= 0) return 0;
+    ds::NDS& n = *music.nds;
+    // What the ARM7 sends the ARM9 (the sound driver's replies) taken off its FIFO, as the stopped ARM9 would have: a
+    // full FIFO leaves the driver waiting for room with interrupts off, and the channels loop what they hold (a buzz).
+    for (int i = 0; i < 16 && !(n.bus.read16(ds::Cpu::ARM9, 0x04000184) & 0x100); i++) n.bus.read32(ds::Cpu::ARM9, 0x04100000);
+    // The shared work area's flag the ARM7's sound side waits on and the ARM9 clears each frame (pk_nds_music.cpp's
+    // releaseArm7Flag: the same byte in Platinum, HeartGold and Gen 5): cleared as the ARM9 would, or it spins for good.
+    u8* ram = n.bus.main_ram.get();
+    ram[0x027FFF96 & (n.bus.main_ram_size() - 1)] &= ~1;
+    n.run_frame();
+    int got = resample(n.spu, music.in, music.inHead, music.pos, d->rate, out, maxFrames);
+    if (music.gainStep > 0.f || music.gain < 1.f) {
+        // Ramped across the frame, so the fade has no steps.
+        float from = music.gain, to = std::max(0.f, music.gain - music.gainStep);
+        for (int i = 0; i < got; i++) {
+            float g = from + (to - from) * i / std::max(1, got);
+            out[i * 2] = (int16_t) (out[i * 2] * g);
+            out[i * 2 + 1] = (int16_t) (out[i * 2 + 1] * g);
+        }
+        music.gain = to;
+    }
+    return got;
+}
+
+void pk_ndsd_music_fade_out(int frames)
+{
+    if (music.gainStep == 0.f && music.gain > 0.f) music.gainStep = music.gain / std::max(1, frames);
+}
+
+void pk_ndsd_music_stop(void) { music.playing = false; }
 
 // EXPAND draws melonDS's polygons past the screen: none here.
 void pk_ndsd_wide_enable(bool) {}

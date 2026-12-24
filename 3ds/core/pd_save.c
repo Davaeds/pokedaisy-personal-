@@ -1510,6 +1510,15 @@ static void take_out(struct pd_save* s, int at) {
     else memset(rec_ptr(s, at), 0, PD_SAVE_RECORD);
 }
 
+const char* pd_save_take_out_at(struct pd_save* s, int at) {
+    struct pd_box_mon m;
+    if (!at_valid(s, at)) return "No such place";
+    if (PD_AT_IS_PARTY(at) ? PD_AT_PARTY_INDEX(at) >= pd_save_party_count(s) : !pd_save_record_at(s, at, &m))
+        return "There's no Pokémon there";
+    take_out(s, at);
+    return NULL;
+}
+
 const char* pd_trade(struct pd_trade_side* a, int atA, struct pd_trade_side* b, int atB, bool evolve, char* buf, size_t len) {
     if (!at_valid(a->save, atA) || !at_valid(b->save, atB)) return "No such place";
     struct pd_box_mon ma, mb;
@@ -1646,7 +1655,7 @@ static bool better(const struct pd_missing* e, bool reachable, int way, int leve
     return level > e->level;
 }
 
-static void offer(struct pd_missing* list, int n, int national, int source, int at, int species, int level, int way, const char* why) {
+void pd_missing_offer(struct pd_missing* list, int n, int national, int source, int at, int species, int level, int way, const char* why) {
     for (int i = 0; i < n; i++) {
         struct pd_missing* e = &list[i];
         if (e->national != national || !better(e, why == NULL, way, level)) continue;
@@ -1670,10 +1679,10 @@ void pd_missing_add(struct pd_missing* list, int n, const struct pd_trade_side* 
         struct pd_box_mon m;
         if (!pd_save_record_at(other->save, at, &m) || pd_box_mon_egg(&m) || pd_box_mon_bad_egg(&m)) continue;
         int species = pd_box_mon_species(&m), level = pd_save_level_at(other->save, at);
-        offer(list, n, national_of(species), source, at, species, level, PD_MISSING_TRADE, pd_trade_blocker(other, at, target, buf, sizeof buf));
+        pd_missing_offer(list, n, national_of(species), source, at, species, level, PD_MISSING_TRADE, pd_trade_blocker(other, at, target, buf, sizeof buf));
         // It evolves into a missing one as it arrives.
         int into = pd_trade_evolution(other, at, target);
-        if (into) offer(list, n, national_of(into), source, at, species, level, PD_MISSING_EVOLVES, pd_trade_blocker(other, at, target, buf, sizeof buf));
+        if (into) pd_missing_offer(list, n, national_of(into), source, at, species, level, PD_MISSING_EVOLVES, pd_trade_blocker(other, at, target, buf, sizeof buf));
     }
     // The target's own Pokémon that would come back evolved from a trip to [other].
     count = pd_save_party_count(target->save);
@@ -1684,7 +1693,7 @@ void pd_missing_add(struct pd_missing* list, int n, const struct pd_trade_side* 
         if (!into) continue;
         struct pd_box_mon m;
         if (!pd_save_record_at(target->save, at, &m)) continue;
-        offer(list, n, national_of(into), source, at, pd_box_mon_species(&m), pd_save_level_at(target->save, at), PD_MISSING_TRADE_BACK,
+        pd_missing_offer(list, n, national_of(into), source, at, pd_box_mon_species(&m), pd_save_level_at(target->save, at), PD_MISSING_TRADE_BACK,
               pd_trade_back_blocker(target, at, other, buf, sizeof buf));
     }
 }

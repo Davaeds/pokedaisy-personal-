@@ -21,6 +21,7 @@ import com.pokedaisy.app.companion.ui.TouchGeometry
 import com.pokedaisy.app.companion.ui.TouchHitModel
 import com.pokedaisy.app.companion.ui.TouchHits
 import com.pokedaisy.app.companion.ui.TouchPressTracker
+import com.pokedaisy.app.companion.ui.startsOnStick
 import com.pokedaisy.app.companion.ui.touchHits
 import com.pokedaisy.app.companion.ui.excludeTouchRegions
 import androidx.compose.ui.unit.IntRect
@@ -34,8 +35,11 @@ import kotlin.math.roundToInt
  * pad's ([touchHits]) straight into [tracker] - the game's buttons at once, the drawn pad's pressed look whenever the UI
  * thread gets to it.
  *
- * One window per cluster of buttons ([clusters]: A and B together, so a thumb between them presses both, as on the
- * pad), each no bigger than what a touch there would press: what's around them stays the HUD's or the game's. The
+ * One window per button ([reaches]), no bigger than what a touch there would press: what's around them stays the HUD's
+ * or the game's. A thumb between A and B still presses both: every window's fingers go through the one hit test in the
+ * controls' own pixels, so a finger in A's window that is also in B's reach presses B too. (Nearby buttons used to share
+ * one window, the box round them all: its empty corners took the taps of the HUD's buttons there, START with A / B / X / Y
+ * reaching over the HUD's COMPANION on a phone held sideways - a Discord report, 1.7.0-beta.3.) The
  * windows sit over everything in the activity's window, so they let every touch through ([on] false) while anything
  * is open over the game ([TouchControlsView.inputAllowed]: a HUD panel, the QUICK MENU, the companion window...); the
  * drawn pad then takes the fingers itself, as it always did. Anything that goes wrong here (a window refused) leaves it
@@ -66,12 +70,18 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
     private var padContext: Context = FrozenContext.of(anchor.context)
 
     // UI thread: what [sync] last handed over.
+    private val loc = IntArray(2)
     private var sentToken: IBinder? = null
     private var sentRects: List<Rect> = emptyList()
     private var sentX = 0
     private var sentY = 0
+    private var sentW = 0
+    private var sentH = 0
+    private var sentAllowed = false
+    private var sentShown = false
     private var sentOn = false
     private var sentModel: TouchHitModel? = null
+    private var sentReservedRaw: List<IntRect> = emptyList()
     private var sentExcluded: List<IntRect> = emptyList()
     private var released = false
 
@@ -80,14 +90,25 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
     private var token: IBinder? = null
     private var model: TouchHitModel? = null
     private var on = false
+    private var rects: List<Rect> = emptyList()
+    private var context: Context = padContext
+    private var atX = 0
+    private var atY = 0
+    private var stale = false   // a window with a finger in it is still where its button was
     private val xs = FloatArray(MAX_FINGERS)
     private val ys = FloatArray(MAX_FINGERS)
+    private val onStick = BooleanArray(MAX_FINGERS)
 
     /** One window: its place in the controls' own pixels ([rect]) and the fingers on it now (the controls' pixels). */
     private inner class Pad(context: Context, val rect: Rect) : View(context) {
         val fx = FloatArray(MAX_FINGERS)
         val fy = FloatArray(MAX_FINGERS)
+        /** Which of them went down on the circle pad: it's theirs until they lift ([touchHits]). */
+        val stick = BooleanArray(MAX_FINGERS)
+        private var stickIds = 0 // a bit per pointer id (0-31)
         var n = 0
+        /** A finger is down in it (from its first to its last): it keeps its place until then ([matchPads]). */
+        var busy = false
 
         init { setWillNotDraw(true) }
 
@@ -98,16 +119,27 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
             if (BuildConfig.DEBUG && (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN)) {
                 Log.d("pokedaisy/touch", "press after ${android.os.SystemClock.uptimeMillis() - e.eventTime} ms")
             }
+            if (action == MotionEvent.ACTION_DOWN) { stickIds = 0; busy = true }
+            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
+                val i = e.actionIndex
+                val bit = 1 shl e.getPointerId(i)
+                val taken = model?.let { startsOnStick(it, e.getX(i) + rect.left, e.getY(i) + rect.top) } == true
+                stickIds = if (taken) stickIds or bit else stickIds and bit.inv()
+            }
             if (action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL) {
                 val lifted = if (action == MotionEvent.ACTION_POINTER_UP) e.actionIndex else -1
                 for (i in 0 until e.pointerCount) {
                     if (i == lifted || n == MAX_FINGERS) continue
                     fx[n] = e.getX(i) + rect.left
                     fy[n] = e.getY(i) + rect.top
+                    stick[n] = stickIds and (1 shl e.getPointerId(i)) != 0
                     n++
                 }
             }
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) busy = false
             fingersChanged()
+            // The buttons moved under this finger: its window goes where it's wanted now.
+            if (!busy && stale) handler.post { if (stale) place() }
             return true
         }
     }
@@ -123,15 +155,23 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
             displayContext = display?.let(anchor.context::createDisplayContext) ?: anchor.context
             padContext = FrozenContext.of(displayContext)
         }
-        val loc = IntArray(2)
-        if (token != null) anchor.getLocationInWindow(loc)
-        val reserved = reservedInWindow.map { IntRect(it.left - loc[0], it.top - loc[1], it.right - loc[0], it.bottom - loc[1]) }
+        if (token != null) anchor.getLocationInWindow(loc) else { loc[0] = 0; loc[1] = 0 }
+        val w = anchor.width
+        val h = anchor.height
+        val shown = anchor.isShown
+        // Fast-path: nothing affecting window placement or visibility changed since the last pre-draw.
+        if (!displayChanged && token == sentToken && loc[0] == sentX && loc[1] == sentY &&
+            w == sentW && h == sentH && allowed == sentAllowed && shown == sentShown &&
+            model === sentModel && reservedInWindow == sentReservedRaw
+        ) return
+        sentW = w; sentH = h; sentAllowed = allowed; sentShown = shown; sentReservedRaw = reservedInWindow
+        val reserved = if (reservedInWindow.isEmpty()) emptyList() else reservedInWindow.map {
+            IntRect(it.left - loc[0], it.top - loc[1], it.right - loc[0], it.bottom - loc[1])
+        }
         val excluded = if (model?.excluded.isNullOrEmpty()) reserved else model!!.excluded + reserved
-        val raw = if (token != null && model != null) clusters(model, anchor.width, anchor.height) else emptyList()
-        val rects = if (excluded.isEmpty()) raw else excludeTouchRegions(
-            raw.map { IntRect(it.left, it.top, it.right, it.bottom) }, excluded,
-        ).map { Rect(it.left, it.top, it.right, it.bottom) }
-        val on = allowed && token != null && rects.isNotEmpty() && anchor.isShown
+        val raw = if (token != null && model != null) reaches(model, w, h) else emptyList()
+        val rects = (if (excluded.isEmpty()) raw else excludeTouchRegions(raw, excluded)).map { Rect(it.left, it.top, it.right, it.bottom) }
+        val on = allowed && token != null && rects.isNotEmpty() && shown
         if (!displayChanged && token == sentToken && rects == sentRects && loc[0] == sentX && loc[1] == sentY && on == sentOn && model === sentModel && excluded == sentExcluded) return
         sentToken = token; sentRects = rects; sentX = loc[0]; sentY = loc[1]; sentOn = on; sentModel = model
         sentExcluded = excluded
@@ -142,6 +182,21 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
         val manager = displayContext.getSystemService(WindowManager::class.java)
         val context = padContext
         handler.post { apply(token, hitModel, rects, x, y, on, manager, context) }
+    }
+
+    /**
+     * UI thread, from the activity's onPause: every window gone, and waited for (at most [DROP_WAIT_MS]). Xiaomi's Android
+     * 12 stops each of the activity's windows on its own thread while it holds the window manager's lock
+     * (WindowManagerGlobal.setStoppedState -> Handler.runWithScissors): a window this thread was still removing then waited
+     * for that lock, and the UI thread for this thread, until "PokeDaisy isn't responding" (PD-W3H3ED, a Mi 10T Pro
+     * leaving a game). With the removal over before onStop, there's nothing to wait for. The next [sync] adds them again.
+     */
+    fun dropAndWait() {
+        if (released) return
+        sync(null, false)
+        val done = java.util.concurrent.CountDownLatch(1)
+        handler.post { done.countDown() }
+        runCatching { done.await(DROP_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS) }
     }
 
     /** UI thread: every window gone, the thread ended (the activity's going). */
@@ -179,19 +234,46 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
     private fun apply(token: IBinder?, model: TouchHitModel?, rects: List<Rect>, x: Int, y: Int, on: Boolean,
                       manager: WindowManager, context: Context) {
         this.model = model
-        if (manager !== wm || token != this.token || rects != pads.map { it.rect }) {
+        this.rects = rects
+        this.context = context
+        val moved = x != atX || y != atY || on != this.on
+        atX = x; atY = y
+        if (manager !== wm || token != this.token) {
             removeAll()
             wm = manager
             this.token = token
-            if (token != null) for (r in rects) add(Pad(context, Rect(r)), token, x, y, on)
-        } else if (token != null) {
-            for (pad in pads) runCatching { wm.updateViewLayout(pad, params(pad.rect, token, x, y, on)) }
         }
-        if (this.on != on) {
-            this.on = on
-            // Letting go of the game's buttons when the drawn pad takes over (a finger still down was ours).
-            if (!on) { pads.forEach { it.n = 0 }; tracker.update(TouchPressTracker.SOURCE_WINDOWS, TouchHits.NONE) }
+        val wasOn = this.on
+        this.on = on
+        place(moved)
+        // Letting go of the game's buttons when the drawn pad takes over (a finger still down was ours).
+        if (wasOn && !on) { pads.forEach { it.n = 0 }; tracker.update(TouchPressTracker.SOURCE_WINDOWS, TouchHits.NONE) }
+    }
+
+    /**
+     * The windows where [rects] wants them. The ones the controls have are moved, and only the difference added or removed:
+     * every window added hands the system new binders, and remaking them all whenever a reach moved (a DS battle's strip,
+     * every few frames) passed Android 15's limit, which ends the app (a bug report, 1.7.1-beta.4: Black 2 on a Xiaomi closed
+     * twice mid-battle, "EXCESSIVE BINDER OBJECTS: Too many Binders sent to SYSTEM"). A window with a finger in it stays put
+     * until the finger lifts ([matchPads], [stale]). [moved]: the controls themselves moved, or their windows turned on / off.
+     */
+    private fun place(moved: Boolean = false) {
+        val token = token ?: return
+        val match = matchPads(pads.map { it.rect }, pads.map { it.busy }, rects)
+        stale = match.waiting
+        val had = pads.toList()
+        for ((i, pad) in had.withIndex()) {
+            val to = match.to[i]
+            when {
+                to == MATCH_REMOVE -> { runCatching { wm.removeViewImmediate(pad) }; pads -= pad }
+                to >= 0 && pad.rect != rects[to] -> {
+                    pad.rect.set(rects[to])
+                    runCatching { wm.updateViewLayout(pad, params(pad.rect, token, atX, atY, on)) }
+                }
+                moved -> runCatching { wm.updateViewLayout(pad, params(pad.rect, token, atX, atY, on)) }
+            }
         }
+        for (r in match.add) add(Pad(context, Rect(rects[r])), token, atX, atY, on)
     }
 
     private fun add(pad: Pad, token: IBinder, x: Int, y: Int, on: Boolean) {
@@ -228,50 +310,71 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
         val m = model ?: return
         if (!on) return
         var n = 0
-        for (pad in pads) for (i in 0 until pad.n) if (n < MAX_FINGERS) { xs[n] = pad.fx[i]; ys[n] = pad.fy[i]; n++ }
-        tracker.update(TouchPressTracker.SOURCE_WINDOWS, touchHits(m, xs, ys, n))
+        for (pad in pads) for (i in 0 until pad.n) if (n < MAX_FINGERS) {
+            xs[n] = pad.fx[i]; ys[n] = pad.fy[i]; onStick[n] = pad.stick[i]; n++
+        }
+        tracker.update(TouchPressTracker.SOURCE_WINDOWS, touchHits(m, xs, ys, n, onStick))
     }
 
     companion object {
         private const val MAX_FINGERS = 10
+        const val MATCH_KEEP = -1
+        const val MATCH_REMOVE = -2
+
+        /** What [matchPads] found: per window the place it goes to, [MATCH_KEEP] (a finger holds it where it is) or
+         * [MATCH_REMOVE]; the places needing a window of their own ([add]); whether a held window waits to move. */
+        class Match(val to: IntArray, val add: List<Int>, val waiting: Boolean)
+
+        /**
+         * Which window goes to which of [want]'s places. A window already at one stays, finger or not. One with a finger in
+         * it never moves: matched by their order in the list, every window after the one the HUD covered or uncovered became
+         * the next button, and a finger held there counted from the old window's corner to the new one's - a press on a button
+         * nobody touched (FireRed's HELP, L or R, opening by itself as a battle started; 1.7.1). Windows with no finger take
+         * the places left.
+         */
+        fun <T> matchPads(have: List<T>, busy: List<Boolean>, want: List<T>): Match {
+            val to = IntArray(have.size) { MATCH_REMOVE }
+            val taken = BooleanArray(want.size)
+            for (i in have.indices) {
+                val w = want.indices.firstOrNull { !taken[it] && want[it] == have[i] } ?: continue
+                to[i] = w
+                taken[w] = true
+            }
+            var waiting = false
+            for (i in have.indices) if (to[i] == MATCH_REMOVE && busy[i]) { to[i] = MATCH_KEEP; waiting = true }
+            val left = ArrayDeque(want.indices.filter { !taken[it] })
+            for (i in have.indices) if (to[i] == MATCH_REMOVE) to[i] = left.removeFirstOrNull() ?: break
+            return Match(to, left.toList(), waiting)
+        }
+
+        /** How long [dropAndWait] waits for the windows to go. */
+        const val DROP_WAIT_MS = 500L
 
         /** Whether this device can have them: not on Samsung's Android (see the class doc). */
         val supported: Boolean = !Build.MANUFACTURER.equals("samsung", ignoreCase = true)
 
-        /** The touch areas of [model]'s buttons in a [w]x[h] area: each button's reach (what [touchHits] would press
-         * there), those within [MERGE_DP] of each other in one, clipped to the area. */
-        fun clusters(model: TouchHitModel, w: Int, h: Int): List<Rect> {
+        /** Each button's reach (what [touchHits] would press there) in a [w]x[h] area, one box per button, clipped to the
+         * area. Never one box round several buttons: its empty corners would take the taps of what's under them. */
+        fun reaches(model: TouchHitModel, w: Int, h: Int): List<IntRect> {
             val p = model.placed
             val slop = 10 * p.dp
-            val reach = ArrayList<Rect>()
+            val reach = ArrayList<IntRect>()
             val fit = model.fit
             if (fit != null) {
-                for (it in fit.items) reach += Rect(it.touch.left.toInt(), it.touch.top.toInt(), it.touch.right.roundToInt(), it.touch.bottom.roundToInt())
+                for (it in fit.items) reach += IntRect(it.touch.left.toInt(), it.touch.top.toInt(), it.touch.right.roundToInt(), it.touch.bottom.roundToInt())
             } else for (item in p.items) {
                 val (rx, ry) = when (item.shape) {
                     TouchGeometry.Shape.CROSS -> item.w / 2 * 1.4f to item.w / 2 * 1.4f
+                    TouchGeometry.Shape.STICK -> item.w / 2 * TouchGeometry.STICK_REACH to item.w / 2 * TouchGeometry.STICK_REACH
                     TouchGeometry.Shape.ROUND -> (item.w / 2 * 1.25f + slop * 0.25f).let { it to it }
                     TouchGeometry.Shape.PILL -> item.w / 2 + slop to item.h / 2 + slop
                 }
-                reach += Rect((item.cx - rx).toInt(), (item.cy - ry).toInt(), (item.cx + rx).roundToInt(), (item.cy + ry).roundToInt())
+                reach += IntRect((item.cx - rx).toInt(), (item.cy - ry).toInt(), (item.cx + rx).roundToInt(), (item.cy + ry).roundToInt())
             }
-            val gap = (MERGE_DP * p.dp).roundToInt()
-            var merged = reach.toMutableList()
-            var again = true
-            while (again) {
-                again = false
-                val out = ArrayList<Rect>()
-                for (r in merged) {
-                    val near = out.firstOrNull { o -> Rect.intersects(Rect(o.left - gap, o.top - gap, o.right + gap, o.bottom + gap), r) }
-                    if (near != null) { near.union(r); again = true } else out += Rect(r)
-                }
-                merged = out
-            }
-            return merged.mapNotNull { r -> Rect(r).takeIf { it.intersect(0, 0, w, h) && it.width() > 0 && it.height() > 0 } }
-                .sortedWith(compareBy({ it.top }, { it.left }))
+            return reach.mapNotNull { r ->
+                IntRect(maxOf(r.left, 0), maxOf(r.top, 0), minOf(r.right, w), minOf(r.bottom, h)).takeIf { it.width > 0 && it.height > 0 }
+            }.distinct().sortedWith(compareBy({ it.top }, { it.left }))
         }
-
-        private const val MERGE_DP = 8f
     }
 }
 

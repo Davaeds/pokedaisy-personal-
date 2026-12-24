@@ -138,6 +138,10 @@ TEAM_ROCKET = (GBA + "/Pokemon Team Rocket Dragonsden Version.gba",
 QZ_EN_SAV = os.path.expanduser("~/Documents/RetroArch/saves/mGBA/Pokemon Quetzal (Alpha 9.0) (English).sav")
 QZ_ES_SAV = os.path.expanduser("~/Documents/RetroArch/saves/mGBA/Pokemon Quetzal (Alpha 9.0) (Spanish).sav")
 LAZARUS_BOOT = open(os.path.join(CAPTURE, "boot", "default.txt")).read() + "press B\nwait 20\n" * 3
+# Modern Emerald v3.6: its save's field (modern_emerald_battle.txt before its battle), then its SHINY CHANCE set in the save
+# (SaveBlock1 + 0x3DA4, bits 4-7: 0 = 1 in 8192, 2 = 1 in 2048), which its own shiny check reads every time.
+ME_FIELD = boot_text("modern_emerald_battle.txt", "BPEE", True)
+ME_CHANCE2 = ME_FIELD + "poke8p 0x030036F0 0x3DA4 0x20\n"
 IMPERIUM_GRASS = ["hold DOWN 40"] + ["hold LEFT 17", "hold RIGHT 17"] * 30 + ["wait 30"]
 
 HACKS = [
@@ -182,6 +186,7 @@ HACKS = [
     ("TMT2", "BPEE", 0, "tmt2", ("tmt2_battle.txt", True), 0x081DC369, 0x0203FF00, EXPANSION_WHOLE),
     ("MARIOMON_V1_5_2", "BPEE", 0, "mariomon_v1_5_2", ("mariomon_battle.txt", True), 0x080BEE71, 0x0203FF00, MARIOMON_WHOLE),
     ("MARIOMON_V1_5_1", "BPEE", 0, "mariomon_v1_5_1", ("mariomon_battle.txt", True), 0x080BED91, 0x0203FF00, MARIOMON_WHOLE),
+    ("MARIOMON_V1_4_2", "BPEE", 0, "mariomon_v1_4_2", ("mariomon_battle.txt", True), 0x080BCD99, 0x0203FF00, MARIOMON_WHOLE),
     ("MARIOMON_V1_3", "BPEE", 0, "mariomon_v1_3", ("mariomon_battle.txt", True), 0x080BCF15, 0x0203FF00, MARIOMON_WHOLE),
     ("MARIOMON_V1_2_2", "BPEE", 0, "mariomon_v1_2_2", ("mariomon_battle.txt", True), 0x080BCF95, 0x0203FF00, MARIOMON_WHOLE),
     ("MARIOMON_V1_2_1", "BPEE", 0, "mariomon_v1_2_1", ("mariomon_battle.txt", True), 0x080BCF95, 0x0203FF00, MARIOMON_WHOLE),
@@ -203,17 +208,25 @@ HACKS = [
     ("ROWE", "BPEE", 0, "rowe", (ROWE_BOOT, False), 0x080D94E5, 0x0203F300, ROWE_WHOLE),
     ("ELITE_REDUX", "BPEE", 0, "elite_redux", ("elite_redux.txt", False), 0x081F3985, 0x0203FF00, ELITE_REDUX_WHOLE),
     ("ELITE_REDUX_V2653", "BPEE", 0, "elite_redux_v2653", ("elite_redux.txt", False), 0x081F6155, 0x0203FF00, ELITE_REDUX_WHOLE),
+    # Heart and Soul v2.0.6: ScriptContext_SetupScript 0x08208094 (its gScriptCmdTable at 0x08293BF0), the vanilla box
+    # with the expansion's shinyModifier.
+    ("HEART_AND_SOUL", "BPEE", 0, "heart_and_soul", (LAZARUS_BOOT, False), 0x08208095, 0x0203FF00, EXPANSION_WHOLE),
     ("TEAM_ROCKET", "BPEE", 0, TEAM_ROCKET, ("team_rocket_battle.txt", True), 0x080CEDC5, 0x0203F800, EXPANSION_WHOLE),
     # No ScriptContext_SetupScript found: walked encounters (imperium_battle's Route 101 grass).
     ("IMPERIUM", "BPEE", 0, "imperium", ("rhh_splash.txt", False), ("walk", None, 0x02037850, IMPERIUM_GRASS), 0x0203FF00),
+    ("MODERN_EMERALD", "BPEE", 0, "modern_emerald_modern", (ME_FIELD, False), 0x081D940D, 0x0203FD00),
+    ("MODERN_EMERALD_SC2", "BPEE", 0, "modern_emerald_modern", (ME_CHANCE2, False), 0x081D940D, 0x0203FD00),
     ("GS_CHRONICLES", "BPRE", 0, "gs_chronicles", ("gs_chronicles.txt", False), 0x08069AE5, 0x0203F400),
 ]
 
 
 def runs():
     """Every version to check: dicts of key, code, rev, path (ROM), save (a path), boot (commands), fn, ram, hack."""
-    ports = json.load(open(os.path.join(PORTS, "ports.json"), encoding="utf-8"))
-    refs = json.load(open(os.path.join(PORTS, "english.json"), encoding="utf-8"))
+    # Without scripts/port_retail.py's output (a machine without every language's carts) only the hacks and the EXTRA
+    # carts named by their own script function run.
+    have_ports = os.path.isfile(os.path.join(PORTS, "ports.json"))
+    ports = json.load(open(os.path.join(PORTS, "ports.json"), encoding="utf-8")) if have_ports else []
+    refs = json.load(open(os.path.join(PORTS, "english.json"), encoding="utf-8")) if have_ports else {}
     out = []
     def add(key, code, rev, path, save, boot, fn, ram=SCRIPT_RAM, hack=False, whole=False):
         out.append(dict(key=key, code=code, rev=rev, path=path, save=save, boot=boot, fn=fn, ram=ram, hack=hack, whole=whole))
@@ -226,7 +239,7 @@ def runs():
             boot_text(BOOTS[p["code"][:3]], p["code"]), p["anchors"]["script"][0])
     for key, code, rev, name, script in EXTRA:
         path = multi_rom(name)
-        if path:
+        if path and (not isinstance(script, str) or script in refs):
             fn = refs[script]["anchors"]["script"] if isinstance(script, str) else script
             add(key, code, rev, path, conf(SAVES[code[:3]]), boot_text(BOOTS[code[:3]], code), fn)
     for key, code, rev, where, (boot, cut), fn, ram, *flags in HACKS:

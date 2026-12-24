@@ -204,8 +204,9 @@ class Gen1ItemCalls(
         if (!g.gbCallAt(at, removeItem, 0, 0, (numBagItems and 0xFFFF).toInt())) return false
         g.write(whichPokemon, byteArrayOf(slot.toByte()))
         g.write(itemQuantity, byteArrayOf(1))
-        // The loop coming by again means RemoveItemFromInventory has returned.
-        if (!settle(g)) return false
+        // The loop coming by again means RemoveItemFromInventory has returned. If it didn't (a battle or a script came first) it
+        // still ran: the bag says so, so an item that's gone is always used.
+        settle(g)
         return quantity(g, itemId) == before - 1
     }
 
@@ -306,6 +307,27 @@ class Gen1ItemCalls(
         if (bagSlot(g, itemId) < 0) return ItemUseOutcome(ItemUseResult.NONE_LEFT)
         if (!remove(g, itemId)) return ItemUseOutcome(ItemUseResult.FAILED)
         g.write(repelSteps, byteArrayOf(steps.toByte()))
+        return ItemUseOutcome(ItemUseResult.USED, steps)
+    }
+
+    override val repels get() = REPELS
+    override val repelStepsAddr: Long get() = repelSteps
+    // Yellow's starter comes back behind the player when it's revived, as after USE's REVIVE.
+    override val center: GbCenter by lazy {
+        GbCenter.gen1(partyCount, revived = { g, slots ->
+            pikachu?.let { p -> if (slots.any { p.isStarter(g, partyMons + it * MON_SIZE, partyOt + it * NAME_LENGTH) }) p.respawn(g) }
+        }, maxPp = ::maxPp)
+    }
+
+    /** AUTO REFILL: one more Repel out of the bag by the game's RemoveItemFromInventory, its steps added to what's left. */
+    override fun topUpRepel(g: GameCalls, itemId: Int): ItemUseOutcome {
+        val steps = REPELS[itemId] ?: return ItemUseOutcome(ItemUseResult.FAILED)
+        if (u8(g.read(repelSteps, 1), 0) !in 1..RepelRefill.REFILL_AT) return ItemUseOutcome(ItemUseResult.NOT_NOW)
+        if (bagSlot(g, itemId) < 0) return ItemUseOutcome(ItemUseResult.NONE_LEFT)
+        if (!remove(g, itemId)) return ItemUseOutcome(ItemUseResult.FAILED)
+        // The removal ran the loop a few frames: the count read again.
+        val left = u8(g.read(repelSteps, 1), 0)
+        g.write(repelSteps, byteArrayOf(minOf(0xFF, left + steps).toByte()))
         return ItemUseOutcome(ItemUseResult.USED, steps)
     }
 
@@ -417,6 +439,8 @@ class Gen1ItemCalls(
         }
         /** The items the game's own UseItem runs from the start menu's way in ([Gen1GameUse]): ESCAPE ROPE, OLD / GOOD / SUPER ROD. */
         val IN_GAME = setOf(0x1D, 0x4C, 0x4D, 0x4E)
+        /** SUPER ROD, GOOD ROD, OLD ROD: the best first (the QUICK MENU's ROD), used the [IN_GAME] way. */
+        val RODS = listOf(0x4E, 0x4D, 0x4C)
         const val RARE_CANDY = 0x28
         /** HP UP, PROTEIN, IRON, CARBOS, CALCIUM: their stat experience in that order. */
         val VITAMINS = 0x23..0x27
@@ -526,9 +550,11 @@ class Gen1Machines(
  * the menu's call ([medicinePick], [evoStonePick]). Back on the field CloseTextDisplay's body (it can't be called: it ends
  * on DisplayTextID's `pop af`), after GBPalWhiteOutWithDelay3 and RestoreScreenTilesAndReloadTilePatterns where the game
  * drew a screen of its own (RARE CANDY's party menu, an evolution), and the ROM bank put back. A bite (wCurOpponent)
- * leaves at once and a warp (wStatusFlags6's FLY_WARP / DUNGEON_WARP: the ESCAPE ROPE) skips the whiteout and, as
- * CloseTextDisplay does, the player's sprite: the overworld loop checks both right after the call and starts the battle
- * or the warp itself.
+ * runs the whole closing too, as the START menu's CloseTextDisplay does before the battle: left out, the text box's window,
+ * the continuous BG transfer and the font flag stayed set into the battle, and leaving it (RUN) froze the game on a blank
+ * white screen (Red / Blue, 1.7.0: an OLD ROD used from the bag, checked headless). A warp (wStatusFlags6's FLY_WARP /
+ * DUNGEON_WARP: the ESCAPE ROPE) skips the whiteout and, as CloseTextDisplay does, the player's sprite: the overworld
+ * loop checks both right after the call and starts the battle or the warp itself.
  *
  * The routine is written at [ROUTINE], the stack's far end: checked headless on German Red and Yellow with the deepest of
  * them, an evolution and a move to forget.
@@ -607,8 +633,6 @@ class Gen1GameUse(
         fun far(bank: Int, x: Int) { if (bank == 0) call(x) else { b += 0x06; b += bank; b += 0x21; le(x.toLong()); call(bankswitch) } }
         val stone = itemId in Gen1ItemCalls.STONES
         // The closing.
-        b += 0xFA; le(curOpponent); b += 0xA7; b += 0x20; b += 0x00       // a bite: jr nz, the bank put back
-        val bite = b.size - 1
         if (stone || itemId == Gen1ItemCalls.RARE_CANDY) {
             b += 0xFA; le(statusFlags6); b += 0xE6; b += WARPS; b += 0x20; b += 0x06  // a warp: past the screen's closing
             call(whiteOutWithDelay3)
@@ -624,7 +648,6 @@ class Gen1GameUse(
         call(loadCurrentMapView)
         b += 0x3E; b += 0x01; b += 0xEA; le(updateSpritesEnabled)
         call(updateSprites)
-        b[bite] = b.size - (bite + 1)
         b += 0xF1; b += 0xE0; b += H_LOADED_ROM_BANK; b += 0xEA; le(MBC_ROM_BANK)  // pop af; the bank back
         b += 0xC9
         // The pick: past the party menu, as DisplayPartyMenu leaves things.

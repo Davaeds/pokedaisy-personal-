@@ -1,6 +1,10 @@
 // melonDS memory adapter for the shared DS field jobs.
+#include <atomic>
 #include "pk_nds_call_memory.h"
 #include "NDS.h"
+#ifdef PK_NDS_MULTI_CORE
+#include "pk_nds_cores.h"
+#endif
 
 using namespace melonDS;
 
@@ -64,11 +68,24 @@ void pk_nds_call_frame(NDS* nds, const PkNdsFieldGame* game)
     if (nds) pk_nds_call_frame(callMemory(nds), game);
 }
 
+// The HMs the bag holds (DsHmFree.ownedMask, bit i = the game's i-th HM), for Gen 5's NO HMS NEEDED; all until told.
+static std::atomic<uint32_t> hmOwned {0xFFFFFFFFu};
+
+extern "C" void pk_nds_set_hm_owned(uint32_t mask)
+{
+    hmOwned.store(mask);
+#ifdef PK_NDS_MULTI_CORE
+    pk_ndsb_set_hm_owned(mask);   // BananaDS's library keeps its own (DSperate's glue reads this one: pk_nds_hm_owned)
+#endif
+}
+
+extern "C" uint32_t pk_nds_hm_owned(void) { return hmOwned.load(); }
+
 void pk_nds_call_hm_free_frame(NDS* nds, const PkNdsFieldGame* game, bool on)
 {
     if (!nds) return;
     uint32_t changed[8];
-    const int n = pk_nds_call_hm_free(callMemory(nds), game, on, changed);
+    const int n = pk_nds_call_hm_free(callMemory(nds), game, on, hmOwned.load(), changed);
 #ifdef JIT_ENABLED
     // the JIT's compiled copies of the code the hooks changed go with it
     for (int i = 0; i < n; i++) nds->JIT.CheckAndInvalidate<0, ARMJIT_Memory::memregion_MainRAM>(changed[i]);

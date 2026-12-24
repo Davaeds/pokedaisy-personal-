@@ -36,6 +36,7 @@ class HackGuidesTest {
     private val gsChronicles = Game("Pokemon GS Chronicles (v2.7.6).gba", GameKind.GS_CHRONICLES, NATIVE_GS_CHRONICLES, "gs_chronicles")
     private val letsGoPikachu = Game("Pokemon Let's Go Pikachu.gba", GameKind.FIRERED, NATIVE_LETS_GO_PIKACHU, "lets_go_pikachu")
     private val letsGoEevee = Game("Pokemon Let's Go Eevee.gba", GameKind.FIRERED, NATIVE_LETS_GO_EEVEE, "lets_go_eevee")
+    private val frlgPlus = Game("Pokemon FireRed & LeafGreen+ (v1.5.1).gba", GameKind.FIRERED, NATIVE_FRLG_PLUS, "frlg_plus")
     private val all = listOf(odyssey, gaia, amethyst, amethyst141, amethyst143, celia, uvGame, swordShield, gsChronicles, rocket, ashGray, ashGrayFork, ghostGrey, ghostGreyV101,
         letsGoPikachu, letsGoEevee)
 
@@ -164,6 +165,7 @@ class HackGuidesTest {
     private val mariomon = listOf(
         Game("Super Mariomon (v1.5.2 Anniversary).gba", GameKind.MARIOMON, NATIVE_MARIOMON_V1_5_2, "mariomon_v1_5_2"),
         Game("Super Mariomon (v1.5.1 Anniversary).gba", GameKind.MARIOMON, NATIVE_MARIOMON_V1_5_1, "mariomon_v1_5_1"),
+        Game("Super Mariomon (v1.4.2).gba", GameKind.MARIOMON, NATIVE_MARIOMON_V1_4_2, "mariomon_v1_4_2"),
         Game("Super Mariomon (v1.3).gba", GameKind.MARIOMON, NATIVE_MARIOMON_V1_3, "mariomon_v1_3"),
         Game("Super Mariomon (v1.2.2).gba", GameKind.MARIOMON, NATIVE_MARIOMON_V1_2_2, "mariomon_v1_2_2"),
         Game("Super Mariomon (v1.2.1).gba", GameKind.MARIOMON, NATIVE_MARIOMON_V1_2_1, "mariomon_v1_2_1"),
@@ -173,7 +175,8 @@ class HackGuidesTest {
         val progress = readSaveProgress(FixtureMemoryReader.load(g.fixture), g.cfg, g.t)!!
         assertEquals("STAR 1 PEACH", GUIDE_MARIOMON.bosses.first { !it.isDone(progress) }.title)
         val rom = load(g) ?: return@forEach
-        mariomonV13 = g.cfg.guideTables !== GUIDE_TABLES_MARIOMON_V1_5_1 && g.cfg.guideTables !== GUIDE_TABLES_MARIOMON_V1_5_2
+        mariomonV14 = g.cfg === NATIVE_MARIOMON_V1_4_2
+        mariomonV13 = g.cfg.guideTables !== GUIDE_TABLES_MARIOMON_V1_5_1 && g.cfg.guideTables !== GUIDE_TABLES_MARIOMON_V1_5_2 && !mariomonV14
         assertTrue(g.rom, guideTablesMatchRom(rom, g.t))
         val levels = GUIDE_MARIOMON.bosses.map { boss ->
             val team = GuideRomSource.party(g.t, boss.trainer(noProgress))!!
@@ -195,6 +198,8 @@ class HackGuidesTest {
     private val unboundFr = Game("Pokemon Unbound (v2.1.1.1) (French).gba", GameKind.UNBOUND, NATIVE_UNBOUND_FR, "unbound_fr")
     private val unboundIt = Game("Pokemon Unbound (v2.1.1.1) (Italian v7).gba", GameKind.UNBOUND, NATIVE_UNBOUND_IT, "unbound_it")
     private val unboundEs = Game("Pokemon Unbound (v2.1.1.1) (Spanish v1.25) (No ZA).gba", GameKind.UNBOUND, NATIVE_UNBOUND_ES, "unbound_es")
+    private val unboundEsZa = Game("Pokemon Unbound (v2.1.1.1) (Spanish v1.25).gba", GameKind.UNBOUND, NATIVE_UNBOUND_ES_ZA, "unbound_es_za")
+    private val unboundZa = Game("Pokemon Unbound (v2.1.1.1) (ZA Megas v1.2).gba", GameKind.UNBOUND, NATIVE_UNBOUND_ZA, "unbound_za")
 
     /** Orange Islands: its four gym leaders and DRAKE (trainers 1-5), the next one on the save, HERE and WHERE IS. */
     @Test fun `orange islands`() {
@@ -253,6 +258,24 @@ class HackGuidesTest {
         }
         assertTrue(GUIDE_ELYSIUM.bosses.isEmpty())
         fireRedHack = null
+    }
+
+    /** FireRed & LeafGreen+: FireRed's bosses over its own moved gTrainers (BROCK's team read from it), its own wild headers. */
+    @Test fun `frlg plus`() {
+        val rom = load(frlgPlus)
+        assumeTrue(rom != null)
+        assertTrue(guideTablesMatchRom(rom!!, frlgPlus.t))
+        assertEquals(BOSSES_FIRERED, GUIDE_FRLG_PLUS.bosses)
+        val brock = GuideRomSource.party(frlgPlus.t, 414)!!
+        assertTrue(brock.isNotEmpty() && brock.all { it.level in 10..20 })
+        // LORELEI's held-item, custom-moves struct: an ability byte before the moves.
+        val dewgong = GuideRomSource.party(frlgPlus.t, 410)!!.first()
+        assertEquals(Triple(87, 52, listOf(58, 57, 258, 219)), Triple(dewgong.species, dewgong.level, dewgong.moves))
+        for (boss in GUIDE_FRLG_PLUS.bosses) for ((label, id) in boss.teams(noProgress)) {
+            val team = GuideRomSource.party(frlgPlus.t, id)
+            assertTrue("${boss.title} $label ($id)", team != null && team.size in 1..6 && team.all { it.species in 1..411 && it.level in 1..100 && it.moves.isNotEmpty() })
+        }
+        assertTrue(GuideRomSource.wildMapKeys(frlgPlus.t).size > 50)
     }
 
     /** Ash Gray (both builds): the badges won in battle, TEAM ROCKET last; its own wild headers and areas. */
@@ -401,9 +424,23 @@ class HackGuidesTest {
             assertTrue(guideTablesMatchRom(rom, unboundIt.t))
             assertEquals(listOf(15, 16), GuideRomSource.party(unboundIt.t, 719)!!.map { it.level })
         }
+        var noZa: List<TrainerMon>? = null
         load(unboundEs)?.let { rom ->
             assertTrue(guideTablesMatchRom(rom, unboundEs.t))
             assertEquals(listOf(15, 16), GuideRomSource.party(unboundEs.t, 719)!!.map { it.level })
+            noZa = GuideRomSource.party(unboundEs.t, 719)
+        }
+        // The ZA build: its learnsets moved, the trainers and wild headers where the others keep them; the same teams.
+        load(unboundEsZa)?.let { rom ->
+            assertTrue(guideTablesMatchRom(rom, unboundEsZa.t))
+            assertEquals(listOf(15, 16), GuideRomSource.party(unboundEsZa.t, 719)!!.map { it.level })
+            noZa?.let { assertEquals(it, GuideRomSource.party(unboundEsZa.t, 719)) }
+        }
+        // English's ZA Megas patch: the same moved learnsets, the same teams.
+        load(unboundZa)?.let { rom ->
+            assertTrue(guideTablesMatchRom(rom, unboundZa.t))
+            assertEquals(listOf(15, 16), GuideRomSource.party(unboundZa.t, 719)!!.map { it.level })
+            noZa?.let { assertEquals(it, GuideRomSource.party(unboundZa.t, 719)) }
         }
     }
 
@@ -561,6 +598,7 @@ class HackGuidesTest {
         for (h in listOf(7, 12, 19)) assertEquals("$h:00", 0, t.wildSetOf(0, 57, at(h)))
         assertEquals(0, t.wildSetOf(24, 112, at(22)))
         assertEquals(null, t.otherTimeSetOf(24, 112, at(22)))
+        assertTrue(t.otherTimeIsNight(0, 57, at(12)) && !t.otherTimeIsNight(0, 57, at(22)) && !t.otherTimeIsNight(24, 112, at(12)))
         val day = GuideRomSource.encounters(t, 0, 57, 0)!!.grass.map { it.species }
         val night = GuideRomSource.encounters(t, 0, 57, 1)!!.grass.map { it.species }
         assertTrue(731 in day && 731 !in night) // PIKIPEK

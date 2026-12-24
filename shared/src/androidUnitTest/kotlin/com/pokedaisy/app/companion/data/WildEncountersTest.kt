@@ -25,6 +25,10 @@ class WildEncountersTest {
         "Pokemon - LeafGreen Version (USA, Europe) (Rev 1).gba" to 0x020386DCL,
         "Pokemon - Ruby Version (USA, Europe) (Rev 1).gba" to 0x0202FF7CL,
         "Pokemon - Sapphire Version (USA, Europe) (Rev 2).gba" to 0x0202FF7CL,
+        // Royal Sapphire: retail Sapphire rev 1 edited in place, so its switch is retail's, at retail's address.
+        "Pokemon Royal Sapphire (v1.7).gba" to 0x0202FF7CL,
+        // Light Platinum+: retail Ruby rev 0 edited in place, its switch at retail's address.
+        "Pokemon Light Platinum (Light Platinum+).gba" to 0x0202FF7CL,
         "Pocket Monsters - Emerald (Japan).gba" to 0x020388A0L,
         "Pokemon - Smaragd-Edition (Germany).gba" to 0x02038C00L,
         "Pokemon Glazed (v9.2.0).gba" to 0x02038C00L,
@@ -35,6 +39,8 @@ class WildEncountersTest {
         "Pokemon Ultra Violet (v1.22).gba" to 0x020386DCL,
         "Pokemon Celia's Stupid Romhack (v1.1.4).gba" to 0x020388D8L,
         "Pokemon Unbound (v2.1.1.1).gba" to 0x020386DCL,
+        "Pokemon Unbound (v2.1.1.1) (Spanish v1.25).gba" to 0x020386DCL,
+        "Pokemon Unbound (v2.1.1.1) (ZA Megas v1.2).gba" to 0x020386DCL,
         "Pokemon Radical Red (v4.1).gba" to 0x020386DCL,
         "Pokemon Amethyst (v1.4.1).gba" to 0x020386DCL,
         "Pokemon Amethyst (v1.4.3).gba" to 0x020386DCL,
@@ -57,18 +63,51 @@ class WildEncountersTest {
         "Pokemon Heart and Soul (v2.0.6).gba" to 0x0203C794L,
         "Pokemon R.O.W.E. (v2.1.9.1 Experimental).gba" to 0x02039B68L,
         "Super Mariomon (v1.2.1).gba" to 0x02039CC4L,
+        "Super Mariomon (v1.4.2).gba" to 0x02039CC4L,
         "Super Mariomon (v1.3).gba" to 0x02039CC4L,
         "Super Mariomon (v1.5.2 Anniversary).gba" to 0x0203A6ACL,
         // Elite Redux (its own gcc pokeemerald): 2.65.4.1b reads the player's coordinates before the header lookup's call.
         "Pokemon Elite Redux (2.65.3b).gba" to 0x0203D214L,
         "Pokemon Elite Redux (2.65.4.1b).gba" to 0x0203D21CL,
-        // Wishes of Tomorrow (expansion 1.15.3): +0xAC from an expansion 1.15.3 build's, like the globals around it. Not
-        // walked: without field reads (no WIDE rows) the app doesn't roll it yet (ROM_FEATURES' note 21).
+        "Pokemon Elite Redux (2.65.5.2b).gba" to 0x0203D234L,
+        // Wishes of Tomorrow (expansion 1.15.3): +0xAC from an expansion 1.15.3 build's, like the globals around it. Paced
+        // headless in its snowy route's grass since EXPAND's field read rolls it: OFF none in 60, NORMAL within two.
         "Pokemon Wishes of Tomorrow (v1.2.6).gba" to 0x0203788CL,
+        // 1.3.2 / 1.3.0 (one RAM): the game's own StandardWildEncounter (0x0824133C / 0x08241030), called headless on
+        // MELTING MILE with tall grass's behaviour 60 times, met nothing with the byte set and four battles without.
+        "Pokemon Wishes of Tomorrow (v1.3.2).gba" to 0x02037B20L,
+        "Pokemon Wishes of Tomorrow (v1.3.0).gba" to 0x02037B20L,
         // Dreamstone Mysteries (expansion 1.11.2): checked headless - set, 160 steps in ROUTE 1's grass met nothing; left
-        // alone, a PIDOVE came. Not offered yet: the switch is rolled by the field read, which doesn't know this game.
+        // alone, a PIDOVE came. Rolled by the field read since EXPAND's row (ROM_FEATURES' note 22).
         "Pokemon Dreamstone Mysteries.gba" to 0x02037F88L,
-        // Not found: no WILD ENCOUNTERS there. Monomyth's StandardWildEncounter (0x080B3F58) has no switch; a function of
+        // Emerald Ex (expansion 1.8.2): sWildEncountersDisabled where a plain 1.8.2 build keeps it (its RAM is that build's).
+        "Pokemon Emerald Ex (v1.0.5).gba" to 0x0201DCBCL,
+        // The 2026-12-03 EXPAND batch: each paced headless in its own grass once its field read rolled the switch (OFF none
+        // in 60 paces, NORMAL a battle within a few; ROM_FEATURES' note 97). The CFRU hacks read FireRed's.
+        "Pokemon Ceruleum (v1.1.1).gba" to 0x0203D388L,
+        "Pokemon Ceruleum (v1.1.1) (Alt 1).gba" to 0x0203D388L,
+        "Pokemon Modern Emerald (v3.6).gba" to 0x02021867L,
+        "Pokemon RecordKeepers (v1.2.1).gba" to 0x0202FBE4L,
+        "Pokemon Team Rocket Dragonsden Version.gba" to 0x02039BE0L,
+        "Pokemon Team Rocket Edition 2026 (v3.1) (Spanish).gba" to 0x0203E9F4L,
+        "Pokemon Generation 3 Evolved (v1.0.17).gba" to 0x0203954CL,
+        "Pokemon Generation 3 Evolved (v1.0.22).gba" to 0x020395B4L,
+        "Pokemon Generation 3 Evolved (v1.0.26).gba" to 0x020395A0L,
+        // 1.1.6 guards its switch (0x0203AA06, beside a copy of its last value) and StandardWildEncounter's code: either
+        // changed, it stops on a screen of its own (headless). So none is found there.
+        "Pokemon Generation 3 Evolved (v1.1.6).gba" to 0L,
+        // Journey (expansion 1.17.2's FireRed build): none of the shapes. Its wild Pokemon walk the grass and start a battle
+        // when they meet the player, so a random-encounter switch wouldn't keep them away anyway.
+        "Pokemon Journey (v1.0.3).gba" to 0L,
+        "Pokemon Journey (v1.0.4).gba" to 0L,
+        "Pokemon Generation 3 Evolved (v1.1.7).gba" to 0L,
+        "Pokemon Pisces (v1.5.4).gba" to 0x0203A080L,
+        "Pokemon Rhythm (v1.4.0).gba" to 0x020386DCL,
+        "Pokemon Rhythm (v1.7.1).gba" to 0x020386DCL,
+        "Pokemon Oops All Eevees (v1.3.2).gba" to 0x020386DCL,
+        "Pokemon Super Dark Worship (v2.0.3) (English).gba" to 0x020386DCL,
+        // Not found. Monomyth's StandardWildEncounter (0x080B3F58) has no switch (its WILD ENCOUNTERS patches the function
+        // itself: eachWildGateIsStandardWildEncounter); a function of
         // the gcc shape at 0x081B3D64 loads 0xFFFF as an argument, not to compare (its byte 0x02020A44 sits at 1).
         "Pokemon Monomyth (v1.0).gba" to 0L,
         "Pokemon Monomyth (v1.1).gba" to 0L,
@@ -76,7 +115,11 @@ class WildEncountersTest {
         // Epsilon Emerald (gcc): OFF walked 180 steps of Route 101's grass without a battle, NORMAL met one within 20.
         "Pokemon Epsilon Emerald (v1.0.0).gba" to 0x020398E0L,
         "Pokemon Epsilon Emerald (v1.0.3).gba" to 0x020398E0L,
+        "Pokemon Epsilon Emerald (v1.0.4).gba" to 0x020398E4L,
+        "Pokemon Epsilon Emerald (v1.0.5).gba" to 0x020398E4L,
+        "Pokemon Epsilon Emerald (v1.0.6).gba" to 0x020398E4L,
         "Pokemon Emerald Rogue (v2.2.1-EX).gba" to 0L,
+        "Pokemon Emerald Rogue (v2.2.1-Vanilla).gba" to 0L,
         "Pokemon Quetzal (Alpha 9.0) (English).gba" to 0L,
     )
 
@@ -86,6 +129,27 @@ class WildEncountersTest {
             val rom = File(RETAIL_ROM_DIR + name)
             if (!rom.isFile) continue
             assertEquals(name, "%08X".format(want), "%08X".format(WildEncounters.find(rom.toOkioPath())))
+        }
+    }
+
+    /**
+     * The games with no switch: their config's StandardWildEncounter ([NativeConfig.wildGate]) holds the code the patch
+     * expects ([WildEncounters.Gate.EXPECT]) in each build's ROM. Monomyth's three were also walked headless in ROUTE 1's
+     * grass with the patch in (mgba_dump `rompatch`): 363 steps and no battle; without it, a battle within 72.
+     */
+    @Test
+    fun eachWildGateIsStandardWildEncounter() {
+        for ((name, cfg) in listOf(
+            "Pokemon Monomyth (v1.0).gba" to NATIVE_MONOMYTH,
+            "Pokemon Monomyth (v1.1).gba" to NATIVE_MONOMYTH_V1_1,
+            "Pokemon Monomyth (v1.2).gba" to NATIVE_MONOMYTH_V1_2,
+        )) {
+            val rom = File(RETAIL_ROM_DIR + name)
+            if (!rom.isFile) continue
+            val at = cfg.wildGate - 0x08000000L
+            val bytes = ByteArray(WildEncounters.Gate.EXPECT.size)
+            java.io.RandomAccessFile(rom, "r").use { it.seek(at); it.readFully(bytes) }
+            assertEquals(name, WildEncounters.Gate.EXPECT.toList(), bytes.toList())
         }
     }
 }

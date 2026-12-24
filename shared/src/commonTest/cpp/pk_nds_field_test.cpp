@@ -7,6 +7,7 @@
 
 #include "pk_nds_call_abi.h"
 #include "pk_nds_call_memory.h"
+#include "pk_nds_code_settle.h"
 #include "pk_nds_field.h"
 #include "pk_nds_ports_gen.h"
 
@@ -116,6 +117,11 @@ void testGen4FullExpRestoredOnFreshCoreWhenOffOrSplit() {
 
     // FULL EXP (mode = 2) patches original bytes and returns true; turning OFF restores them.
     write16Count = 0;
+    CHECK(!pk_nds_exp_share_tick(plat, 2, 0x1Fu, /*patched=*/false, read32, write32, write16), "code seen for the first time");
+    CHECK(read16(s0) == 0x9901u, "patched before the code had settled");
+    write16(s0 - 0x800, 0x1234u);   // the game still unpacking below it: the wait starts over
+    for (int i = 0; i < 2; i++)
+        CHECK(!pk_nds_exp_share_tick(plat, 2, 0x1Fu, /*patched=*/false, read32, write32, write16), "mode=2 patched too early");
     CHECK(pk_nds_exp_share_tick(plat, 2, 0x1Fu, /*patched=*/false, read32, write32, write16), "mode=2 should patch");
     CHECK(read16(s0) == 0x2101u && read16(s1) == 0x1C00u && read16(s2) == 0x2101u, "Gen 4 FULL EXP bytes mismatch");
     CHECK(!pk_nds_exp_share_tick(plat, 0, 0, /*patched=*/true, read32, write32, write16), "mode=0 should unpatch");
@@ -187,6 +193,92 @@ void testGen4WildRatesRestoredAfterStateLoadResetOnSameMap() {
     CHECK((bits & PK_NDS_FIELD_WILD_HELD) == 0, "expected WILD_HELD clear after state load");
     CHECK(read32(mapData + plat->offGrassRate) == 30u, "Gen 4 grass rate not restored: %u", read32(mapData + plat->offGrassRate));
     CHECK(read32(mapData + plat->offSurfRate) == 15u, "Gen 4 surf rate not restored: %u", read32(mapData + plat->offSurfRate));
+}
+
+void testGen4WildPinHealedAfterStateLoadWithNoPin() {
+    const PkNdsFieldGame* plat = pk_nds_field_game("CPUE", 1);
+    CHECK(plat != nullptr, "expected Platinum field game");
+    if (!plat) return;
+    clearMem();
+
+    const uint32_t fs = 0x02100000u, pm = 0x02101000u, parent = 0x02102000u, mapData = 0x02103000u, loc = 0x02104000u;
+    const uint32_t mapId = 42u;
+    write32(plat->fieldSystemPtr, fs);
+    write32(fs + plat->offProcessManager, pm);
+    write32(pm, parent);
+    write32(fs + plat->offRunningFieldMap, 1);
+    write32(fs + plat->offMapHeaderData, mapData);
+    write32(fs + plat->offLocation, loc);
+    write32(loc, mapId);
+    const uint32_t table = mapData + plat->offGrassRate;
+    write32(table, 30u);
+    write16(table + 8, 41u);    // a checked slot: the cart's species
+    write16(table + 0x40, 7u);  // a stand-in word: taken whatever it holds
+    pk_nds_field_reset_wild();
+
+    // The pin goes in on a field frame.
+    const uint32_t triples[6] = { 8u | 2u << 16 | 1u << 24, 41u, 63u, 0x40u | 2u << 16, 7u, 63u };
+    pk_nds_field_set_wild_pin_writes((int) mapId, triples, 2);
+    pk_nds_field_state(plat, read32, write32, 0);
+    CHECK(read16(table + 8) == 63u && read16(table + 0x40) == 63u, "Gen 4 pin didn't go in");
+
+    // Take it out: the game's own values come back.
+    pk_nds_field_set_wild_pin_writes(-1, nullptr, 0);
+    pk_nds_field_state(plat, read32, write32, 0);
+    CHECK(read16(table + 8) == 41u && read16(table + 0x40) == 7u, "Gen 4 pin didn't come out");
+
+    // A state made while it was in, loaded with no pin on: the pin's values are in RAM again, and go.
+    write16(table + 8, 63u);
+    write16(table + 0x40, 63u);
+    pk_nds_field_reset_wild();
+    pk_nds_field_state(plat, read32, write32, 0);
+    CHECK(read16(table + 8) == 41u, "Gen 4 checked slot not healed: %u", read16(table + 8));
+    CHECK(read16(table + 0x40) == 7u, "Gen 4 stand-in word not healed: %u", read16(table + 0x40));
+
+    // The same state loaded with another pin asked for on the map: healed first, then the new one goes in.
+    write16(table + 8, 63u);
+    write16(table + 0x40, 63u);
+    pk_nds_field_reset_wild();
+    const uint32_t other[3] = { 8u | 2u << 16 | 1u << 24, 41u, 74u };
+    pk_nds_field_set_wild_pin_writes((int) mapId, other, 1);
+    pk_nds_field_state(plat, read32, write32, 0);
+    CHECK(pk_nds_field_wild_pin_state() == 2 && read16(table + 8) == 74u, "new Gen 4 pin refused after a stale one: %u", read16(table + 8));
+    CHECK(read16(table + 0x40) == 7u, "Gen 4 stand-in word not healed under a new pin: %u", read16(table + 0x40));
+    pk_nds_field_set_wild_pin_writes(-1, nullptr, 0);
+    pk_nds_field_state(plat, read32, write32, 0);
+    CHECK(read16(table + 8) == 41u, "second Gen 4 pin didn't come out");
+}
+
+void testWildPinOverOtherVersionsSpecies() {
+    const PkNdsFieldGame* hg = pk_nds_field_game("IPKE", 0);
+    CHECK(hg != nullptr && hg->rateBytes, "expected HeartGold field game");
+    if (!hg) return;
+    clearMem();
+
+    const uint32_t fs = 0x02100000u, pm = 0x02101000u, parent = 0x02102000u, mapData = 0x02103000u, loc = 0x02104000u;
+    const uint32_t mapId = 42u;
+    write32(hg->fieldSystemPtr, fs);
+    write32(fs + hg->offProcessManager, pm);
+    write32(pm, parent);
+    write32(fs + hg->offRunningFieldMap, 1);
+    write32(fs + hg->offMapHeaderData, mapData);
+    write32(fs + hg->offLocation, loc);
+    write32(loc, mapId);
+    const uint32_t table = mapData + hg->offGrassRate;
+    pk_nds_field_reset_wild();
+    const int32_t quads[4] = { (int32_t) mapId, 20, 41, 165 };
+    pk_nds_field_set_other_version(quads, 1);
+
+    // The other version's species sits in the slot the pin checks: the pin still goes in, and the cart's own comes back.
+    write16(table + 20, 165u);
+    const uint32_t triples[3] = { 20u | 2u << 16 | 1u << 24, 41u, 63u };
+    pk_nds_field_set_wild_pin_writes((int) mapId, triples, 1);
+    pk_nds_field_state(hg, read32, write32, 0);
+    CHECK(pk_nds_field_wild_pin_state() == 2 && read16(table + 20) == 63u, "pin refused over the other version's species: %u", read16(table + 20));
+    pk_nds_field_set_other_version(nullptr, 0);
+    pk_nds_field_set_wild_pin_writes(-1, nullptr, 0);
+    pk_nds_field_state(hg, read32, write32, 0);
+    CHECK(read16(table + 20) == 41u, "the cart's species not back after the pin: %u", read16(table + 20));
 }
 
 void testGen5WildRatesRestoredAfterStateLoadResetOnSameZone() {
@@ -485,17 +577,192 @@ void testKeptItcmPutBackAfterAJob() {
     CHECK(itcm[PK_NDS_HOOK_ADDR & (ITCM_SIZE - 1)] == 0x5A, "expected nothing written once forgotten");
 }
 
+// Boundless Black 2's header (pk_nds_boundless_black2): Black 2's table for each of its builds' ARM9 sizes (v1.0 / v1.0.8's
+// 0x900A4, the Definitive Edition's 0x93D90, the Overworld Encounters add-on's 0x91564, v1.0.10's 0x910A4), none for another size,
+// offset, code or title.
+void testBoundlessBuildsByArm9Size() {
+    uint8_t head[0x30];
+    auto make = [&](const char* code, uint32_t off, uint32_t size) {
+        memset(head, 0, sizeof(head));
+        memcpy(head, "POKEMON B2", 10);
+        memcpy(head + 0xC, code, 4);
+        for (int i = 0; i < 4; i++) { head[0x20 + i] = (uint8_t) (off >> (8 * i)); head[0x2C + i] = (uint8_t) (size >> (8 * i)); }
+        return head;
+    };
+    const PkNdsFieldGame* black2 = pk_nds_field_game("IREO", 0);
+    CHECK(black2 != nullptr, "expected Black 2's field game");
+    static const uint32_t sizes[] = {0x900A4u, 0x93D90u, 0x91564u, 0x910A4u};
+    for (uint32_t size : sizes) {
+        CHECK(pk_nds_boundless_black2(make("IMWE", 0x1D0DA000u, size), sizeof(head)) == 1, "expected Boundless with ARM9 size 0x%X", size);
+        CHECK(pk_nds_field_game_rom(head, sizeof(head)) == black2, "expected Black 2's table with ARM9 size 0x%X", size);
+    }
+    CHECK(!pk_nds_boundless_black2(make("IMWE", 0x1D0DA000u, 0x900A8u), sizeof(head)), "another ARM9 size isn't Boundless");
+    CHECK(!pk_nds_boundless_black2(make("IMWE", 0x1D0DB000u, 0x93D90u), sizeof(head)), "another ARM9 offset isn't Boundless");
+    // v1.1.0 stored its ARM9 at 0x1D176000: that offset with its own size, and no other's.
+    CHECK(pk_nds_boundless_black2(make("IMWE", 0x1D176000u, 0x920A4u), sizeof(head)) == 1, "expected v1.1.0's ARM9 offset and size");
+    CHECK(pk_nds_field_game_rom(head, sizeof(head)) == black2, "expected Black 2's table for v1.1.0");
+    // The Definitive Edition over v1.1.0: v1.1.0's offset, its own size.
+    CHECK(pk_nds_boundless_black2(make("IMWE", 0x1D176000u, 0x96790u), sizeof(head)) == 1, "expected the Definitive Edition over v1.1.0");
+    CHECK(!pk_nds_boundless_black2(make("IMWE", 0x1D0DA000u, 0x96790u), sizeof(head)), "its size at the old offset isn't Boundless");
+    CHECK(!pk_nds_boundless_black2(make("IMWE", 0x1D176000u, 0x910A4u), sizeof(head)), "v1.1.0's offset with another build's size isn't Boundless");
+    CHECK(!pk_nds_boundless_black2(make("IMWE", 0x1D0DA000u, 0x920A4u), sizeof(head)), "v1.1.0's size at the old offset isn't Boundless");
+    CHECK(!pk_nds_boundless_black2(make("IREO", 0x1D0DA000u, 0x93D90u), sizeof(head)), "another game code isn't Boundless");
+    make("IMWE", 0x1D0DA000u, 0x93D90u);
+    head[0] = 'X';
+    CHECK(!pk_nds_boundless_black2(head, sizeof(head)), "another title isn't Boundless");
+    CHECK(!pk_nds_boundless_black2(head, 0x20), "a short header isn't Boundless");
+}
+
 } // namespace
 
+// HeartGold / SoulSilver's field touch task (FieldSystem +0xD8): a Poke Mart's list and the bank's number pad float the
+// touch screen in while up (phase 1), a script menu through its picked button's press (state 9), never the Dowsing
+// Machine nor a screen on its way out. The modes / phases / states as headless on the player's save (pk_nds_field.cpp).
+void testHgssFieldTouchScreens() {
+    const PkNdsFieldGame* hg = pk_nds_field_game("IPKE", 0);
+    CHECK(hg != nullptr, "expected HeartGold field game");
+    if (!hg) return;
+    clearMem();
+    const uint32_t fs = 0x02100000u, pm = 0x02101000u, parent = 0x02102000u, task = 0x02103000u;
+    const uint32_t touchTask = 0x02104000u, data = 0x02105000u, sub = 0x02106000u, subData = 0x02107000u;
+    write32(hg->fieldSystemPtr, fs);
+    write32(fs + hg->offProcessManager, pm);
+    write32(pm, parent);
+    write32(fs + hg->offTask, task);   // a script holds the field
+    write32(fs + hg->offRunningFieldMap, 1);
+    write32(fs + 0xD8, touchTask);
+    write32(touchTask + 0x10, data);
+    write32(data + 4, sub);
+    write32(sub + 0x10, subData);
+    auto touchUp = [&](uint32_t mode, uint32_t phase, uint32_t state) {
+        write32(data, mode | (phase << 8));
+        write32(subData, state);
+        return (pk_nds_field_state(hg, read32, write32, /*wildOff=*/0) & PK_NDS_FIELD_TOUCH) != 0;
+    };
+    CHECK(touchUp(2, 1, 0), "a Mart's list should float the touch screen in");
+    CHECK(!touchUp(2, 3, 0), "a Mart's list on its way out shouldn't");
+    CHECK(!touchUp(2, 6, 0), "a Mart's list still coming in shouldn't yet");
+    CHECK(touchUp(5, 1, 0), "the bank's pad should float the touch screen in");
+    CHECK(!touchUp(4, 1, 0), "the Dowsing Machine shouldn't");
+    CHECK(!touchUp(7, 1, 0), "the Union Room's screen shouldn't");
+    CHECK(touchUp(3, 1, 4), "a script's YES / NO should");
+    CHECK(touchUp(3, 1, 8), "a script's menu should");
+    CHECK(touchUp(3, 1, 9), "a script menu's picked button should keep it up");
+    CHECK(!touchUp(3, 1, 10), "a script menu's pick handed back shouldn't");
+    CHECK(!touchUp(3, 1, 1), "a script's text box shouldn't");
+    write32(fs + hg->offTask, 0);
+    CHECK(!touchUp(2, 1, 0), "no script, no Mart: a mode left behind shouldn't");
+}
+
+// Boundless Black 2's header: its builds' ARM9 sizes, and a game kit's build's (pk_nds_field_set_kit_arm9) while set.
+void testBoundlessKitBuildsArm9Size() {
+    static uint8_t head[0x30];
+    memcpy(head, "POKEMON B2", 10);
+    memcpy(head + 0xC, "IMWE", 4);
+    auto put = [](int at, uint32_t v) { for (int i = 0; i < 4; i++) head[at + i] = (uint8_t) (v >> (8 * i)); };
+    put(0x20, 0x1D0DA000u);
+    put(0x2C, 0x902A4u);
+    CHECK(pk_nds_boundless_black2(head, sizeof head), "v1.0.9's ARM9 size is a build's");
+    put(0x2C, 0x910A4u);
+    CHECK(pk_nds_boundless_black2(head, sizeof head), "v1.0.10's ARM9 size is a build's");
+    put(0x2C, 0x90400u);
+    CHECK(!pk_nds_boundless_black2(head, sizeof head), "an ARM9 size no build has gets no table");
+    pk_nds_field_set_kit_arm9(0x90400u, 0x1D0DA000u);
+    CHECK(pk_nds_boundless_black2(head, sizeof head), "a kit's build's ARM9 size is taken");
+    CHECK(pk_nds_field_game_rom(head, sizeof head) != nullptr, "and runs on Black 2's table");
+    put(0x20, 0x1D176000u);
+    CHECK(!pk_nds_boundless_black2(head, sizeof head), "a kit's build's ARM9 size is taken at its own offset only");
+    // A build the app read off the cart (BoundlessFinder) may keep its ARM9 anywhere.
+    put(0x20, 0x1D200000u);
+    pk_nds_field_set_kit_arm9(0x90400u, 0x1D200000u);
+    CHECK(pk_nds_boundless_black2(head, sizeof head), "a build read off the cart is taken where its ARM9 is");
+    put(0x2C, 0x902A4u);
+    CHECK(!pk_nds_boundless_black2(head, sizeof head), "and no other size there");
+    put(0x2C, 0x90400u);
+    put(0x20, 0x1D0DA000u);
+    pk_nds_field_set_kit_arm9(0x10u, 0x1D0DA000u);
+    CHECK(!pk_nds_boundless_black2(head, sizeof head), "a size out of range clears it");
+    pk_nds_field_set_kit_arm9(0x90400u, 0x1D0DA000u);
+    pk_nds_field_set_kit_arm9(0, 0);
+    CHECK(!pk_nds_boundless_black2(head, sizeof head), "cleared, it's gone");
+}
+
+// The places of the games played before fill the wait's list; the game on now still gets every one of its own settled,
+// also two whose addresses are 32 bytes apart.
+void testPlacesSettleAfterOtherGamesFilledTheList() {
+    clearMem();
+    for (uint32_t i = 0; i < 40; i++) pk_nds_settle::settled(0x02010000u + i * 0x40u, 2, read32);
+    bool all = false;
+    for (int frame = 0; frame < 8; frame++) {
+        all = true;
+        for (uint32_t i = 0; i < 10; i++) all &= pk_nds_settle::settled(0x02100000u + i * 0x20u, 2, read32);
+    }
+    CHECK(all, "a place never settled with the list full of other games'");
+}
+
+// Diamond / Pearl (USA rev 5): both codes find the one table, other revisions none; a battle's command panel up (step 1,
+// BattleInput's panel pointer at +0x4CC, not Platinum's +0x4D0) is BATTLE BUTTONS' own, the party a top-screen page; and
+// EXPAND's foreign props (Platinum's map structs) never write into D/P's FieldSystem.
+void testDiamondPearlFieldReads() {
+    const PkNdsFieldGame* d = pk_nds_field_game("ADAE", 5);
+    const PkNdsFieldGame* p = pk_nds_field_game("APAE", 5);
+    CHECK(d != nullptr && d == p, "expected one Diamond / Pearl table");
+    CHECK(pk_nds_field_game("ADAE", 0) == nullptr, "Diamond rev 0 isn't mapped");
+    if (!d) return;
+    CHECK(d->callSet == 11, "expected callSet 11, got %d", d->callSet);
+    clearMem();
+    const uint32_t fs = 0x02100000u, pm = 0x02101000u, child = 0x02102000u, bs = 0x02103000u, ctx = 0x02104000u;
+    const uint32_t input = 0x02105000u, battleInit = 0x020377F1u;
+    write32(d->fieldSystemPtr, fs);
+    write32(fs + d->offProcessManager, pm);
+    write32(pm, 0);
+    write32(pm + 4, child);
+    write32(d->battleTemplate, battleInit);
+    write32(child, battleInit);
+    write32(child + 0x1C, bs);
+    write32(bs + d->offBattleContext, ctx);
+    write32(ctx, 0x0D01);                       // battler 0 at step 1: the commands
+    write32(ctx + d->offCommand, 5);            // SELECTION_SCREEN_INPUT
+    write32(bs + 0x19C, input);
+    write32(input, bs);
+    write32(input + 0x4CC, 0x02106000u);        // the panel's first text: drawn
+    int bits = pk_nds_field_state(d, read32, write32, 0);
+    CHECK((bits & PK_NDS_FIELD_BATTLE) != 0, "expected BATTLE, got %x", bits);
+    CHECK((bits & PK_NDS_FIELD_TOUCH_BATTLE_MENU) != 0, "expected the battle buttons' panel, got %x", bits);
+    CHECK(pk_nds_battle_command(d, read32) == 5, "expected command 5");
+    write32(input + 0x4CC, 0);                  // the turn plays: no panel
+    bits = pk_nds_field_state(d, read32, write32, 0);
+    CHECK((bits & (PK_NDS_FIELD_TOUCH_BATTLE_MENU | PK_NDS_FIELD_TOUCH)) == 0, "no panel: no touch bits, got %x", bits);
+    // The party (PartyMenu's init, ARM9): a top-screen page.
+    write32(child, 0x0206F3FDu);
+    bits = pk_nds_field_state(d, read32, write32, 0);
+    CHECK((bits & PK_NDS_FIELD_TOP_ONLY) != 0, "expected the party on the top screen, got %x", bits);
+    // The foreign props pass leaves D/P's memory alone.
+    static uint8_t before[RAM_SIZE];
+    write32(pm, 0x02107000u);
+    write32(pm + 4, 0);
+    memcpy(before, ram, sizeof(before));
+    pk_nds_field_foreign_props(d, read32, write32, 1);
+    pk_nds_field_foreign_props(d, read32, write32, 0);
+    CHECK(memcmp(before, ram, sizeof(before)) == 0, "foreign props wrote into D/P's memory");
+}
+
 int main() {
+    testPlacesSettleAfterOtherGamesFilledTheList();
     testKitPortIsItsBasesPort();
+    testBoundlessKitBuildsArm9Size();
+    testBoundlessBuildsByArm9Size();
     testGen4FullExpRestoredOnFreshCoreWhenOffOrSplit();
     testGen5FullExpRestoredOnFreshCoreWhenOff();
     testGen4WildRatesRestoredAfterStateLoadResetOnSameMap();
+    testGen4WildPinHealedAfterStateLoadWithNoPin();
+    testWildPinOverOtherVersionsSpecies();
     testGen5WildRatesRestoredAfterStateLoadResetOnSameZone();
     testGen4ActionCancelUnhooksArmedJobBeforeStateCapture();
     testDisarmLoadedRestoresArmedHookFromSavestateOnFreshCore();
     testKeptItcmPutBackAfterAJob();
+    testHgssFieldTouchScreens();
+    testDiamondPearlFieldReads();
     if (failures) {
         fprintf(stderr, "pk_nds_field_test: %d failure(s)\n", failures);
         return 1;

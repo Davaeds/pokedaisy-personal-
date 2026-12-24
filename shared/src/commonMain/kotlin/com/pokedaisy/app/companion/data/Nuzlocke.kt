@@ -100,6 +100,8 @@ data class NuzlockePartyMon(
     val hp: Int,
     val maxHp: Int,
     val isEgg: Boolean = false,
+    /** Its number in [NuzlockeSample.caught] (national dex). */
+    val dex: Int = species,
 )
 
 /**
@@ -124,7 +126,7 @@ data class NuzlockeSample(
         fun of(s: SnapshotView): NuzlockeSample {
             // A foe the game's tables can't name, or at no real level, is a battle read wrong (Celia's battlers, a
             // scripted battle's Lv0 foe): no foe, so no encounter, rather than one with a made-up Pokémon.
-            val foe = s.battleOpponent.firstOrNull { it.species != 0 && it.level in 1..100 && activeSpeciesNames[it.species] != null }
+            val foe = s.battleOpponent.firstOrNull { it.species != 0 && it.level in 1..100 && speciesKnown(it.species) }
             return NuzlockeSample(
                 inBattle = s.inBattle,
                 trainer = s.isTrainerBattle,
@@ -134,15 +136,22 @@ data class NuzlockeSample(
                 areaName = s.location.mapSecName,
                 foeSpecies = foe?.species ?: 0,
                 foeName = foe?.name.orEmpty(),
-                party = s.party.map { NuzlockePartyMon(nuzlockeId(it.personality), it.species, it.shownName, it.level, it.hp, it.maxHp, it.isEgg) },
-                caught = s.pokedex?.caught,
-                menuUp = s.battleInputState == BATTLE_INPUT_ACTION_SELECT || s.battleInputState == BATTLE_INPUT_MOVE_SELECT ||
-                    s.battleInputState == BATTLE_INPUT_BAG_OPEN || s.battleInputState == BATTLE_INPUT_PARTY_OPEN,
+                party = s.party.map {
+                    NuzlockePartyMon(nuzlockeId(it.personality), it.species, it.shownName, it.level, it.hp, it.maxHp, it.isEgg,
+                        dex = s.pokedex?.let { d -> PokedexSource.nationalOf(d.tables, it.species) } ?: it.species)
+                },
+                caught = s.pokedex?.caught ?: s.ownCaught,
+                menuUp = battleMenuUp(s),
                 foeDex = foe?.species?.let { species -> s.pokedex?.let { PokedexSource.nationalOf(it.tables, species) } } ?: foe?.species ?: 0,
             )
         }
     }
 }
+
+/** The battle's own menu is up in [s], so the foe read is this battle's: as a battle opens, its memory still holds the last one's. */
+fun battleMenuUp(s: SnapshotView): Boolean =
+    s.battleInputState == BATTLE_INPUT_ACTION_SELECT || s.battleInputState == BATTLE_INPUT_MOVE_SELECT ||
+        s.battleInputState == BATTLE_INPUT_BAG_OPEN || s.battleInputState == BATTLE_INPUT_PARTY_OPEN
 
 /** A party Pokémon's id in the run: its personality's 32 bits. The GBA and DS personalities are those; the Game Boy's stand-in
  * (gbMonKey) carries the species above them, which an evolution changes - its trainer ID and DVs are what stay. */
@@ -179,6 +188,8 @@ class NuzlockeTracker(run: NuzlockeRun = NuzlockeRun()) {
         pendingArea = null
         zeroHp.clear()
         lastHp.clear()
+        lastCaught = null
+        eggs.clear()
     }
 
     private var wasInBattle = false
@@ -196,26 +207,45 @@ class NuzlockeTracker(run: NuzlockeRun = NuzlockeRun()) {
     private var battleSamples = 0
     private val zeroHp = mutableMapOf<Long, Int>()
     private val lastHp = mutableMapOf<Long, Int>()
+    // The last sample's caught flags, and every egg seen (a hatch isn't a gift).
+    private var lastCaught: Set<Int>? = null
+    private val eggs = mutableSetOf<Long>()
 
     fun feed(s: NuzlockeSample): List<NuzlockeEvent> {
         // The title screen, a save not loaded yet: nothing to follow.
         if (s.party.isEmpty()) return emptyList()
         val events = mutableListOf<NuzlockeEvent>()
         val party = s.party.filter { it.personality != 0L && it.species != 0 && !it.isEgg }
+        s.party.filter { it.isEgg && it.personality != 0L }.forEach { eggs += it.personality }
 
         // New faces join the run where they're first seen; the living keep their name and level up to date.
         var mons = run.mons
         // The party the run starts with has been along from the start (no area).
         val first = mons.isEmpty()
+        val gifts = mutableListOf<NuzlockePartyMon>()
         for (p in party) {
             val known = mons.indexOfFirst { it.personality == p.personality }
             if (known < 0) {
                 mons = mons + NuzlockeMon(p.personality, p.species, p.name, p.level, areaName = if (first) "" else s.areaName)
+                // A gift (SoulGold's ZIGZAGOON in Cherrygrove: Discord, 2026-12-04): joined outside a battle, its species
+                // caught just now. A Pokemon from the PC was caught before; an egg that hatched isn't one.
+                if (!first && !s.inBattle && !wasInBattle && pendingArea == null && p.personality !in eggs &&
+                    lastCaught?.contains(p.dex) == false && s.caught?.contains(p.dex) == true) gifts += p
             } else if (!mons[known].dead && (mons[known].name != p.name || mons[known].level != p.level || mons[known].species != p.species)) {
                 mons = mons.toMutableList().also { it[known] = it[known].copy(name = p.name, level = p.level, species = p.species) }
             }
         }
         if (mons !== run.mons) run = run.copy(mons = mons)
+        // A gift uses up the area like a catch (NOT USED on the tab gives it back).
+        gifts.firstOrNull()?.let { g ->
+            if (run.encounterAt(s.area) == null) {
+                run = run.copy(
+                    encounters = run.encounters + NuzlockeEncounter(s.area, s.areaName, g.species, NuzlockeOutcome.CAUGHT),
+                    mons = run.mons.map { if (it.personality == g.personality) it.copy(areaName = s.areaName) else it },
+                )
+                events += NuzlockeEvent.Caught(g.name, s.areaName)
+            }
+        }
 
         if (s.inBattle && !wasInBattle) { battleJudged = false; battleSamples = 0 }
         if (s.inBattle) battleSamples++
@@ -266,6 +296,7 @@ class NuzlockeTracker(run: NuzlockeRun = NuzlockeRun()) {
             lastHp[p.personality] = p.hp
         }
         wasInBattle = s.inBattle
+        if (s.caught != null) lastCaught = s.caught
         return events
     }
 

@@ -35,12 +35,12 @@ O PokeDaisy também corre na Nintendo 3DS, como aplicação homebrew: o seu jogo
 `sdmc:/` é o nome que a 3DS dá à raiz do cartão SD: no seu computador, `sdmc:/3ds/` é apenas a pasta `3ds` do cartão.
 
 > [!TIP]
-> Prefere abrir o PokeDaisy a partir do menu HOME? Cada versão inclui também `pokedaisy.cia`. Abra o FBI na 3DS (a instalação do firmware personalizado já o instalou), escolha **Remote Install**, depois **Scan QR Code**, e leia o código na página da versão. Ou copie `pokedaisy.cia` para o cartão SD e instale a partir da lista **SD** do FBI. Os passos abaixo são os mesmos, e abre o PokeDaisy pelo ícone dele no menu HOME.
+> Prefere abrir o PokeDaisy a partir do menu HOME? Cada versão inclui também `pokedaisy.cia`. Abra o FBI na 3DS (a instalação do firmware personalizado já o instalou), escolha **Remote Install**, depois **Scan QR Code**, e leia o código na [página da versão](https://pokedaisy.com/releases/latest#3ds). Ou copie `pokedaisy.cia` para o cartão SD e instale a partir da lista **SD** do FBI. Os passos abaixo são os mesmos, e abre o PokeDaisy pelo ícone dele no menu HOME.
 
 ## Passo 3: juntar os seus jogos e jogos guardados
 
 1. Na raiz do cartão, crie uma pasta `pokedaisy` e, dentro dela, uma pasta `roms`: `sdmc:/pokedaisy/roms/`. (O PokeDaisy cria as duas na primeira vez que abre, se preferir abri-lo uma vez antes.)
-2. Copie os seus jogos para `roms`. Coloque-os diretamente na pasta, não em subpastas, e descomprima-os antes: na 3DS, o PokeDaisy só lê ficheiros `.gba`, `.gb` e `.gbc` soltos.
+2. Copie os seus jogos para `roms`. Pode usar subpastas (por exemplo, `roms/gba/`). Descomprima os jogos antes: na 3DS, o PokeDaisy só lê ficheiros `.gba`, `.gb` e `.gbc` soltos. Os jogos de DS vão para outro sítio: veja a secção sobre jogos de DS mais abaixo.
 3. Traz um jogo guardado de outro emulador? Coloque-o em `roms` ao lado do jogo, com o mesmo nome e `.sav` no fim: `Pokemon Emerald.gba` lê `Pokemon Emerald.sav`. Um jogo guardado do RetroArch termina em `.srm`: mude o nome para `.sav`. Guarde também uma cópia no computador, pelo sim pelo não.
 
 Sem jogo guardado, o jogo começa do zero e o PokeDaisy cria o `.sav` na mesma pasta na primeira vez que guardar no jogo.
@@ -71,7 +71,7 @@ Se a biblioteca disser **No games yet**, verifique se os jogos estão diretament
 | Botão | O que faz |
 | --- | --- |
 | **A** | Jogar o jogo sob o cursor |
-| **L** / **R** | Mudar as vistas da biblioteca: `ALL`, `RECENT`, `GBA`, `GB`, `HACKS` |
+| **L** / **R** | Mudar as vistas da biblioteca: `ALL`, `RECENT`, `GBA`, `GB`, `HACKS`, `DS` |
 | **SELECT** | A página seguinte: jogos, `SAVE EDITOR`, `TRADE SAVES`, `SETTINGS` |
 | **START** | Fechar o PokeDaisy e voltar ao Homebrew Launcher |
 
@@ -88,13 +88,38 @@ Enquanto avança rápido, continua a ouvir o jogo, acelerado: a música toca mai
 
 Para sair de um jogo, use `CLOSE GAME` no fim das `SETTINGS` do companheiro. O botão **HOME** e fechar a consola também funcionam.
 
-Os menus existem em inglês, francês, alemão, italiano, espanhol e português. `LANGUAGE` nas `SETTINGS` da biblioteca (e no fim das do companheiro) escolhe um; `AUTO` segue o idioma do jogo, senão o da sua 3DS.
+Os menus existem em inglês, francês, alemão, italiano, espanhol, português, japonês, coreano e chinês. `LANGUAGE` nas `SETTINGS` da biblioteca (e no fim das do companheiro) escolhe um; `AUTO` segue o idioma do jogo, senão o da sua 3DS.
 
 ![A página SETTINGS da biblioteca numa 3DS: VIEW, SORT, THEME, DARK MODE, SCREEN, ASPECT e o som](../docs/manual/shots/3ds-settings.png "As SETTINGS da biblioteca: o aspeto e o ecrã para todos os jogos")
 
+## Ao lado do jogo
+
+A maioria dos tamanhos de `VIEW` deixa algum espaço ao lado do jogo. `SETTINGS` > `SIDE BARS` escolhe o que lá fica: `DEFAULT` (branco ao lado de um jogo de Game Boy, preto ao lado de um de GBA), `BLACK`, `WHITE`, `GRAY`, `THEME` (a cor do teu tema), `FLOWERS` (a página da biblioteca) ou `GAME, BLURRED` (a imagem do jogo, desfocada e escurecida).
+
+Para usar esse espaço, põe `HUD` > `LAYOUT` em `WINGS`: a tua equipa, um mapa e os Pokémon selvagens da zona, ou os dados da batalha, ficam à volta do jogo. Vê [Wings](https://pokedaisy.com/docs/hud/#wings).
+
 ## Que jogos funcionam
 
-Qualquer jogo de Game Boy, Game Boy Color ou Game Boy Advance corre. O companheiro lê os jogos que o PokeDaisy conhece no Android: FireRed, LeafGreen, Ruby, Sapphire e Emerald, Red, Blue, Yellow, Gold, Silver e Crystal, e muitos hacks de ROM ([Jogos compatíveis](https://pokedaisy.com/docs/supported-games/) tem a lista). Os jogos de DS não correm na versão para 3DS.
+Qualquer jogo de Game Boy, Game Boy Color ou Game Boy Advance corre. O companheiro lê os jogos que o PokeDaisy conhece no Android: FireRed, LeafGreen, Ruby, Sapphire e Emerald, Red, Blue, Yellow, Gold, Silver e Crystal, e muitos hacks de ROM ([Jogos compatíveis](https://pokedaisy.com/docs/supported-games/) tem a lista). Os jogos de DS não correm dentro do PokeDaisy, mas alguns aparecem na biblioteca e arrancam através de outra aplicação: veja a secção sobre jogos de DS mais abaixo.
+
+## Jogos de DS
+
+O Diamond, o Pearl, o Platinum, o HeartGold, o SoulSilver, o Black, o White, o Black 2 e o White 2 aparecem na biblioteca em `DS`, com uma página própria. A página lê jogos em inglês, francês, alemão, italiano e espanhol; um jogo japonês ou coreano também aparece e o `PLAY` inicia-o, mas a página dele não consegue ler o jogo guardado. O PokeDaisy não corre jogos de DS por si: o `PLAY` passa o jogo ao TWiLight Menu++, que já tem de estar instalado na sua 3DS, e o jogo arranca logo, sem nenhum menu pelo meio.
+
+1. Instale o TWiLight Menu++, se ainda não o fez. [O guia dele](https://wiki.ds-homebrew.com/twilightmenu/) cobre todas as consolas.
+2. Copie o ficheiro `.nds` do jogo para `sdmc:/roms/nds/`, a pasta onde o TWiLight Menu++ procura. Aparece na biblioteca do PokeDaisy da próxima vez que a abrir.
+3. Selecione-o e prima **A**. A página abre com quatro separadores (**SELECT** ou os separadores do ecrã tátil mudam de um para outro):
+
+| Separador | O que mostra |
+| --- | --- |
+| `PLAY` | O jogo, o seu treinador e um botão `PLAY` que o inicia no TWiLight Menu++ |
+| `PARTY` | A sua equipa: ícones, níveis, saúde, itens seguros. **A** abre os movimentos de um Pokémon |
+| `TRAINER` | O seu nome, o seu ID, o dinheiro, o tempo de jogo e as insígnias |
+| `BOXES` | Todas as caixas do PC. **L** e **R** mudam de caixa, **A** abre um Pokémon |
+
+A página lê o jogo guardado tal como estava da última vez que guardou no jogo, por isso um Pokémon capturado depois não aparece até guardar. É o jogo guardado que o TWiLight Menu++ mantém: um `.sav` com o nome do jogo, numa pasta `saves` ao lado do jogo (ou mesmo ao lado). O PokeDaisy só o lê e nunca o altera. Os nomes, movimentos, itens e ícones vêm do seu próprio ficheiro do jogo, e o nível de um Pokémon numa caixa é calculado a partir da sua experiência.
+
+Sem jogo guardado, a página di-lo, e o `PLAY` inicia o jogo na mesma. Para iniciar o jogo, o PokeDaisy configura o TWiLight Menu++ para iniciar esse jogo sozinho e volta a pôr cada definição que mudou como estava da próxima vez que o PokeDaisy abrir. Antes da primeira mudança, guarda uma cópia das definições do TWiLight Menu++ tal como estavam: `settings.ini.pokedaisy-backup`, em `sdmc:/_nds/TWiLightMenu/`. Se o jogo não arrancar, o ecrã de cima diz porquê, quase sempre porque o TWiLight Menu++ não está instalado. Volte ao PokeDaisy da forma como o abriu, pelo menu HOME ou pelo Homebrew Launcher.
 
 ## Onde fica cada coisa no cartão SD
 
@@ -103,6 +128,8 @@ Qualquer jogo de Game Boy, Game Boy Color ou Game Boy Advance corre. O companhei
 | `sdmc:/3ds/pokedaisy.3dsx` | A aplicação |
 | `sdmc:/3ds/dspfirm.cdc` | O firmware de áudio (passo 4) |
 | `sdmc:/pokedaisy/roms/` | Os seus jogos, e o `.sav` de cada um ao lado |
+| `sdmc:/roms/nds/` | Os seus jogos de DS (e os jogos guardados deles, em `saves`), para o TWiLight Menu++ |
+| `sdmc:/_nds/TWiLightMenu/settings.ini.pokedaisy-backup` | As definições do TWiLight Menu++ tal como estavam antes do primeiro jogo de DS iniciado pelo PokeDaisy |
 | `sdmc:/pokedaisy/roms/pokedaisy-backups/` | Uma cópia de cada jogo guardado antes de cada arranque, os 10 mais recentes por jogo |
 | `sdmc:/pokedaisy/states/` | Os estados guardados |
 | `sdmc:/pokedaisy/cheats/` | Os cheats, um ficheiro por jogo |
@@ -117,10 +144,10 @@ Transfira o `pokedaisy.3dsx` novo e copie-o por cima do antigo em `sdmc:/3ds/`. 
 
 - **Sem som:** falta `sdmc:/3ds/dspfirm.cdc`. Faça o passo 4.
 - **O PokeDaisy não aparece no Homebrew Launcher:** o ficheiro tem de estar em `sdmc:/3ds/` e terminar em `.3dsx`.
-- **Um jogo não aparece na lista:** tem de estar diretamente em `sdmc:/pokedaisy/roms/`, não numa pasta lá dentro e não comprimido.
+- **Um jogo não aparece na lista:** tem de estar em `sdmc:/pokedaisy/roms/` ou numa pasta lá dentro, e não comprimido. Dois ficheiros com o mesmo nome em pastas diferentes aparecem só uma vez.
 - **O meu jogo guardado não carregou:** precisa de ter exatamente o nome do jogo com `.sav` no fim. Cada arranque copia primeiro o jogo guardado para `sdmc:/pokedaisy/roms/pokedaisy-backups/`, por isso tem lá uma cópia mais antiga se precisar.
-- **Está lento:** uma 3DS ou 2DS original é mais lenta do que os modelos New. Nas `SETTINGS` da biblioteca, deixe `VIEW` em `SHARP 1.5x`, a vista mais leve: as vistas `EXPAND` desenham mais do mapa e exigem mais da consola. Num jogo de GBA, o `GBA CORE` em `AUTO` já usa o `GPSP` nestes modelos, um experimental e mais rápido, se instalou o CIA. Carregue em `X` na biblioteca para escolher outro, por exemplo `ARMGBA` se um jogo der problemas.
-- **Um jogo pede para instalar o CIA:** aberto a partir do Homebrew Launcher, uma 3DS ou 2DS original só tem espaço para jogos até 16 MB, e nenhum para o núcleo `GPSP`. Instale o `pokedaisy.cia` (ver acima) e abra o PokeDaisy a partir do menu HOME para jogar jogos maiores ou usar o `GPSP`.
+- **Está lento:** uma 3DS ou 2DS original é mais lenta do que os modelos New. Nas `SETTINGS` da biblioteca, deixe `VIEW` em `SHARP 1.5x`, a vista mais leve: as vistas `EXPAND` desenham mais do mapa e exigem mais da consola. Num jogo de GBA, o `GBA CORE` em `AUTO` já usa o `GPSP` nestes modelos, um experimental e mais rápido.
+- **Um jogo diz que só funciona com o gpSP:** uma 3DS ou 2DS original não tem espaço para um jogo grande inteiro, por isso o PokeDaisy lê o jogo do cartão SD enquanto joga. Só o `GPSP` consegue fazer isso. Os outros núcleos abrem aí jogos até 16 MB. Carregue em `X` no jogo na biblioteca e ponha o `GBA CORE` em `AUTO`. A gravação feita no jogo mantém-se. Os estados guardados com outro núcleo ficam no cartão SD, mas o `GPSP` não consegue carregá-los.
 - **O jogo não arrancou:** o ecrã de cima diz porquê, seguido da memória da sua 3DS. Quando nos contactar, tire uma fotografia à mensagem inteira ou anexe o `sdmc:/pokedaisy/log.txt`.
 
 Ainda com problemas? [Diga-nos](https://pokedaisy.com/pt/feedback/#bug) e anexe `sdmc:/pokedaisy/log.txt`.

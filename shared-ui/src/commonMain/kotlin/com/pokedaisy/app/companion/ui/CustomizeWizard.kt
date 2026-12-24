@@ -29,6 +29,7 @@ import com.pokedaisy.app.companion.ui.theme.LookSlot
 import com.pokedaisy.app.companion.ui.theme.ThemeFiles
 import com.pokedaisy.app.companion.ui.theme.ThemeSpec
 import com.pokedaisy.app.companion.ui.theme.MenuBarPlace
+import com.pokedaisy.app.companion.ui.theme.MenuBarSize
 import com.pokedaisy.app.companion.ui.theme.TabBarPlace
 import com.pokedaisy.app.companion.ui.theme.ThemeStore
 import com.pokedaisy.app.companion.ui.theme.availableThemes
@@ -129,7 +130,7 @@ sealed interface WizardArt {
     data class TabSize(val compact: Boolean) : WizardArt
     data class TabShow(val icons: Boolean, val plain: Boolean) : WizardArt
     data class InGame(val gameColors: Boolean) : WizardArt
-    /** A tab's icon (TAB BAR's ON THE BAR). */
+    /** A tab's icon (TAB BAR's ON THE BAR), or a HOME shortcut's. */
     data class Tab(val id: String) : WizardArt
     data class Background(val choice: LookBackground, val companion: Boolean) : WizardArt
     data object AddPicture : WizardArt
@@ -227,17 +228,17 @@ object WizardChoices {
                 WizardQuestion(tk("CARDS"), HomeCard.entries.map { c ->
                     WizardChoice(c.label, c.id in on, art = WizardArt.Home(c)) { wizard?.setHomeCards(HomeTab.toggle(on, c.id)) }
                 }, multi = true),
-                // The shortcuts under the cards: six places, a tab turned on takes the first empty one.
+                // The shortcuts under the cards: one turned on takes the first empty place.
                 wizard?.let { w ->
                     val places = w.homeShortcuts
                     val full = places.none { it.isEmpty() }
                     WizardQuestion(tk("SHORTCUTS"), HomeTab.shortcutTargets.filter { it !in PMD_ONLY_TABS || it in places }.map { id ->
-                        WizardChoice(companionTabLabel(id), id in places, art = WizardArt.Tab(id)) {
+                        WizardChoice(HomeTab.actionOf(id)?.label ?: companionTabLabel(id), id in places, art = WizardArt.Tab(id)) {
                             val i = places.indexOf(id)
                             if (i >= 0) w.setHomeShortcuts(places.toMutableList().also { it[i] = "" })
                             else if (!full) w.setHomeShortcuts(places.toMutableList().also { it[it.indexOf("")] = id })
                         }
-                    }, multi = true, note = tk("Six at most: hide one to add another.").takeIf { full })
+                    }, multi = true, note = tk("Eight at most: hide one to add another.").takeIf { full })
                 },
             )
         }
@@ -254,13 +255,13 @@ object WizardChoices {
                     WizardChoice(l.label, now == l, art = WizardArt.Library(l)) { wizard?.setLibraryLayout(l) }
                 }),
                 WizardQuestion(tk("MENU BAR"), MenuBarPlace.entries.map { p ->
-                    WizardChoice(p.label, CustomLook.menuBarPlace == p, art = WizardArt.MenuBar(p, CustomLook.menuBarCompact)) {
+                    WizardChoice(p.label, CustomLook.menuBarPlace == p, art = WizardArt.MenuBar(p, CustomLook.menuBarSize == MenuBarSize.COMPACT)) {
                         CustomLook.changeMenuBar(place = p)
                     }
                 }),
-                WizardQuestion(tk("MENU BAR SIZE"), listOf(false, true).map { compact ->
-                    WizardChoice(if (compact) tk("COMPACT") else tk("NORMAL"), CustomLook.menuBarCompact == compact,
-                        art = WizardArt.MenuBar(MenuBarPlace.LEFT, compact)) { CustomLook.changeMenuBar(compact = compact) }
+                WizardQuestion(tk("MENU BAR SIZE"), MenuBarSize.entries.map { size ->
+                    WizardChoice(tk(size.label), CustomLook.menuBarSize == size,
+                        art = WizardArt.MenuBar(MenuBarPlace.LEFT, size == MenuBarSize.COMPACT)) { CustomLook.changeMenuBar(size = size) }
                 }),
             )
         }
@@ -290,7 +291,7 @@ data class LookSnapshot(
     val appBackground: LookBackground = LookBackground.DEFAULT,
     val companionBackground: LookBackground = LookBackground.DEFAULT,
     val menuPlace: MenuBarPlace = MenuBarPlace.AUTO,
-    val menuCompact: Boolean = false,
+    val menuSize: MenuBarSize = MenuBarSize.AUTO,
     /** Kept in the app's prefs ([CustomizeWizard.prefs]); null = not read (no prefs), left alone by [restore]. */
     val homeCards: List<String>? = null,
     val battleStyle: BattleStyle? = null,
@@ -331,7 +332,7 @@ data class LookSnapshot(
             CustomLook.setBackground(true, companionBackground)
         }
         if (LookField.LIBRARY in fields) {
-            CustomLook.changeMenuBar(menuPlace, menuCompact)
+            CustomLook.changeMenuBar(menuPlace, menuSize)
             libraryLayout?.let { prefs?.libraryViewMode = it.ordinal }
         }
         if (LookField.HOME in fields) {
@@ -354,7 +355,7 @@ data class LookSnapshot(
         add(tk("SIZE"), if (tabCompact) tk("COMPACT") else tk("NORMAL"), if (now.tabCompact) tk("COMPACT") else tk("NORMAL"))
         add(tk("SHOW AS"), showLabel(), now.showLabel())
         if (companionTabs != null && now.companionTabs != null)
-            add(tk("ON THE BAR"), companionTabs.joinToString(", ") { companionTabLabel(it) }, now.companionTabs.joinToString(", ") { companionTabLabel(it) })
+            add(tk("ON THE BAR"), companionTabs.joinToString(", ") { shortcutName(it) }, now.companionTabs.joinToString(", ") { companionTabLabel(it) })
         add(tk("COMPANION BACKGROUND"), companionBackground.label, now.companionBackground.label)
         add(tk("APP BACKGROUND"), appBackground.label, now.appBackground.label)
         if (homeCards != null && now.homeCards != null) add(tk("HOME TAB"), cardsLabel(homeCards), cardsLabel(now.homeCards))
@@ -363,10 +364,10 @@ data class LookSnapshot(
         if (battleStyle != null && now.battleStyle != null) add(tk("BATTLE STYLE"), battleStyle.label, now.battleStyle.label)
         if (libraryLayout != null && now.libraryLayout != null) add(tk("LIBRARY VIEW"), libraryLayout.label, now.libraryLayout.label)
         add(tk("MENU BAR"), menuPlace.label, now.menuPlace.label)
-        add(tk("MENU BAR SIZE"), if (menuCompact) tk("COMPACT") else tk("NORMAL"), if (now.menuCompact) tk("COMPACT") else tk("NORMAL"))
+        add(tk("MENU BAR SIZE"), tk(menuSize.label), tk(now.menuSize.label))
     }
 
-    /** HOME's shortcuts for the DONE page: the tabs' names, or NONE. */
+    /** HOME's shortcuts for the DONE page: their names, or NONE. */
     private fun shortcutsLabel(places: List<String>) =
         HomeTab.places(places).filter { it.isNotEmpty() }.joinToString(", ") { companionTabLabel(it) }.ifEmpty { tk("NONE") }
 
@@ -400,7 +401,7 @@ data class LookSnapshot(
                 appBackground = CustomLook.appBackground,
                 companionBackground = CustomLook.companionBackground,
                 menuPlace = CustomLook.menuBarPlace,
-                menuCompact = CustomLook.menuBarCompact,
+                menuSize = CustomLook.menuBarSize,
                 homeCards = prefs?.homeCards,
                 battleStyle = prefs?.let { BattleStyle.of(it.battleStyle) },
                 libraryLayout = prefs?.let { LibraryLayout.of(it.libraryViewMode) },
@@ -452,7 +453,7 @@ class CustomizeWizard(
     val companionTabs: List<String> get() { rev; return prefs?.companionTabs ?: DEFAULT_COMPANION_TABS }
     fun setCompanionTabs(tabs: List<String>) { prefs?.companionTabs = tabs; rev++ }
 
-    /** HOME's six shortcut places ("" = empty), as [HomeTab.places] reads them. */
+    /** HOME's shortcut places ("" = empty), as [HomeTab.places] reads them. */
     val homeShortcuts: List<String> get() { rev; return HomeTab.places(prefs?.homeShortcuts ?: HomeTab.DEFAULT_SHORTCUTS) }
     fun setHomeShortcuts(places: List<String>) { prefs?.homeShortcuts = places; rev++ }
 

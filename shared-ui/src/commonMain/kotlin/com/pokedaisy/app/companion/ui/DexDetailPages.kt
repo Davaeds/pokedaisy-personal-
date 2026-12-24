@@ -72,7 +72,8 @@ enum class DexSection(val label: String) { INFO(tk("INFO|dex section")), EVOLVE(
 fun dexSections(t: PokedexTables, g: GuideTables?): List<DexSection> = buildList {
     add(DexSection.INFO)
     if (hasEvolutions(t)) add(DexSection.EVOLVE)
-    if (hasCatchSpots(g)) add(DexSection.AREA)
+    // Without GuideTables (a DS game) the guide's own world lists its wild sets.
+    if (hasCatchSpots(g) || g == null && DexDetails.hasWorldSpots(dexWorld())) add(DexSection.AREA)
     if (hasLearnsets(t, g)) add(DexSection.MOVES)
 }
 
@@ -90,16 +91,20 @@ internal fun DexSectionChips(sections: List<DexSection>, selected: DexSection, s
                     // Shared out by the words' lengths: EVOLVE got INFO's room and was cut off on a narrow screen (the RG DS).
                     .weight(tr(s.label).length + 2f)
                     // The D-pad's focus (the companion's window), flush inside the chip's 3u corner, like the tab bar's.
-                    .gbaFocusRing(focused, PixelRoundedShape(u * 3))
+                    .gbaFocusRing(focused, if (modernButtons) androidx.compose.foundation.shape.RoundedCornerShape(BUTTON_CORNER) else PixelRoundedShape(u * 3))
                     .drawBehind {
+                        if (modernButtons) { modernButton(ModernButtons.accent.takeIf { on }); return@drawBehind }
                         val px = u.toPx()
                         drawLayeredBox(OptionColors.chipLayers.inPx(px), if (on) OptionColors.tabSelectedFill else OptionColors.tabIdleFill, radius = 3 * px, twoTone = true)
                     }
                     .soundClickable(interactionSource = noRipple, indication = null) { onPick(s) }
-                    .padding(vertical = u * 4, horizontal = u * 2),
+                    .padding(vertical = u * 4, horizontal = u * 2)
+                    .then(if (modernButtons) Modifier.padding(bottom = ModernButtons.lift) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
-                GbaText(
+                if (modernButtons) androidx.compose.runtime.CompositionLocalProvider(LocalButtonText provides true) {
+                    GbaText(tr(s.label), if (on) Color.White else ModernButtons.text, Color.Transparent, small)
+                } else GbaText(
                     tr(s.label),
                     if (on) OptionColors.value else OptionColors.label,
                     if (on) OptionColors.valueShadow else OptionColors.labelShadow,
@@ -118,14 +123,14 @@ private class FamilyRow(val link: EvoLink, val fromNo: Int, val toNo: Int)
  * The family, grouped by the Pokémon that evolves: its name, then a line per
  * evolution ("→ [icon] TO") over how (method + parameter). The open species
  * is in the value red; a tap on another opens its page ([onOpen], with its
- * dex number).
+ * dex number and species id: a regional form's family is its own).
  */
 @Composable
 internal fun DexEvolveSection(
     t: PokedexTables, species: Int, m: GbaTextMetrics, small: GbaTextMetrics,
     /** SPOILERS: whether a family member (dex number, species) has been seen; an unseen one is ??? while hiding. */
     known: (Int, Int) -> Boolean = { _, _ -> true },
-    onOpen: (Int) -> Unit,
+    onOpen: (Int, Int) -> Unit,
 ) {
     val rows by produceKeyedState(DexDetails.cachedFamily(t, species)?.let { rowsOf(t, it) }, t, species) {
         if (value == null && species > 0) value = withContext(Dispatchers.IO) {
@@ -164,7 +169,7 @@ private fun rowsOf(t: PokedexTables, links: List<EvoLink>) =
 
 @Composable
 private fun FamilyMon(
-    species: Int, national: Int, current: Int, m: GbaTextMetrics, onOpen: (Int) -> Unit, modifier: Modifier,
+    species: Int, national: Int, current: Int, m: GbaTextMetrics, onOpen: (Int, Int) -> Unit, modifier: Modifier,
     known: (Int, Int) -> Boolean = { _, _ -> true },
 ) {
     val here = species == current
@@ -182,7 +187,7 @@ private fun FamilyMon(
     Row(
         // The D-pad's cursor (the companion's window): the white row.
         modifier.background(if (focused) OptionColors.rowSelected else Color.Transparent)
-            .soundClickable(interactionSource = noRipple, indication = null, enabled = !here && national > 0) { onOpen(national) },
+            .soundClickable(interactionSource = noRipple, indication = null, enabled = !here && national > 0) { onOpen(national, species) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SpeciesPicture(species, spriteAsset("pokemon", species), size = m.lineHeight * 1.5f, fit = true)
@@ -269,7 +274,7 @@ private fun regionName(id: Int): String =
 /** A region map section's name, as the MAP tab has it ("MAP 3.43" for a map with no section table). */
 private fun placeName(mapsec: Int): String =
     if (mapsec < 0) tr("MAP {0}", "${(-1 - mapsec) shr 8}.${(-1 - mapsec) and 0xFF}")
-    else lookupLocation(mapsec).mapSecName.ifBlank { tr("AREA {0}", mapsec) }
+    else placeText(lookupLocation(mapsec).mapSecName).ifBlank { tr("AREA {0}", mapsec) }
 
 // ---- AREA --------------------------------------------------------------------
 
@@ -281,16 +286,20 @@ private class AreaPlace(val name: String, val lines: List<Pair<String, String>>)
  * eggs and trades from the GUIDE's area data.
  */
 @Composable
-internal fun DexAreaSection(g: GuideTables, species: Int, m: GbaTextMetrics, small: GbaTextMetrics) {
-    val spots by produceKeyedState(DexDetails.cachedCatchSpots(g, species), g, species) {
-        if (value == null && species > 0) value = withContext(Dispatchers.IO) { DexDetails.catchSpots(g, species).orEmpty() }
+internal fun DexAreaSection(g: GuideTables?, species: Int, m: GbaTextMetrics, small: GbaTextMetrics) {
+    val game = com.pokedaisy.app.companion.data.activeGame
+    val world = if (g == null) dexWorld() else null
+    val spots by produceKeyedState(if (g != null) DexDetails.cachedCatchSpots(g, species) else world?.let { DexDetails.cachedWorldSpots(it, game, species) }, g, world, species) {
+        if (value == null && species > 0) value = withContext(Dispatchers.IO) {
+            if (g != null) DexDetails.catchSpots(g, species).orEmpty() else world?.let { DexDetails.worldCatchSpots(it, game, species) }.orEmpty()
+        }
     }
     val list = spots
     if (list == null) {
         Note(tr("Reading the map..."), small)
         return
     }
-    val places = remember(list, species, g) { areaPlaces(list, g, species) }
+    val places = remember(list, species, g) { areaPlaces(list, com.pokedaisy.app.companion.data.guideId(game, g), g == null, species) }
     if (places.isEmpty()) {
         Note(tr("Not found in the wild."), small)
         return
@@ -313,7 +322,12 @@ internal fun DexAreaSection(g: GuideTables, species: Int, m: GbaTextMetrics, sma
     }
 }
 
-private fun areaPlaces(spots: List<CatchSpot>, g: GuideTables, species: Int): List<AreaPlace> {
+/** The running game's guide world, where its wild sets live outside the ROM tables (a DS game's). */
+private fun dexWorld(): com.pokedaisy.app.companion.data.GuideWorld? =
+    com.pokedaisy.app.companion.data.gameGuide(com.pokedaisy.app.companion.data.guideId(com.pokedaisy.app.companion.data.activeGame, null))?.world
+
+/** [byPlace]: the spots' sections are the area data's places (a guide world's: [areaSectionName]). */
+private fun areaPlaces(spots: List<CatchSpot>, guide: com.pokedaisy.app.companion.data.GuideId?, byPlace: Boolean, species: Int): List<AreaPlace> {
     // Map section -> its lines, in the wild headers' order (roughly the story's), then the area data's.
     val lines = LinkedHashMap<Int, MutableList<Pair<String, String>>>()
     spots.forEach { lines.getOrPut(it.mapsec) { ArrayList() } }
@@ -324,7 +338,7 @@ private fun areaPlaces(spots: List<CatchSpot>, g: GuideTables, species: Int): Li
         lines.getOrPut(s.mapsec) { ArrayList() }.add(methodLabel(s.method) + times to "$lv  ${s.percent}%")
     }
     // Gifts, eggs and in-game trades for this species, from the GUIDE's per-area data.
-    for ((sec, things) in allAreaThings(g.guide)) {
+    for ((sec, things) in guide?.let { allAreaThings(it) }.orEmpty()) {
         for (th in things) {
             if (th.id != species || th.kind !in setOf(AreaKind.MON, AreaKind.EGG, AreaKind.TRADE)) continue
             val what = when (th.kind) {
@@ -335,7 +349,10 @@ private fun areaPlaces(spots: List<CatchSpot>, g: GuideTables, species: Int): Li
             lines.getOrPut(sec) { ArrayList() }.add(what to th.where)
         }
     }
-    return lines.map { (sec, l) -> AreaPlace(placeName(sec).uppercase(), l) }
+    return lines.map { (sec, l) ->
+        val name = if (byPlace) com.pokedaisy.app.companion.data.areaSectionName(com.pokedaisy.app.companion.data.activeGame, sec) ?: placeName(sec) else placeName(sec)
+        AreaPlace(name.uppercase(), l)
+    }
 }
 
 private fun methodLabel(m: WildMethod): String = when (m) {
@@ -346,6 +363,8 @@ private fun methodLabel(m: WildMethod): String = when (m) {
     WildMethod.GOOD_ROD -> tr("GOOD ROD")
     WildMethod.SUPER_ROD -> tr("SUPER ROD")
     WildMethod.SAND -> tr("SAND")
+    WildMethod.HEADBUTT -> tr("HEADBUTT")
+    WildMethod.HEADBUTT_RARE -> tr("HEADBUTT (RARE TREES)")
 }
 
 // ---- MOVES -------------------------------------------------------------------

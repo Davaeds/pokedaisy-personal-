@@ -222,6 +222,20 @@ were checked through this path (2026-11-15).
   2026-12-02); the party has none and its 2 is cleared once a move is picked. The nickname keyboard after a catch
   (`DllStrInput`, loaded beside `DllBattle`) is a screen of its own (`Gen6Reader.BATTLE_SCREENS`); the Pokedex page
   before it (`DllCaptureRegister`, `DllZukan`) is on the top screen and stays the battle.
+  The touch screen's other battle screens set neither the bag's 1 nor the party's 2, so nothing floated in for them
+  and the player was stuck (Discord, Pokemon Y on a Retroid Pocket Nova): each is a heap pointer in the controller while
+  it's up, zero once it closes (`Gen6Reader.XY_SCREENS`, `Config.screensAt`, read as the party): +0x1C0 the two big
+  buttons (USE NEXT POKéMON / RUN after a faint, FORGET / KEEP OLD MOVES), +0x114 the party a fainted Pokemon's place is
+  picked from (the command menu's own party leaves it zero), +0x1F0 the move to forget's list and its page. Pokemon Y
+  headless, 2026-12-06: the Citra test save `1c male post mom` walked to Route 2, the party's encrypted records edited
+  in memory (the lead at 1 HP, Froakie one EXP short of Lv 8 with four moves) so a Pidgey's Tackle and a level up showed
+  them. The trainer's switch question wasn't reached (no trainer near that save). Omega Ruby / Alpha Sapphire keep the
+  same screens 4 bytes on (+0x1C4, +0x118, +0x1F4, the bag's +0x174: `ORAS_SCREENS`, Omega Ruby headless, 2026-12-20:
+  a move couldn't be forgotten there on one screen). A contest runs on `DllBattle` with `DllContestCommon` beside it, so it
+  read as a battle with no menu: a screen of its own too.
+- Two screens with the companion over the touch screen: the battle's menu is under it, so the D-pad goes to the companion's
+  battle buttons (`BattleButtons`, the DS games too): taken on the first D-pad press on a menu, given back as the turn
+  starts (Discord, 1.7.2-beta.3: X Legacy on a Retroid Pocket Duo, "touch only and there's no cursor").
 - Two displays: the touch surface moves into the bottom display's `NdsBottomHost` (`screen`), the companion behind its
   COMPANION switch, as for a DS game; hidden by translationX there too. Checked on the Thor (2026-11-15, the player's
   own Italian save): the top screen fills the top display (5:3), the touch screen the bottom one at 4:3 over the
@@ -491,7 +505,99 @@ Sun boots that Moon save too and reads it at every address below (party, bag, My
 - The look: `CompanionSkins.POKEMON_SM` (the X menu's indigo bands round white rows over its cyan), `SmBag`, the party screen and
   the HUD in Sun's orange / Moon's indigo (`XyTint.SUN` / `MOON`).
 
+## Ultra Sun / Ultra Moon (2026-12-13, 1.7.2)
+
+Ultra Sun (`00040000001B5000`) and Ultra Moon (`00040000001B5100`), one title id each for every region: the US and European carts
+(the players' dumps, decrypted) run the same code (Ultra Sun's checked in memory: the code and the static module equal byte for
+byte). `GameKind.POKEMON_ULTRA_SUN` / `POKEMON_ULTRA_MOON` (`isUsum`, counted in `isSm`), `Gen6Reader.POKEMON_USUM`,
+`N3dsLayout.USUM`, the save X's format (0x40000) with a main of 0x6CC00.
+- Headless on the players' saves (`~/Downloads/3ds-saves/usum`: a player's Ultra Sun and Ultra Moon saves, an encounter pack): unlike Sun's
+  own save they boot in n3ds_dump. The static module at 0x008B2000 (`MODULE_ROOTS`), the modules Sun / Moon's names.
+- Fixed: the live party 0x33F7FA44 (Sun / Moon's shape), the bag 0x33011934 (seven pockets: PKHeX's MyItem7USUM, the Roto powers
+  the seventh), MyStatus 0x33012818, the live zone 0x300019CC; the save's other blocks as offsets from the bag (money, play time,
+  Pokédex, event work, the PC and its names). Through chains from Sun / Moon's roots: the X menu's byte [0x300002A0] +0x2A8, +0x239,
+  the hold byte [0x30001ABC] +0x7C, +0x14C (3 with a text box), the camera [0x300002A0] +0x2A8 then +0x378 (pitch / yaw in radians,
+  distance: ZOOM), the player's position [0x3000087C] +0xC (the camera's target, Sun / Moon's way, was empty in one save).
+  The same on Ultra Moon's save (name, zone 282, bag, camera, position, the party's checksums).
+- The battle is Sun / Moon's at their addresses (a Tapu Koko battle: dumps at the command menu 5, the moves 2, the bag 1 / 3, the
+  party 1 / 2, mid-turn 3; the battlers' records with the moves at +0x1FC) and so are the touch screen's places: FIGHT, the
+  return arrow, BAG and POKEMON each opened where `N3dsBattleTaps.SM` taps. `SmBattleDumpTest`'s POKEDAISY_USUM_DUMPS.
+- The cart (`N3dsLayout.USUM`): Sun / Moon's archives and formats, the text files moved (species 60, moves 118, items 40,
+  abilities 101, natures 92, types 112, places 72, item descriptions 39, categories 121, the Pokédex 124 / 125), the icons'
+  table in the code (`UsumIconTable`, scripts/n3ds_icons), the Town Map in `a/2/3/8`. Its zones renumbered (Route 1's grass 3,
+  Route 3 6, Kala'e Bay 8). `UsumCartTest` (the carts from RETAIL_ROM_DIR's `3ds/`).
+- The look: Sun / Moon's skin and bag; the party and the HUD in Ultra Sun's gold / Ultra Moon's azure (`XyTint.ULTRA_SUN` /
+  `ULTRA_MOON`, sampled off each X menu). The one-screen battle corner for all four Alola games is `SmBattleCorner` (the game's
+  plates and its column of move cards; the D-pad by their places, `DsBattleMenuState.sm`).
+- Not done: a trainer battle's FOE TEAM, SHINY ALERT, the foe's facts (as Sun / Moon), a double battle, Ultra Moon's battle
+  (its addresses agree with Ultra Sun's everywhere they were read).
+
+## More of the companion (2026-12-04)
+
+The gaps against the GBA games and the order of work are in `docs/plans/3ds-ds-parity.md`. What this round added:
+
+- **The save's blocks in memory** (`Gen6Reader.SaveBlocks`, on each game's `Config.save`): the games keep the whole
+  save in memory, block after block without the file's 0x200 padding, so each block's place is an offset from the bag's
+  base. Found headless with `n3ds_dump`: boot with a player's save, `dump`, then look every 0x200-aligned block of the
+  save file up in the dump (a 48-byte window each, then the named blocks whole). X / Y (the Legacy hacks 0x10 later with
+  their bag): play time +0x1170, Misc +0x3540 (money +8, badges +0xC), the boxes' layout +0x3684, the event flags
+  +0x13274, the Pokedex +0x1377C (caught bits +8, four seen sets of 0x60 after them), the 31 boxes +0x1F064. Omega Ruby /
+  Alpha Sapphire: +0x1178, +0x3548, +0x367C, +0x1326C, +0x13774, +0x2F8C4. Sun / Moon: the Pokedex +0x238C (caught +0x88,
+  seen sets of 0x8C from +0xF0, forms after the species), Misc +0x3688 (money +4, no badges), the layout +0x3918 (32
+  names, wallpapers +0x5C0, the current box +0x5E3), the 32 boxes +0x3F04, the play time +0x3FC58. Read back from
+  memory: 9,999,999 money, eight badges and the play times of the X and Omega Ruby saves.
+- **Trainer**: `readTrainer` (name, ID, gender, money, play time, badges, the Pokedex per species) -> the status bar's
+  money, HOME's TRAINER card and the plain CARD tab through a `TrainerGlance` on the snapshot (no card of ours is drawn
+  for a 3DS game).
+- **BOXES**: `readBoxes` / `decodeStored` (a PC record has no party stats: the level from its EXP on the species'
+  curve, the stats from base stats, IVs, EVs and nature), every fifth sample, decoded again only when the bytes changed.
+  A player's X save: 547 Pokemon, every one with a level, HP and types.
+- **The cart's other tables**: `Gen6Personal.info` (base stats, abilities, growth rate, where a form's own record is),
+  `Gen6Dex` (level-up moves and evolutions: the archives two and three after the moves', Sun / Moon's evolution entries
+  8 bytes with a form and a level), `Gen6Text`'s item descriptions (text file 99 / 117 / 35), species categories (2 / 2 /
+  116) and Pokedex text (6 and 7, one a version; Sun / Moon 119 and 120, blank outside Alola's own Pokedex).
+- **DEX, GUIDE, MAP, CARD tabs**: their own screens (`XyDex.kt`, `XyMapTab`, `GlanceCardScreen`), fed whole by the
+  session (`XyDexNow`, `XyGuideNow`, `XyMapNow`): the shared Pokedex tables aren't filled for a 3DS game, so the shared
+  DEX / GUIDE / LEARN pages don't apply. Giving 3DS games an entry into those tables (as the DS games' `gen4`) is what
+  LEARN, move advice and SPOILERS wait on.
+- **Playing**: fast-forward follows FF SPEED (it was a fixed 300%), SLOWMO HOLD halves the speed; RESTORE BACKUP lists
+  `n3ds/backups/<title id>`; a 3DS game's library menu drops SAVE FOLDER, CHEATS, LINK PLAY and SAVE EDITOR.
+- **The bag on the party** (2026-12-15, `N3dsBag` / `Gen6Items`): the item records are 36 bytes, one file an item, in the
+  archive eight after the moves' (X `a/2/2/0`, Omega Ruby `a/1/9/7`, Sun `a/0/1/9`); `Gen6Items`' header has the bytes. A
+  party member is its 0xE8-byte record plus 0x1C bytes of party stats at +0x158, each enciphered from the encryption
+  constant (`Gen6Reader.encrypt`); HP and status sit in the second, the held item and PP in the first, so a heal never
+  touches the checksummed record. Sun / Moon's bag words keep flags above the count (bit 30 = NEW): kept as they are.
+- **The party's order** (2026-12-15, `Gen6Reader.partyOrder`): 0x8C before the first record, six pointers to the slots'
+  objects (each 0x40 before its record), then a byte with how many there are. SWITCH in the game trades two pointers; the
+  records move only when the save is loaded again. Between a slot's record and its stats are heap headers, so `N3dsParty.swap`
+  trades the two blocks' contents, never the 0x1E4 bytes whole.
+- Not tried on a device: any of the above. Renders: `N3dsGamesCompanionScreenshotTest` (xMap, xBoxes with
+  POKEDAISY_XY_SAVE, xDex, xDexEntry, xGuide, xCard, xHome).
+
 ## Open
 
 - Shader cache and pipeline compiles on first play (stutter): Azahar's disk cache under our files dir.
+- **Pipelines built ahead at a game's start** (1.7.2 beta 4, `pk_ahead.h` in both cores' patches). The disk cache used to
+  queue every pipeline it knew at once. On the Thor and the RP Duo the driver then ran out of memory maps (a process has
+  65,530) within about a second, and the next allocation anywhere ended the app: `abort` in libc++ or Adreno's compiler,
+  `__dynamic_cast` under the driver's own `bad_alloc`, null addresses in `vulkan.adreno.so`. Now the rest are left for the
+  draws that need them once 49,000 maps are in use or the driver answers out of memory, pipelines are made by the call
+  that returns its result (building the exception was itself what aborted), and a start that died building leaves a mark:
+  the next eight build nothing ahead. Azahar RF's own flag for that ended the game at every later start, for a question
+  its frontend asks and ours doesn't.
+- **Memory on a 4 GB phone** (1.7.2 beta 5, both cores' patches; a Galaxy A15 on beta 4 closed for low memory ~10 s into Y
+  Legacy's first battle, twice). Two things took memory no game needs: the texture upload buffer, 512 MB that uploads go
+  round, so a game ends up using all of it (a Mali driver may take it at once), is 64 MB unless a texture pack is on; and
+  the 3DS's own memory was filled with zeros at the start, 256 MB, where now a page is taken when the game first touches it
+  (Pokemon X: 66 MB). Pokemon X in a battle on the Retroid Pocket Duo Lite (3.7 GB): 1,130 MB before with the buffer still
+  filling, 900 MB after (Azahar RF: 770 MB); free memory 650 MB -> 1,280 MB.
+- **A start that stops for good, rare** (seen twice on the Duo Lite, the first start of a newly built core; 16 starts
+  after it, 10 of them with the shader cache cleared, were fine). The game's thread sleeps in a wait without a time limit
+  while every other thread is idle, and a debugger attaching (a spurious wake) sets it going again, so a wake-up was missed.
+  Which wait isn't known: attach `lldb-server` to the stuck app and take the stacks on the *first* attach.
+- **A draw whose pipeline the driver refuses after it was recorded** is skipped as its commands run
+  (`PipelineCache::BoundToDraw`): nothing was bound for it, and `drawIndexed` then read a null pipeline (address 0x160 in
+  `vulkan.adreno.so`, a Galaxy S24+ and an AYANEO Pocket S).
+- **A downloaded core is synced to storage, and checked again** by its hash after a start that died loading it
+  (`NativePacks.loading`): a file with its size right and blank pages was an illegal instruction at every start.
 - Which devices: Azahar wants 64-bit Android 10+; the Thor / RP6 (Snapdragon 8 Gen 2) are the targets.

@@ -4,6 +4,7 @@
 
 #include "pk_nds_cores.h"
 #include "pk_nds_field.h"
+#include "pk_nds_call_memory.h"
 
 #include <zlib.h>
 
@@ -24,6 +25,79 @@ static bool touching = false;
 static int touchX = 0, touchY = 0;
 static std::vector<int16_t> audioOut(16384);
 static long long audioFrames = 0;
+
+// steady G FILE: EmulatorEngine's STEADY for a DS game, as nds_dump's: the song read every game frame, a copy begun once
+// its player has settled and begun again when the song or its player changes, a copy frame every G game frames (a
+// refresh) - its audio written to FILE by `steady off`, with the copy's CPU time a frame. G 0: the game's own audio.
+static int steadyPer = -1, steadyGroup = 0, steadyBgm = -1, steadyWait = -1;
+static bool steadyOn = false;
+static std::string steadyFile;
+static std::vector<int16_t> steadyPcm;
+static double steadyCpu = 0;
+static int steadyReads = 0;
+static double cpuMs();
+
+static bool writeWav(const char* path, const std::vector<int16_t>& pcm, int rate)
+{
+    FILE* f = fopen(path, "wb");
+    if (!f) return false;
+    uint32_t data = (uint32_t) (pcm.size() * 2), riff = 36 + data, fmtLen = 16, byteRate = (uint32_t) rate * 4, r = (uint32_t) rate;
+    uint16_t pcmTag = 1, ch = 2, align = 4, bits = 16;
+    fwrite("RIFF", 1, 4, f); fwrite(&riff, 4, 1, f); fwrite("WAVEfmt ", 1, 8, f);
+    fwrite(&fmtLen, 4, 1, f); fwrite(&pcmTag, 2, 1, f); fwrite(&ch, 2, 1, f); fwrite(&r, 4, 1, f);
+    fwrite(&byteRate, 4, 1, f); fwrite(&align, 2, 1, f); fwrite(&bits, 2, 1, f);
+    fwrite("data", 1, 4, f); fwrite(&data, 4, 1, f); fwrite(pcm.data(), 2, pcm.size(), f);
+    fclose(f);
+    return true;
+}
+
+static void steadyFrame(int gameFrames)
+{
+    static int16_t buf[4096];
+    if (steadyPer == 0) {
+        steadyPcm.insert(steadyPcm.end(), audioOut.begin(), audioOut.begin() + gameFrames * 2);
+        return;
+    }
+    int bgm = pk_ndsd_bgm(), state = pk_ndsd_bgm_state();
+    static int copyState = -1, stateSeen = -1, stateFrames = 0;
+    if (state != stateSeen) { stateSeen = state; stateFrames = 0; } else stateFrames++;
+    bool settled = state >= 0 && stateFrames >= 4;
+    if (bgm >= 0) {
+        if (!steadyOn && steadyWait < 0) steadyWait = 4;
+        else if (steadyOn && bgm != steadyBgm) {
+            if (bgm == 0) pk_ndsd_music_fade_out(30); else steadyWait = 0;
+            printf("steady %llu: song %d -> %d\n", frameCount, steadyBgm, bgm);
+        } else if (steadyOn && steadyWait < 0 && settled && state != copyState) {
+            printf("steady %llu: song %d's player %08X -> %08X\n", frameCount, bgm, copyState, state);
+            if ((state & 0xFFFF) == 0) pk_ndsd_music_fade_out(30); else steadyWait = 4;
+            copyState = state;
+        }
+        steadyBgm = bgm;
+        if (steadyWait >= 0 && ++steadyWait > 4 && (settled || steadyWait > 300)) {
+            steadyWait = -1;
+            copyState = state;
+            double c0 = cpuMs();
+            steadyOn = pk_ndsd_music_start();
+            printf("steady %llu: copy %s, song %d (player %08X), %.1f ms\n", frameCount, steadyOn ? "playing" : "FAILED", bgm,
+                state, cpuMs() - c0);
+        }
+    } else if (steadyOn) {   // a streamed song, or none mapped: the hosts play the game's own sound
+        pk_ndsd_music_stop();
+        steadyOn = false;
+        steadyWait = steadyBgm = -1;
+        printf("steady %llu: no copy for this song\n", frameCount);
+    }
+    if (--steadyGroup > 0) return;
+    steadyGroup = steadyPer;
+    int got = 800;
+    if (steadyOn) {
+        double c0 = cpuMs();
+        got = pk_ndsd_music_read(buf, 2048);
+        steadyCpu += cpuMs() - c0;
+        steadyReads++;
+    } else memset(buf, 0, sizeof(buf));
+    steadyPcm.insert(steadyPcm.end(), buf, buf + got * 2);
+}
 
 static bool writeFile(const std::string& path, const void* data, size_t len)
 {
@@ -100,14 +174,46 @@ static u32 parseKeys(const char* s)
     return bits;
 }
 
+// The HMs the bag holds (the app's pk_nds_set_hm_owned, in pk_nds_call_melonds.cpp there): hmowned MASK.
+static uint32_t hmOwned = 0xFFFFFFFFu;
+extern "C" uint32_t pk_nds_hm_owned(void) { return hmOwned; }
+
+// scriptgo's view of the console: the glue's own reads and code writes (main RAM, our part of the ITCM). Only this tool runs
+// pk_nds_call's jobs on DSperate (to start a scripted battle); the app keeps them melonDS's (PokeDaisyActivity.dsCalls).
+extern "C" void pk_ndsd_tool_itcm_write(uint32_t addr, const uint8_t* src, uint32_t len);
+static PkNdsCallMemory toolMemory()
+{
+    return {
+        nullptr,
+        [](void*, u32 a) { u32 v = 0; pk_ndsd_read(a, (u8*) &v, 4); return v; },
+        [](void*, u32 a, u32 v) { pk_ndsd_code_write(a, (const u8*) &v, 4); },
+        [](void*, u32 a, void* dst, u32 len) { pk_ndsd_read(a, (u8*) dst, (int) len); },
+        [](void*, u32 a, const void* src, u32 len) { pk_ndsd_tool_itcm_write(a, (const u8*) src, len); },
+    };
+}
+static const PkNdsFieldGame* toolGame = nullptr;
+static bool jobs = false;   // scriptgo posted one: pk_nds_call_frame after every frame
+
+static bool pinWatch = false;   // wildpin: the field read every frame, as the app runs it, and the pin's state changes
+static int pinState = 0;
+
 static void runFrames(int n, u32 keys)
 {
     for (int i = 0; i < n; i++) {
         pk_ndsd_set_keys(keys);
         pk_ndsd_touch(touching, touchX, touchY);
         pk_ndsd_run_frame();
-        audioFrames += pk_ndsd_read_audio(audioOut.data(), (int) audioOut.size() / 2);
+        if (jobs) pk_nds_call_frame(toolMemory(), toolGame);
+        if (pinWatch) {
+            pk_ndsd_field_bits();
+            const int now = pk_ndsd_wild_pin_state();
+            if (now != pinState) printf("wildpin: state %d (frame %llu)\n", now, frameCount);
+            pinState = now;
+        }
+        int got = pk_ndsd_read_audio(audioOut.data(), (int) audioOut.size() / 2);
+        audioFrames += got;
         frameCount++;
+        if (steadyPer >= 0) steadyFrame(got);
     }
 }
 
@@ -134,6 +240,12 @@ int main(int argc, char** argv)
     pk_ndsd_rom_code(code);
     fprintf(stderr, "booted %s (%s rev %d)\n", argv[1], code, pk_ndsd_rom_revision());
 
+    {
+        std::vector<u8> head(0x40000);
+        pk_ndsd_read(0x08000000, head.data(), (int) head.size());
+        toolGame = pk_nds_field_game_rom(head.data(), (u32) head.size());
+    }
+
     char line[512];
     while (fgets(line, sizeof(line), stdin)) {
         if (char* hash = strchr(line, '#')) *hash = 0;
@@ -159,9 +271,31 @@ int main(int argc, char** argv)
         else if (!strcmp(cmd, "matches")) printf("matches %s: %d\n", a, pk_ndsd_state_matches_save(a));
         else if (!strcmp(cmd, "flush")) printf("flush: %d\n", pk_ndsd_flush_save());
         else if (!strcmp(cmd, "finishsave")) printf("finishsave: %d frames\n", pk_ndsd_finish_save((int) num(a)));
-        else if (!strcmp(cmd, "fieldinfo")) printf("fieldinfo frame %llu: bits 0x%X scene %d fade %04X\n", frameCount,
+        else if (!strcmp(cmd, "wildpin")) {
+            // wildpin FILE / off: WILD PIN as the app hands it over (nds_dump's format), held by DSperate's field read
+            std::vector<long long> t;
+            if (strcmp(a, "off")) if (FILE* f = fopen(a, "r")) { long long v; while (fscanf(f, "%lli", &v) == 1) t.push_back(v); fclose(f); }
+            std::vector<uint32_t> rest;
+            for (size_t i = 5; i < t.size(); i++) rest.push_back((uint32_t) t[i]);
+            if (t.size() < 6) pk_ndsd_set_wild_pin(-1, 0, 0, nullptr, 0, 0, 0);
+            else if ((int32_t) t[1] == -1) pk_ndsd_set_wild_pin_writes((int) t[0], rest.data(), (int) rest.size() / 3);
+            else pk_ndsd_set_wild_pin((int) t[0], (int) t[1], (int) rest.size(), rest.data(), (int) t[2], (int) t[3], (int) t[4]);
+            pinWatch = true;
+            printf("wildpin: %s\n", t.size() < 6 ? "off" : "set");
+        } else if (!strcmp(cmd, "fieldinfo")) printf("fieldinfo frame %llu: bits 0x%X scene %d fade %04X\n", frameCount,
             pk_ndsd_field_bits(), pk_ndsd_wide_scene(), pk_ndsd_fade());
-        else if (!strcmp(cmd, "trace")) {
+        else if (!strcmp(cmd, "fieldtouch")) {
+            // fieldtouch: HeartGold / SoulSilver's field touch task (FieldSystem +0xD8): its mode, phase and the script
+            // touch task's state (pk_nds_field.cpp's fieldScriptMenu), with the field bits
+            static std::vector<u8> head(0x40000);
+            pk_ndsd_read(0x08000000, head.data(), (int) head.size());
+            const PkNdsFieldGame* g = pk_nds_field_game_rom(head.data(), (uint32_t) head.size());
+            auto r32 = [](u32 a) { u32 v = 0; pk_ndsd_read(a, (u8*) &v, 4); return v; };
+            u32 fs = g ? r32(g->fieldSystemPtr) : 0, task = fs ? r32(fs + 0xD8) : 0, data = task ? r32(task + 0x10) : 0;
+            u32 hdr = data ? r32(data) : 0, sub = data ? r32(data + 4) : 0, subData = sub >> 24 == 2 ? r32(sub + 0x10) : 0;
+            printf("fieldtouch %llu: mode %u phase %u next %u state %d bits 0x%X\n", frameCount, hdr & 0xFF, (hdr >> 8) & 0xFF,
+                (hdr >> 16) & 0xFF, subData >> 24 == 2 ? (int) r32(subData) : -1, pk_ndsd_field_bits());
+        } else if (!strcmp(cmd, "trace")) {
             int n = (int) num(a), last = -1;
             for (int i = 0; i < n; i++) {
                 runFrames(1, heldKeys);
@@ -173,6 +307,10 @@ int main(int argc, char** argv)
             u32 v = 0;
             pk_ndsd_read(num(a), (u8*) &v, 4);
             printf("peek32 %08X: %08X\n", num(a), v);
+            fflush(stdout);
+        } else if (!strcmp(cmd, "echo")) {
+            printf("%s", line + 5);
+            fflush(stdout);
         } else if (!strcmp(cmd, "ards")) {
             // ards W W ...: one Action Replay DS cheat as pk_nds_set_cheats takes it; ards alone takes it out
             std::vector<u32> words;
@@ -186,7 +324,66 @@ int main(int argc, char** argv)
             }
             int32_t len = (int32_t) words.size();
             printf("ards: %d loaded\n", pk_ndsd_set_cheats(words.data(), (int) words.size(), &len, words.empty() ? 0 : 1));
-        } else if (!strcmp(cmd, "skip")) pk_ndsd_set_draw(num(a) == 0, num(a) == 0);   // skip 1: frames not drawn (FF)
+        } else if (!strcmp(cmd, "steady")) {
+            if (!strcmp(a, "off")) {
+                if (steadyPer >= 0) writeWav(steadyFile.c_str(), steadyPcm, 48000);
+                printf("steady: %.1f s into %s, the copy %.3f ms CPU a frame over %d frames\n", steadyPcm.size() / 2 / 48000.0,
+                    steadyFile.c_str(), steadyReads ? steadyCpu / steadyReads : 0.0, steadyReads);
+                pk_ndsd_music_stop();
+                steadyPer = -1;
+                steadyOn = false;
+            } else {
+                steadyPer = (int) num(a);
+                steadyGroup = steadyPer;
+                steadyFile = b;
+                steadyPcm.clear();
+                steadyOn = false;
+                steadyWait = steadyBgm = -1;
+                steadyCpu = 0;
+                steadyReads = 0;
+            }
+        } else if (!strcmp(cmd, "poke8") || !strcmp(cmd, "poke16") || !strcmp(cmd, "poke32")) {
+            // poke8 / poke16 / poke32 ADDR V: main RAM, a plain write (pk_ndsd_write, as the app's RAM writes)
+            const u32 v = num(b);
+            const u8 bytes[4] = {(u8) v, (u8) (v >> 8), (u8) (v >> 16), (u8) (v >> 24)};
+            pk_ndsd_write(num(a), bytes, cmd[4] == '8' ? 1 : cmd[4] == '1' ? 2 : 4);
+        } else if (!strcmp(cmd, "codewrite")) {
+            // codewrite ADDR HEX: our code into the game as INSTANT TEXT / REUSABLE TMS write it (pk_ndsd_code_write)
+            std::vector<u8> bytes;
+            for (const char* p = b; p[0] && p[1]; p += 2) bytes.push_back((u8) strtoul(std::string(p, 2).c_str(), nullptr, 16));
+            printf("codewrite %s: %d\n", a, pk_ndsd_code_write(num(a), bytes.data(), (int) bytes.size()));
+        } else if (!strcmp(cmd, "scriptgo")) {
+            // scriptgo FILE: a field script run as nds_dump's scriptgo does (pk_nds_call's job), back once it has started
+            std::vector<u8> bytes;
+            if (FILE* f = fopen(a, "rb")) {
+                int ch;
+                while ((ch = fgetc(f)) != EOF) bytes.push_back((u8) ch);
+                fclose(f);
+            }
+            jobs = true;
+            const int seq = pk_nds_call_script(toolMemory(), toolGame, bytes.data(), (u32) bytes.size());
+            int f = 0;
+            while (seq && pk_nds_call_status(seq) == 0 && f < 20) { runFrames(1, heldKeys); f++; }
+            printf("scriptgo %s: %s\n", a, seq ? "started" : "refused");
+        } else if (!strcmp(cmd, "alwayscatch")) { pk_ndsd_set_always_catch(num(a) != 0); printf("alwayscatch: %s\n", num(a) ? "on" : "off"); }
+        else if (!strcmp(cmd, "lowhpquiet")) { pk_ndsd_set_low_hp_quiet(num(a) != 0); printf("lowhpquiet: %s\n", num(a) ? "on" : "off"); }
+        else if (!strcmp(cmd, "fieldpoisonquiet")) { pk_ndsd_set_field_poison_quiet(num(a) != 0); printf("fieldpoisonquiet: %s\n", num(a) ? "on" : "off"); }
+        else if (!strcmp(cmd, "easyfishing")) { pk_ndsd_set_easy_fishing(num(a) != 0); printf("easyfishing: %s\n", num(a) ? "on" : "off"); }
+        else if (!strcmp(cmd, "levelcap")) { pk_ndsd_set_level_cap((int) num(a)); printf("levelcap: cap %d\n", (int) num(a)); }
+        else if (!strcmp(cmd, "expshare")) { pk_ndsd_set_exp_share((int) num(a), num(b)); printf("expshare: mode %d mask %X\n", (int) num(a), num(b)); }
+        else if (!strcmp(cmd, "hmfree")) { pk_ndsd_set_hm_free(num(a) != 0); printf("hmfree %d\n", (int) num(a)); }
+        else if (!strcmp(cmd, "hmowned")) { hmOwned = num(a); printf("hmowned %X\n", hmOwned); }
+        else if (!strcmp(cmd, "skip")) pk_ndsd_set_draw(num(a) == 0, num(a) == 0);   // skip 1: frames not drawn (FF)
+        else if (!strcmp(cmd, "ff")) {
+            // ff G N: N groups of G frames, only each group's last one drawn, as fast-forward runs them
+            const int g = (int) num(a), groups = (int) num(b);
+            for (int i = 0; i < groups; i++) for (int j = 0; j < g; j++) {
+                pk_ndsd_set_draw(j == g - 1, (j + 1) % g == g - 1);
+                runFrames(1, heldKeys);
+            }
+            pk_ndsd_set_draw(true, true);
+            printf("ff: %d groups of %d\n", groups, g);
+        }
         else if (!strcmp(cmd, "bench")) {
             // bench N: N frames as fast as they go: wall and process CPU per frame, audio frames made
             int frames = (int) num(a);

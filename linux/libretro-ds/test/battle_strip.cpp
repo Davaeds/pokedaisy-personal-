@@ -42,6 +42,8 @@ int main(int argc,char** argv){
   ds_read_battle_companion(game,read32,ram.data(),ram.size(),platinumSave,info);
   assert(info.valid && info.inBattle && info.isTrainer && !info.isDouble);
   assert(info.battlers[0].species==387 && info.battlers[0].pp[0]==35);
+  // The battle's own stats (Attack, Defense, Speed, Sp. Atk, Sp. Def) and the abilities' ids.
+  assert(info.battlers[0].hasFacts && info.battlers[0].stats[0]==12 && info.battlers[0].stats[2]==8 && info.battlers[0].ability==65);
   assert(info.battlers[1].species==390 && info.foeCount==1 && info.foeActive==0);
   // The ball rows of the same fight: Turtwig out, and the rival's one Pokemon.
   DsBattleView balls;
@@ -82,6 +84,26 @@ int main(int argc,char** argv){
   assert(strip.tick().down && strip.moveCommitFrames==17 && !strip.cancelingMove);
   for(int i=0;i<17;++i)strip.tick();
   assert(strip.moveCommitFrames==0);
+  // The moves open on the one last picked while the same Pokemon is out, else on the first.
+  {
+    auto four=moves;
+    four.moves={33,45,71,75};four.pp={35,20,10,5};
+    DsBattleStrip s;
+    s.select(four,0,0,false,false);assert(s.moveFocus==0);
+    s.select(four,1,1,false,false);assert(s.moveFocus==3);
+    s.select(actions,0,0,false,false);
+    s.select(four,0,0,false,false);assert(s.moveFocus==3);   // next turn
+    s.select(actions,0,0,false,false);
+    auto two=four;two.moves={33,45,0,0};two.pp={35,20,0,0};
+    s.select(two,0,0,false,false);assert(s.moveFocus==0);    // that move is gone
+    s.select(two,1,0,false,false);assert(s.moveFocus==1);
+    s.select(actions,0,0,false,false);
+    auto other=two;other.personality^=1;
+    s.select(other,0,0,false,false);assert(s.moveFocus==0);  // another Pokemon came out
+    s.select(other,1,0,false,false);s.select(actions,0,0,false,false);
+    s.battle_over();
+    s.select(other,0,0,false,false);assert(s.moveFocus==0);  // another battle
+  }
   std::vector<uint32_t> stage(512*384,0x123456);
   ds_draw_battle_strip(stage.data(),ds_platinum_battle_style,moves,"Turtwig",0,true,0);
   assert(stage[273*512]==0x123456 && stage[274*512]==0x000000);
@@ -122,8 +144,13 @@ int main(int argc,char** argv){
   write32(context,1);
   write32(system+battle_offBattleType,3);
   assert(view().panel==DsBattlePanel::Native);
+  // BATTLE INFO reads a double too, and whose command it waits for (the first one's is picked: 13).
   ds_read_battle_companion(game,read32,ram.data(),ram.size(),platinumSave,info);
-  assert(!info.inBattle);
+  assert(info.inBattle && info.isDouble && !info.asksRight);
+  write32(context,13|(1u<<16));
+  ds_read_battle_companion(game,read32,ram.data(),ram.size(),platinumSave,info);
+  assert(info.isDouble);
+  write32(context,1);
 
   // Exercise the shared Gen 4 reader with Johto's exact field profile.
   const auto* johto=pk_nds_field_game("IPKE",0);
@@ -152,6 +179,9 @@ int main(int argc,char** argv){
   assert(info.valid && info.inBattle && !info.isTrainer && !info.isDouble);
   assert(info.battlers[0].species==381 && info.battlers[0].type1==16);
   assert(info.battlers[1].species==506 && info.foeCount==0);
+  // SHINY ALERT's read: a wild battle keeps its foe in the same party structure a trainer's is read from, so the
+  // foe's own record says whether it is shiny even though the FOE TEAM list stays empty for a wild battle.
+  assert(info.battlers[1].hasIvs);
   const auto gs=read32(black->fieldSystemPtr);
   const auto proc=read32(read32(gs+8)+8);
   const auto client=read32(read32(proc+0x14)+0x10);
@@ -202,6 +232,12 @@ int main(int argc,char** argv){
   assert(bwStyle && bwStyle==ds_battle_style(whiteSha1));
   assert(bw2Style && bw2Style==ds_battle_style(white2Sha1) && bwStyle!=bw2Style);
   assert(!ds_battle_style("unknown"));
+  // A hack no hash knows goes by the game its header and code run as; one without names of its own to read gets no strip.
+  assert(ds_battle_base(game,"CPUE")==DsGame::Platinum);
+  assert(ds_battle_base(pk_nds_field_game("IPKE",0),"IPKE")==DsGame::Johto && ds_battle_base(pk_nds_field_game("IPGE",0),"IPGE")==DsGame::Johto);
+  assert(ds_battle_base(pk_nds_field_game("IRBO",0),"IRBO")==DsGame::Black && ds_battle_base(pk_nds_field_game("IREO",0),"IMWE")==DsGame::Black2);
+  assert(ds_battle_base(pk_nds_field_game("ADAE",5),"ADAE")==DsGame::Unsupported && ds_battle_base(nullptr,"CPUE")==DsGame::Unsupported);
+  assert(!ds_battle_use_cart(std::vector<uint8_t>(1024),game,"CPUE"));
   // The games' own cursor: red brackets on the picked plate, in both Unova styles, which draw differently.
   auto cursorPixels=[&]{return std::count(stage.begin(),stage.end(),0xf80000u);};
   ds_draw_battle_strip(stage.data(),*bwStyle,blackMoves,"Latios",0,true,0);

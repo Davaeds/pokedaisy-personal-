@@ -55,18 +55,29 @@ class GameScreenView(
         private set
     private var reserved: List<IntRect> = emptyList()
 
-    init { addView(contentView, LayoutParams(-1, -1)) }
+    init {
+        addView(contentView, LayoutParams(-1, -1))
+        // Upright: the camera cutout and the rounded top corners stay above the game ([GameScreenState.topSafe]).
+        setOnApplyWindowInsetsListener { _, insets ->
+            val cutout = if (android.os.Build.VERSION.SDK_INT >= 28) insets.displayCutout?.safeInsetTop ?: 0 else 0
+            val corner = if (android.os.Build.VERSION.SDK_INT >= 31) maxOf(
+                insets.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT)?.radius ?: 0,
+                insets.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_RIGHT)?.radius ?: 0) else 0
+            panels.topSafe = maxOf(cutout, corner)
+            insets
+        }
+    }
 
     /** Install native rendering/input leaves and the existing shared HUD composables before first composition. */
     fun install(controls: View, backdrop: View, dsTouch: View, click: () -> Unit,
                 underlay: @Composable () -> Unit, gameOverlay: @Composable () -> Unit,
                 screenOverlay: @Composable () -> Unit, pictureOverlay: @Composable () -> Unit,
-                message: View, onPicture: (Rect) -> Unit, editorOverlay: @Composable () -> Unit = {}) {
+                message: @Composable () -> Unit, onPicture: (Rect) -> Unit, editorOverlay: @Composable () -> Unit = {},
+                controlsOnTop: () -> Boolean = { false }) {
         viewport.dsBackdrop = backdrop
         viewport.dsTouch = dsTouch
         viewport.addView(backdrop, 0, LayoutParams(-1, -1))
         viewport.addView(dsTouch, LayoutParams(-1, -1))
-        message.layoutParams = android.view.ViewGroup.LayoutParams(-2, -2)
         contentView.setContent {
             val effect = CompanionColors.composeEffect(this)
             // The panel tabs' and grips' layers are clipped: an unclipped shader effect samples past its layer with
@@ -83,13 +94,14 @@ class GameScreenView(
                         gameOverlay = { androidx.compose.foundation.layout.Box(chrome, propagateMinConstraints = true) { gameOverlay() } },
                         pictureOverlay = pictureOverlay, chromeModifier = chromeTabs,
                         dismissSideOnGameTap = { controls.visibility != View.VISIBLE },
+                        controlsOnTop = controlsOnTop,
                         overlayRect = { viewport.overlayBounds().let { Rect(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat()) } },
                         screenOverlayTop = { viewport.hudTop },
                         screenOverlay = {
                             screenOverlay()
                             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-                                AndroidView(factory = { message }, modifier = Modifier
-                                    .align(androidx.compose.ui.Alignment.TopEnd).padding(top = 12.dp, end = 12.dp))
+                                androidx.compose.foundation.layout.Box(Modifier
+                                    .align(androidx.compose.ui.Alignment.TopEnd).padding(top = 12.dp, start = 12.dp, end = 12.dp)) { message() }
                             }
                         },
                         onFrames = { current, chrome ->
@@ -110,10 +122,26 @@ class GameScreenView(
     fun sideCompanion(content: (@Composable () -> Unit)?) { sideContent = content }
     fun portraitCompanion(content: (@Composable () -> Unit)?) { portraitContent = content }
 
+    private val exclusionLoc = IntArray(2)
+    private var cachedExclusionsAtX = Int.MIN_VALUE
+    private var cachedExclusionsAtY = Int.MIN_VALUE
+    private var cachedExclusionsFor: List<IntRect> = emptyList()
+    private var cachedExclusions: List<IntRect> = emptyList()
+
     fun inputExclusions(): List<IntRect> {
-        val at = IntArray(2)
-        getLocationInWindow(at)
-        return reserved.map { IntRect(it.left + at[0], it.top + at[1], it.right + at[0], it.bottom + at[1]) }
+        if (reserved.isEmpty()) return emptyList()
+        getLocationInWindow(exclusionLoc)
+        val x = exclusionLoc[0]
+        val y = exclusionLoc[1]
+        if (reserved === cachedExclusionsFor && x == cachedExclusionsAtX && y == cachedExclusionsAtY) {
+            return cachedExclusions
+        }
+        val out = reserved.map { IntRect(it.left + x, it.top + y, it.right + x, it.bottom + y) }
+        cachedExclusionsFor = reserved
+        cachedExclusionsAtX = x
+        cachedExclusionsAtY = y
+        cachedExclusions = out
+        return out
     }
 
     /** Native game picture in screen coordinates for the editor. Child Views now live inside interop holders. */

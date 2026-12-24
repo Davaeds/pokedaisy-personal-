@@ -1,12 +1,6 @@
 package com.pokedaisy.app.companion.ui
 
 import com.pokedaisy.app.companion.data.LockedMap
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -15,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -118,7 +113,7 @@ class BoxesUiState {
 /**
  * The BOXES tab: the PC's box screen in the app's own drawing, so every game that can read its boxes gets it, in the
  * colours of FireRed's (sampled from its screen: [PcColors], [BoxWallpapers]) - the PKMN DATA panel on the left
- * (picture well, name, level, item), the box on the right filling the rest: its name on the wallpaper's header strip
+ * (picture well, name, level, Pokédex number, item), the box on the right filling the rest: its name on the wallpaper's header strip
  * between two arrows, then the wallpaper with its bevelled frame and the 30 Pokémon (6 x 5; a Game Boy box's 20, 5 x 4), their icons at the largest
  * whole scale the cells take, all over the PC's peach backdrop. A tall tab puts the panel over the box. A tap on a
  * Pokémon opens its summary (like PARTY's); the arrows, a swipe or the name (a pick-list) change the box. With the
@@ -165,13 +160,13 @@ fun BoxesScreen(
             // The window about as wide as the tab's height allows a tall picture in, never most of the tab.
             val panelW = minOf(maxWidth * 0.36f, maxHeight * 0.5f)
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                MonPanel(looked, dex, m, Modifier.width(panelW).fillMaxHeight(), wide = false, button = button)
+                MonPanel(looked, dex, m, Modifier.width(panelW).fillMaxHeight().cutFrame(u), wide = false, button = button)
                 content(Modifier.weight(1f).fillMaxHeight())
             }
         } else {
             val panelH = minOf(maxHeight * 0.3f, maxWidth * 0.45f)
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
-                MonPanel(looked, dex, m, Modifier.fillMaxWidth().height(panelH), wide = true, button = button)
+                MonPanel(looked, dex, m, Modifier.fillMaxWidth().height(panelH).cutFrame(u), wide = true, button = button)
                 content(Modifier.weight(1f).fillMaxWidth())
             }
         }
@@ -372,6 +367,19 @@ private const val SWAP_LANDED = 1140L
 private const val SWAP_GROWN = 1380L
 private const val SWAP_END = 1750L
 private const val SWAP_DONE = 1950L
+
+/**
+ * [ui]'s PC move playing ([BoxSwapAnimation]) over the tab it was made on. Gone once the tab is: the move's message
+ * doesn't wait under another tab (or BATTLE, or a closed window) to come back with its OK when PARTY / BOXES opens again.
+ */
+@Composable
+internal fun BoxSwapOverlay(ui: BoxesUiState, dex: PokedexTables?) {
+    val anim = ui.swapAnim ?: return
+    androidx.compose.runtime.DisposableEffect(anim) {
+        onDispose { if (ui.swapAnim === anim) ui.swapAnim = null }
+    }
+    BoxSwapAnimation(anim, dex, onDone = { ui.swapAnim = null })
+}
 
 /**
  * A PC move's animation over the tab ([BoxSwapAnim]): the box's and the party's picture wells (PKMN DATA's), [anim]'s
@@ -602,9 +610,10 @@ private const val SWAP_BURST_ARM = 0xFF4A83B4
 
 /**
  * The game's PKMN DATA panel: a dark grey frame, its title in gold, [mon]'s picture in the blue checked well, then its
- * nickname, species, level + gender and held item in white on the panel's lilac grey. [wide]: the well left of the
+ * nickname, species, level + gender + Pokédex number and held item in white on the panel's lilac grey. [wide]: the well left of the
  * lines (a short panel over the box).
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun MonPanel(
     mon: MonView?, dex: PokedexTables?, m: GbaTextMetrics, modifier: Modifier, wide: Boolean,
@@ -630,15 +639,23 @@ private fun MonPanel(
             }
         }
     }
+    val dexNumber = rememberDexNumber(mon, dex)
     val text = PcColors.ink(PcColors.PANEL_TEXT, night)
     val shadow = PcColors.inkShadow(PcColors.PANEL_SHADOW, night)
     val lines = @Composable {
-        if (mon != null) GbaText(mon.shownName, text, shadow, m)
+        if (mon != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            GbaText(mon.shownName, text, shadow, m)
+            if (mon.shiny && !mon.isEgg) ShinySparkle(m, Modifier.padding(start = u * 3))
+        }
         if (mon != null && !mon.isEgg) {
             GbaText("/" + mon.name, text, shadow, small)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 4)) {
-                GbaText(tr("Lv{0}", mon.level), text, shadow, m)
-                GenderMark(mon.genderSymbol, m)
+            // The Pokédex number at the level line's end, or under it where they don't both fit (a narrow panel, Lv100).
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.align(Alignment.CenterVertically).padding(end = u * 4), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 4)) {
+                    GbaText(tr("Lv{0}", mon.level), text, shadow, m)
+                    GenderMark(mon.genderSymbol, m)
+                }
+                if (dexNumber != null) GbaText("#$dexNumber", text, shadow, small, Modifier.align(Alignment.CenterVertically))
             }
             if (mon.heldItemId != 0) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 3)) {
@@ -812,7 +829,7 @@ private fun BoxWindow(
                 ScrollArrow(left = true, u, night)
             }
             HeaderButton(m, tr("Pick a box"), Modifier.weight(1f).fillMaxHeight(), onClick = { ui.picking = true }) {
-                Box(Modifier.fillMaxSize().drawBehind { header(paper, u.toPx(), night) }, contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().cutFrame(u).drawBehind { header(paper, u.toPx(), night) }, contentAlignment = Alignment.Center) {
                     GbaText(box.name, PcColors.ink(PcColors.TITLE, night), PcColors.inkShadow(PcColors.TITLE_SHADOW, night), m)
                 }
             }
@@ -820,7 +837,7 @@ private fun BoxWindow(
                 ScrollArrow(left = false, u, night)
             }
         }
-        Wallpaper(box, boxIndex, lookedSlot, ui, m, step, Modifier.fillMaxWidth().weight(1f))
+        Wallpaper(box, boxIndex, lookedSlot, ui, m, step, Modifier.fillMaxWidth().weight(1f).cutFrame(u))
     }
 }
 
@@ -885,12 +902,10 @@ internal fun PcBackdrop(modifier: Modifier = Modifier.fillMaxSize()) {
     val tile = remember(night) { PcColors.backdropTile(night) }
     val px = with(LocalDensity.current) { gbaPixelPx() }
     // Read only while drawing, so a frame of it redraws the canvas without recomposing the tab; still on a light companion.
-    val scroll = if (com.pokedaisy.app.companion.LightCompanion.on) null else rememberInfiniteTransition(label = "pc-backdrop").animateFloat(
-        0f, BACKDROP_TILE.toFloat(), infiniteRepeatable(tween(BACKDROP_SCROLL_MS, easing = LinearEasing), RepeatMode.Restart), label = "pc-scroll",
-    )
+    val scroll = rememberSteps(BACKDROP_SCROLL_MS / BACKDROP_TILE, enabled = !com.pokedaisy.app.companion.LightCompanion.on)
     Canvas(modifier.clipToBounds()) {
         val step = BACKDROP_TILE * px
-        val shift = floor((scroll?.value ?: 0f)) * px
+        val shift = (scroll.value % BACKDROP_TILE) * px
         var y = -step + shift
         while (y < size.height) {
             var x = -step + shift
@@ -990,9 +1005,20 @@ private fun Wallpaper(box: BoxView, boxIndex: Int, lookedSlot: Int, ui: BoxesUiS
                         drawPixelRoundRect(CURSOR_FILL, Offset.Zero, size, 3 * px, px)
                         drawPixelRoundFrame(CURSOR_FRAME, Offset.Zero, size, 3 * px, px, px)
                     }
+                    // A shiny one: INFO's pale gold behind it (its gold rim on the cursor's white), so it shows across a
+                    // box, not only in the icon's colours.
+                    else if (mon.shiny && !mon.isEgg) Canvas(Modifier.fillMaxSize().padding(u * 2)) {
+                        drawPixelRoundRect(ShinyPale, Offset.Zero, size, 3 * px, px)
+                        drawPixelRoundFrame(ShinyGold, Offset.Zero, size, 3 * px, px, px)
+                    }
+                    if (cursor && mon.shiny && !mon.isEgg) Canvas(Modifier.fillMaxSize().padding(u * 2)) {
+                        drawPixelRoundFrame(ShinyGold, Offset.Zero, size, 3 * px, px, px)
+                    }
                     // Past the cell's edges where it must (the game's 32-pixel icon in a 24-pixel cell), never squeezed.
                     val side = with(density) { iconPx.toDp() }
                     MonIcon(mon, side, Modifier.requiredSize(side))
+                    // And INFO's sparkle in the cell's top-right corner, over the icon.
+                    if (mon.shiny && !mon.isEgg) ShinySparkle(m, Modifier.align(Alignment.TopEnd).padding(top = u * 2, end = u * 2))
                 }
             }
         }

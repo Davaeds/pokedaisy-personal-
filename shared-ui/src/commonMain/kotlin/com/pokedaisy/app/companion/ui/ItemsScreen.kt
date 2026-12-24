@@ -144,7 +144,11 @@ private fun gameItemNames(game: GameKind): Map<Int, String>? = when (game) {
 
 /** Games whose bag prints pocket titles in caps; their item tables already are. */
 /** [id]'s name as this game's bag writes it (its own casing and spelling: "EXP. SHARE"). */
-internal fun bagItemName(id: Int): String = gameItemNames(activeGame)?.get(id) ?: itemName(id)
+internal fun bagItemName(id: Int): String =
+    if (OwnItemNames.lookup?.invoke(id).isNullOrEmpty()) zhItemName(id) ?: gameItemNames(activeGame)?.get(id) ?: itemName(id) else itemName(id)
+
+/** A Chinese screen's name for item [id] ([GameNamesZh], by the game's English name), over the bag's own capitals; else null. */
+private fun zhItemName(id: Int): String? = com.pokedaisy.app.companion.i18n.GameNamesZh.item(com.pokedaisy.app.companion.data.activeItemNames[id])
 
 /**
  * Item names from a game the app's tables don't cover (a 3DS game, read from its cart: n3ds/Gen6Text.kt): set, the bag
@@ -156,7 +160,9 @@ val LocalItemNames = androidx.compose.runtime.staticCompositionLocalOf<((Int) ->
 /** [LocalItemNames] for screens hosted where nothing provides it (the game screen's companion, its HUD): the running 3DS
  * game's, set by [com.pokedaisy.app.n3ds.N3dsSession] while it runs; null = none. */
 object OwnItemNames {
-    @Volatile var lookup: ((Int) -> String?)? = null
+    var lookup: ((Int) -> String?)?
+        get() = com.pokedaisy.app.companion.data.ownItemName
+        set(v) { com.pokedaisy.app.companion.data.ownItemName = v }
 }
 
 /** [LocalItemNames], else [OwnItemNames]. */
@@ -911,9 +917,9 @@ private fun lightBagFor(game: GameKind, hgssPocket: Int = 0): BagPalette = when 
     GameKind.YELLOW, GameKind.YELLOW_LEGACY -> YellowBag
     GameKind.RED, GameKind.BLUE, GameKind.GREEN_JP -> RedBlueBag
     GameKind.BROWN -> BrownBag
-    GameKind.PURE_RED, GameKind.PURE_BLUE -> PureRgbBag
+    GameKind.PURE_RED, GameKind.PURE_BLUE, GameKind.PURE_GREEN -> PureRgbBag
     // Gold's and Silver's PACK is Crystal's, pixel for pixel (sampled headless in both).
-    GameKind.CRYSTAL, GameKind.GOLD, GameKind.SILVER, GameKind.CRYSTAL_LEGACY -> CrystalBag
+    GameKind.CRYSTAL, GameKind.GOLD, GameKind.SILVER, GameKind.CRYSTAL_LEGACY, GameKind.AMBROSIA -> CrystalBag
     GameKind.CRYSTAL_CLEAR -> CrystalClearBag
     // Prism's PACK: Crystal's blue checks and text boxes.
     GameKind.PRISM -> CrystalBag
@@ -922,7 +928,7 @@ private fun lightBagFor(game: GameKind, hgssPocket: Int = 0): BagPalette = when 
     GameKind.MONOMYTH -> MonomythBag
     GameKind.POKEMON_X, GameKind.POKEMON_Y -> XyBag
     GameKind.POKEMON_OMEGA_RUBY, GameKind.POKEMON_ALPHA_SAPPHIRE -> OrasBag
-    GameKind.POKEMON_SUN, GameKind.POKEMON_MOON -> SmBag
+    GameKind.POKEMON_SUN, GameKind.POKEMON_MOON, GameKind.POKEMON_ULTRA_SUN, GameKind.POKEMON_ULTRA_MOON -> SmBag
     GameKind.HEARTGOLD, GameKind.SOULSILVER -> hgssBags.getOrElse(hgssPocket) { HeartGoldBag }
     GameKind.PLATINUM -> PlatinumBag
     GameKind.BLACK, GameKind.WHITE, GameKind.BLACK2, GameKind.WHITE2 -> BlackBag
@@ -934,6 +940,7 @@ private fun lightBagFor(game: GameKind, hgssPocket: Int = 0): BagPalette = when 
     GameKind.WISHES -> EmeraldBag
     GameKind.CERULEUM -> EmeraldBag
     GameKind.RECORDKEEPERS -> EmeraldBag
+    GameKind.EMERALD_EX -> EmeraldBag
     GameKind.FIRERED -> if (com.pokedaisy.app.companion.data.runningGhostGrey) GhostGreyBag else FireRedBag
     else -> FireRedBag
 }
@@ -980,7 +987,7 @@ fun ItemsScreen(
     val ownNames = ownItemNames()
     val caps = if (ownNames != null) null else gameItemNames(activeGame)
     val shown = listed.map { item ->
-        val name = caps?.get(item.itemId) ?: item.name
+        val name = (if (ownNames != null) null else zhItemName(item.itemId)) ?: caps?.get(item.itemId) ?: item.name
         item.copy(name = (if (ownNames != null) null else tmMoves[item.itemId])?.let { "$name $it" } ?: name)
     }
     val m = rememberGbaTextMetrics()
@@ -1178,7 +1185,12 @@ fun ItemsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .drawBehind { drawLayeredBox(pal.panelLayers.inPx(u.toPx()), pal.fill, radius = pal.corner * u.toPx()) }
+                    .drawBehind {
+                        val framed = pal.panelLayers.inPx(u.toPx())
+                        // (ALL is level with its top: no cut corner there.)
+                        if (cutBoxes) drawCutPanel(pal.fill, gbaPixelPx(), cutFrameColor(framed), cutFrameWidth(framed, gbaPixelPx()), squareTopLeft = true)
+                        else drawLayeredBox(framed, pal.fill, radius = pal.corner * u.toPx())
+                    }
                     .padding(panelFrame + u * 3),
             ) {
                 if (listed.isEmpty() || sorted.isEmpty()) {
@@ -1257,18 +1269,18 @@ fun ItemsScreen(
                 // The PC's items here (the button flips the list back and forth, BAG in the PC's), else PC anywhere (GitHub
                 // #85): the game's own PC over the field; a "not now" pops up over the bag.
                 if (pcItemsHere) {
-                    PcButton(pal, m, width = tabWidth - u * 4, label = tr(if (pcView) "BAG" else "PC"), inGame = false,
+                    PcButton(pal, m, width = if (modernButtons) tabWidth - MODERN_TAB_GAP else tabWidth - u * 4, label = tr(if (pcView) "BAG" else "PC"), inGame = false,
                         badge = NewFeatures.badge(NewFeatures.PC_ITEMS)) {
                         pcViewWanted = !pcView
                         selectedItem = null
                         selectedCategory = null
                     }
                 } else if (itemUse?.canPc() == true) {
-                    PcButton(pal, m, width = tabWidth - u * 4, badge = itemUse.actionBadge) {
+                    PcButton(pal, m, width = if (modernButtons) tabWidth - MODERN_TAB_GAP else tabWidth - u * 4, badge = itemUse.actionBadge) {
                         itemUse.openPc { o -> if (o.result != ItemUseResult.USED) notice = ItemNotice(0, itemUseMessage(o), ok = false) }
                     }
                 }
-                SortButton(sortLabel(sort), pal, m, width = tabWidth - u * 4) {
+                SortButton(sortLabel(sort), pal, m, width = if (modernButtons) tabWidth - MODERN_TAB_GAP else tabWidth - u * 4) {
                     sort = ItemSort.entries[(sort.ordinal + 1) % ItemSort.entries.size]
                 }
             }
@@ -1297,6 +1309,7 @@ fun ItemsScreen(
                 actionFocus = actionFocus,
                 message = message,
                 useBadge = itemUse?.useBadge(item.itemId),
+                giveBadge = itemUse?.giveBadge(item.itemId),
                 // An item used or given away to the last leaves the bag: nothing left to tap.
                 onUse = itemUse?.takeIf { !pcView && it.canUse(item.itemId) && items.any { i -> i.itemId == item.itemId } }?.let { use ->
                     {
@@ -1601,20 +1614,21 @@ private fun FolderTab(
     // carries the orange underline the game draws under its pocket title.
     val reach = if (selected) pal.selectedFillReach else 0
     val focused by noRipple.collectIsFocusedAsState()
-    // VIEW MODERN: its own folder tab (drawModernFolderTab), square where it meets the window, the open one solid in the header's colour.
-    if (modernView) {
+    // VIEW MODERN: a button beside the window, like SETTINGS' and GUIDE's tabs.
+    if (modernButtons) {
+        val corner = 14.dp
         Box(
             contentAlignment = Alignment.CenterStart,
             modifier = Modifier
-                .width(tabWidth)
-                .drawBehind {
-                    drawModernFolderTab(false, pal.fill, if (selected) OptionColors.headerFill else lerp(pal.fill, OptionColors.headerFill, 0.1f), pal.panelLayers.first().first, u.toPx() * 6, panelFrame.toPx() + 2.dp.toPx())
-                }
+                .width(tabWidth - MODERN_TAB_GAP)
+                .gbaFocusRing(focused, androidx.compose.foundation.shape.RoundedCornerShape(corner))
+                .drawBehind { modernButton(ModernButtons.accent.takeIf { selected }, corner = corner) }
                 .soundClickable(interactionSource = noRipple, indication = null, onClick = onClick)
-                .gbaFocusRing(focused, androidx.compose.foundation.shape.RoundedCornerShape(topStart = u * 6, bottomStart = u * 6))
-                .padding(start = u * 7, end = u * 4, top = u * 5, bottom = u * 5),
+                .padding(start = 12.dp, end = 8.dp, top = u * 4, bottom = u * 4 + ModernButtons.lift),
         ) {
-            GbaText(label, if (selected) OptionColors.headerText else pal.text, Color.Transparent, rememberGbaTextMetrics(1f), bold = true)
+            androidx.compose.runtime.CompositionLocalProvider(LocalButtonText provides true) {
+                GbaText(label, if (selected) Color.White else ModernButtons.text, Color.Transparent, rememberGbaTextMetrics(1f).forButton())
+            }
         }
         return@KeepCaps
     }
@@ -1631,6 +1645,12 @@ private fun FolderTab(
                     return@drawBehind
                 }
                 val windowEdge = tabWidth.toPx()
+                // RETRO's one line: the tab runs on over the window's, the two lines one.
+                if (cutBoxes) {
+                    val line = cutFrameWidth(layers, px)
+                    inset(left = 0f, top = 0f, right = size.width - windowEdge - line, bottom = 0f) { drawLayeredBox(layers, pal.tabFill, radius, openRight = true) }
+                    return@drawBehind
+                }
                 val (border, borderWidth) = layers.first()
                 val borderEnd = windowEdge + pal.selectedBorderReach * px
                 clipRect(right = borderEnd) { drawLayeredBox(emptyList(), border, radius, openRight = true) }
@@ -1674,6 +1694,19 @@ private fun FolderTab(
     }
 }}
 
+/** [SortButton]'s and [PcButton]'s words: the description bar's, or a MODERN button's. */
+private val BagPalette.buttonText: Color get() = if (modernButtons) ModernButtons.text else descText
+private val BagPalette.buttonTextShadow: Color get() = if (modernButtons) Color.Transparent else descTextShadow
+
+@Composable
+private fun BagButtonText(label: String, pal: BagPalette, m: GbaTextMetrics) =
+    androidx.compose.runtime.CompositionLocalProvider(LocalButtonText provides modernButtons) {
+        GbaText(label, pal.buttonText, pal.buttonTextShadow, if (modernButtons) rememberGbaTextMetrics(1f) else m)
+    }
+
+/** VIEW MODERN: the room between the tabs' column and the window. */
+private val MODERN_TAB_GAP = 8.dp
+
 /**
  * Deliberately not tab-shaped: a free-standing rounded button in the
  * description bar's colors, with a drawn up/down sort icon, pinned apart from
@@ -1688,18 +1721,19 @@ private fun SortButton(label: String, pal: BagPalette, m: GbaTextMetrics, width:
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
         modifier = Modifier
-            .padding(start = u * 2)
+            .padding(start = if (modernButtons) 0.dp else u * 2)
             .width(width)
-            .gbaFocusRing(focused, PixelRoundedShape(u * 6))
+            .gbaFocusRing(focused, if (modernButtons) androidx.compose.foundation.shape.RoundedCornerShape(BUTTON_CORNER) else PixelRoundedShape(u * 6))
             .drawBehind {
-                drawLayeredBox(pal.descLayers.inPx(u.toPx()), pal.descFill, radius = pal.corner * 3 / 2 * u.toPx(), twoTone = true)
+                if (modernButtons) modernButton(null) else drawLayeredBox(pal.descLayers.inPx(u.toPx()), pal.descFill, radius = pal.corner * 3 / 2 * u.toPx(), twoTone = true)
             }
             .soundClickable(interactionSource = noRipple, indication = null, onClick = onClick)
-            .padding(horizontal = u * 6, vertical = u * 6),
+            .padding(horizontal = u * 6, vertical = u * if (modernButtons) 4 else 6)
+            .padding(bottom = if (modernButtons) ModernButtons.lift else 0.dp),
     ) {
         SortIcon(pal, m)
         Spacer(Modifier.width(u * 4))
-        GbaText(label, pal.descText, pal.descTextShadow, m)
+        BagButtonText(label, pal, m)
     }
 }
 
@@ -1719,21 +1753,22 @@ private fun PcButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
         modifier = Modifier
-            .padding(start = u * 2)
+            .padding(start = if (modernButtons) 0.dp else u * 2)
             .width(width)
-            .gbaFocusRing(focused, PixelRoundedShape(u * 6))
-            .drawBehind { drawLayeredBox(pal.descLayers.inPx(u.toPx()), pal.descFill, radius = pal.corner * 3 / 2 * u.toPx(), twoTone = true) }
+            .gbaFocusRing(focused, if (modernButtons) androidx.compose.foundation.shape.RoundedCornerShape(BUTTON_CORNER) else PixelRoundedShape(u * 6))
+            .drawBehind { if (modernButtons) modernButton(null) else drawLayeredBox(pal.descLayers.inPx(u.toPx()), pal.descFill, radius = pal.corner * 3 / 2 * u.toPx(), twoTone = true) }
             .soundClickable(interactionSource = noRipple, indication = null, onClick = onClick)
-            .padding(horizontal = u * 6, vertical = u * 6),
+            .padding(horizontal = u * 6, vertical = u * if (modernButtons) 4 else 6)
+            .padding(bottom = if (modernButtons) ModernButtons.lift else 0.dp),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             badge?.let { OptionBadge(it, m, fill = OptionColors.newBadge) }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GbaText(label, pal.descText, pal.descTextShadow, m)
+                BagButtonText(label, pal, m)
                 // It opens the game's own PC, not a companion page (the HUD's PC has the same mark).
                 if (inGame) {
                     Spacer(Modifier.width(u * 3))
-                    ShadowedPixelIcon(PixelIcons.inGame, pal.descText, pal.descTextShadow, m, cell = m.fontPixel.let { with(LocalDensity.current) { it.toDp() } })
+                    ShadowedPixelIcon(PixelIcons.inGame, pal.buttonText, pal.buttonTextShadow, m, cell = m.fontPixel.let { with(LocalDensity.current) { it.toDp() } })
                 }
             }
         }
@@ -1754,8 +1789,8 @@ private fun SortIcon(pal: BagPalette, m: GbaTextMetrics) {
             close()
         }
         for (up in listOf(true, false)) {
-            drawPath(tri(fp, fp, up), pal.descTextShadow)
-            drawPath(tri(0f, 0f, up), pal.descText)
+            drawPath(tri(fp, fp, up), pal.buttonTextShadow)
+            drawPath(tri(0f, 0f, up), pal.buttonText)
         }
     }
 }
@@ -1867,6 +1902,7 @@ private fun ItemDescriptionBar(
     /** What the last USE / GIVE did, in place of the description. */
     message: String? = null,
     useBadge: String? = null,
+    giveBadge: String? = null,
     /** USE / GIVE buttons; null = none for this item here. */
     onUse: (() -> Unit)? = null,
     onGive: (() -> Unit)? = null,
@@ -1937,7 +1973,7 @@ private fun ItemDescriptionBar(
                     Spacer(Modifier.weight(1f))
                     Row(horizontalArrangement = Arrangement.spacedBy(u * 6)) {
                         if (onUse != null) OptionButton("USE", m, onClick = onUse, modifier = Modifier.action(true), labelBadge = useBadge)
-                        if (onGive != null) OptionButton("GIVE", m, onClick = onGive, modifier = Modifier.action(onUse == null))
+                        if (onGive != null) OptionButton("GIVE", m, onClick = onGive, modifier = Modifier.action(onUse == null), labelBadge = giveBadge)
                         if (pcMove != null) OptionButton(pcMove.first, m, onClick = pcMove.second, modifier = Modifier.action(onUse == null && onGive == null))
                     }
                 }

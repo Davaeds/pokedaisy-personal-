@@ -23,7 +23,7 @@ import okio.Path
  * in every language and the hacks on that code. Patched with the other game options ([com.pokedaisy.app.EmulatorEngine]'s
  * applyTmPatch), again whenever the cap moves. Played headless on FireRed rev 1 and Emerald.
  *
- * The Game Boy games ([Found.gb], found by [GbGamePatches.levelCap]) have no such checks per level: Gen 1's GainExperience and
+ * The Game Boy games ([Found.writer], found by [GbGamePatches.levelCap]) have no such checks per level: Gen 1's GainExperience and
  * Gen 2's GiveExperiencePoints add the whole win and then cut the EXP down to MAX_LEVEL's. So a Pokémon at the cap or past it
  * is skipped where the loop checks its HP (no EXP, no stat EXP, no message, as Gen 3's case 2), and the cut is at the cap's
  * level instead of 100 (Gen 2's EXP bar too): one below the cap stops there with that level's EXP. Their NEXT BOSS comes from
@@ -34,8 +34,19 @@ object LevelCap {
      * when the level is 100. */
     class Site(val addr: Long, val expect: ByteArray, val skipsOnEqual: Boolean)
 
-    /** [sites]: Gen 3's two checks; [gb]: a Game Boy cart's writes for a cap (its hook, trampoline and MAX_LEVEL cuts). */
-    class Found(val sites: List<Site>, val gb: ((Int) -> List<InstantText.Write>)? = null)
+    /** [sites]: Gen 3's two checks; [writer]: a game's own writes for a cap instead (a Game Boy cart's hook, trampoline and
+     * MAX_LEVEL cuts; a gcc build's challenge cap, [findChallengeCap]); [ds]: a DS game's, whose battle code its native side
+     * patches itself (pk_nds_field.cpp's pk_nds_level_cap_tick). */
+    class Found(val sites: List<Site>, val ds: Boolean = false, val writer: ((Int) -> List<InstantText.Write>)? = null)
+
+    /** The DS games whose battle EXP checks are known (Platinum rev 1, HeartGold / SoulSilver, Black / White / Black 2 /
+     * White 2, US / Europe), on every DS core; null = N/A (a hack keeping retail's header, another cart). */
+    fun dsFind(code: String, rev: Int, hack: Boolean): Found? = when {
+        hack -> null
+        code == "CPUE" && rev == 1 || rev == 0 && code in setOf("IPKE", "IPGE", "IRBO", "IRAO", "IREO", "IRDO") ||
+            (code to rev) in DsBag.SAME_CODE_BUILDS -> Found(emptyList(), ds = true)
+        else -> null
+    }
 
     /** The cap now: [level], from [boss]'s team (its title as the guide has it). */
     data class Cap(val level: Int, val boss: String)
@@ -62,7 +73,12 @@ object LevelCap {
 
     /** [at] = Cmd_getexp's ROM offset from a game kit ([com.pokedaisy.app.companion.kits.KitFeatures]), else searched. */
     fun find(rom: LittleEndianReader, at: Int? = null): Found? {
-        val c = ExpShare.getexp(rom, at) ?: return null
+        val c = ExpShare.getexp(rom, at) ?: return if (at == null) findChallengeCap(rom) ?: findPartyLevelCap(rom) else null
+        return getexpChecks(rom, c) ?: if (at == null) findPartyLevelCap(rom) else null
+    }
+
+    /** getexp's two `cmp r0, #100` level checks from [c] (Cmd_getexp's ROM offset), or null. */
+    private fun getexpChecks(rom: LittleEndianReader, c: Int): Found? {
         val end = minOf(rom.limit() - 10, c + BODY)
         // `movs r1, #MON_DATA_LEVEL; bl GetMonData; cmp r0, #100; b<eq|ne>`: the level checks, both calling one GetMonData.
         val hits = ArrayList<Pair<Int, Int>>()
@@ -86,10 +102,103 @@ object LevelCap {
         return Found(sites)
     }
 
+    /**
+     * A gcc build of pokeemerald-expansion with a level cap of its own behind a challenge option (Heart and Soul's
+     * `tx_Challenges_LevelCap`): Cmd_getexp already cuts a win to the cap's EXP, but only while that option is on -
+     * `if ((B_EXP_CAP_TYPE == EXP_CAP_HARD || <option>) && reward != 0)`, then `levelCap = GetCurrentLevelCap()`, a Pokémon at
+     * it or past it gets nothing and one below stops at that level's EXP. So the option's test (`tst` + `beq` past the
+     * block) becomes a `nop` and the call becomes `movs r0, #cap`: the game's own cap code with ours, in battles only (the
+     * day care and candies still ask GetCurrentLevelCap, the game's).
+     *
+     * Found by shape: GetCurrentLevelCap is called between GetMonData(EXP) and GetMonData(LEVEL) + `cmp r0, rN; bcc`, and
+     * returns MAX_LEVEL early (`movs r0, #100` in its first instructions); a `b` into that block sits right after the
+     * `tst` / `beq` that skips it. Only where all of it is in the ROM once. Heart and Soul 0x080B0094 / 0x080B02AC.
+     */
+    internal fun findChallengeCap(rom: LittleEndianReader): Found? {
+        val n = rom.limit() and 1.inv()
+        fun h(at: Int) = if (at in 0 until n - 1) rom.getShort(at).toInt() and 0xFFFF else -1
+        fun returnsMax(f: Int) = (0 until 0x20 step 2).any { h(f + it) == (0x2000 or MAX_LEVEL) }
+        fun movsR1(at: Int) = h(at) and 0xFF00 == 0x2100
+        val found = ArrayList<Pair<Int, Int>>()
+        var i = 0x10
+        while (i + 0x40 < n) {
+            val f = blTarget(rom, i)
+            if (f == null || !returnsMax(f)) { i += 2; continue }
+            // GetMonData(mon, MON_DATA_EXP) just before: `movs r1, #imm` ... `bl G` (str r0 in between at most).
+            val g = (4..12 step 2).firstNotNullOfOrNull { k -> blTarget(rom, i - k)?.takeIf { movsR1(i - k - 2) || movsR1(i - k - 4) || movsR1(i - k - 6) } }
+            // Then GetMonData(mon, MON_DATA_LEVEL) and `cmp r0, rN; bcc`.
+            val then = g != null && (4 until 0x20 step 2).any { k ->
+                blTarget(rom, i + k) == g && (4..10 step 2).any { m ->
+                    h(i + k + m) and 0xFFC7 == 0x4280 && (2..6 step 2).any { b -> h(i + k + m + b) and 0xFF00 == 0xD300 }
+                }
+            }
+            if (!then) { i += 2; continue }
+            // A `b` into the block (from i - 0x40) whose `tst` + `beq` just before skips it.
+            for (b in maxOf(0, i - 0x800) until i step 2) {
+                val w = h(b)
+                if (w and 0xF800 != 0xE000) continue
+                var off = w and 0x7FF
+                if (off and 0x400 != 0) off -= 0x800
+                val t = b + 4 + off * 2
+                if (t !in i - 0x40 until i) continue
+                for (q in b - 0x14 until b step 2) {
+                    val e = h(q)
+                    if (e and 0xFF00 != 0xD000 || h(q - 2) and 0xFFC0 != 0x4200) continue
+                    if (q + 4 + (e and 0xFF).toByte() * 2 == b + 2) found += q to i
+                }
+            }
+            i += 2
+        }
+        val (guard, call) = found.distinct().singleOrNull() ?: return null
+        val guardNow = ByteArray(2) { rom.get(guard + it) }
+        val callNow = ByteArray(4) { rom.get(call + it) }
+        return Found(emptyList()) { cap ->
+            listOf(
+                InstantText.Write(ROM_BASE + guard, guardNow, byteArrayOf(0xC0.toByte(), 0x46)),
+                InstantText.Write(ROM_BASE + call, callNow, byteArrayOf(cap.toByte(), 0x20, 0xC0.toByte(), 0x46)),
+            )
+        }
+    }
+
+    /**
+     * A game whose every level check asks one routine of its own for the cap (Modern Emerald's GetCurrentPartyLevelCap:
+     * getexp, Rare Candies, the day care and the summary all call it; its LEVEL CAP challenge option picks a table by
+     * badges, else MAX_LEVEL). That routine is found by the option's test - the save's two bits read (`movs rA, #3; ands
+     * rA, rB; cmp rA, #1; beq`), `movs r0, #MAX_LEVEL`, then `cmp rA, #2; beq` - and its `push` at most 0x60 bytes before;
+     * its first instruction becomes `movs r0, #cap; bx lr`, so the game's own checks hold everything at ours. Only where the
+     * shape is in the ROM once. Modern Emerald v3.6: 0x0820D684.
+     */
+    internal fun findPartyLevelCap(rom: LittleEndianReader): Found? {
+        val n = rom.limit() and 1.inv()
+        fun h(at: Int) = if (at in 0 until n - 1) rom.getShort(at).toInt() and 0xFFFF else -1
+        val found = ArrayList<Int>()
+        var i = 0x60
+        while (i + 0x10 < n) {
+            val x = h(i)
+            // movs rA, #3; ands rA, rB; cmp rA, #1; beq; movs r0, #100; cmp rA, #2; beq
+            if (x and 0xF8FF == 0x2003) {
+                val ra = (x shr 8) and 7
+                if (h(i + 2) and 0xFFC7 == (0x4000 or ra) && h(i + 4) == (0x2801 or (ra shl 8)) && h(i + 6) and 0xFF00 == 0xD000 &&
+                    h(i + 8) == (0x2000 or MAX_LEVEL) && h(i + 10) == (0x2802 or (ra shl 8)) && h(i + 12) and 0xFF00 == 0xD000
+                ) {
+                    // The routine's `push {..., lr}`, with no other routine's return between it and here.
+                    var p = i - 2
+                    while (p >= i - 0x60 && h(p) and 0xFF00 != 0xB500 && h(p) != 0x4770 && h(p) and 0xFF00 != 0xBD00) p -= 2
+                    if (p >= i - 0x60 && h(p) and 0xFF00 == 0xB500) found += p
+                }
+            }
+            i += 2
+        }
+        val at = found.distinct().singleOrNull() ?: return null
+        val now = ByteArray(4) { rom.get(at + it) }
+        return Found(emptyList()) { cap -> listOf(InstantText.Write(ROM_BASE + at, now, byteArrayOf(cap.toByte(), 0x20, 0x70, 0x47))) }
+    }
+
     /** [f]'s writes for a cap of [level] (1..99): each `cmp r0, #level` and its branch taken on "at or past it". */
     fun writes(f: Found, level: Int): List<InstantText.Write> {
         require(level in 1 until MAX_LEVEL)
-        f.gb?.let { return it(level) }
+        if (f.ds) return emptyList()
+        f.writer?.let { return it(level) }
         return f.sites.map { s ->
             val v = s.expect.copyOf()
             v[0] = level.toByte()
@@ -109,14 +218,23 @@ object LevelCap {
         val live = snap.guideTables
         val guide = gameGuide(guideId(snap.game, live)) ?: return null
         // A Game Boy game's teams come from its guide's world; a GBA game's from the ROM's trainer table.
-        if (live == null && guide.world == null) return null
+        if (live == null && guide.world == null && guide.bosses.none { it.level != null }) return null
         val bosses = guide.bossesFor?.invoke(snap.mapGroup) ?: guide.bosses
-        val boss = bosses.firstOrNull { !it.isDone(p) } ?: return null
-        val top = boss.trainers(p).mapNotNull { id ->
+        val ahead = bosses.dropWhile { it.isDone(p) }
+        val boss = ahead.firstOrNull() ?: return null
+        fun topOf(b: Boss): Int? = b.level ?: b.trainers(p).mapNotNull { id ->
             (guide.world?.party(id, p) ?: live?.let { GuideRomSource.party(it, id) })?.maxOfOrNull { it.level }
-        }.maxOrNull() ?: return null
-        return if (top in 1 until MAX_LEVEL) Cap(top, boss.title) else null
+        }.maxOrNull()
+        // The League is one run (no way out between the Elite Four's rooms): its cap is the highest level of what's
+        // still ahead there, the champion's in the end, not the first member's (a 1.7.0 report: FireRed's cap after the
+        // eighth badge was Lorelei's, so the team couldn't grow for the champion).
+        val run = if (boss.where in LEAGUE) ahead.takeWhile { it.where == boss.where && !it.isDone(p) } else listOf(boss)
+        val (top, title) = run.mapNotNull { b -> topOf(b)?.let { it to b.title } }.maxByOrNull { it.first } ?: return null
+        return if (top in 1 until MAX_LEVEL) Cap(top, title) else null
     }
+
+    /** Where the guides put a League run's bosses: the Elite Four and the champion, fought one after another. */
+    internal val LEAGUE = setOf("POKéMON LEAGUE", "POKéMON LEAGUE REMATCH", "ZHERY LEAGUE", "LAUREN LEAGUE")
 
     /** Whether [snap]'s game has a NEXT BOSS list for the cap to follow (null = not known yet: no save read). */
     fun hasBosses(snap: SnapshotView): Boolean? {

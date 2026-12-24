@@ -62,7 +62,7 @@ class CustomizeActivity : ComponentActivity() {
                 picked.mapCatching { p -> com.pokedaisy.app.companion.ui.theme.CustomLook.setPicture(slot, p.bytes, p.animated) }
                     .onFailure { e ->
                         val why = if (e is com.pokedaisy.app.companion.ui.theme.LookImportError) tr(e.en, e.arg ?: "") else tr("That file couldn't be read.")
-                        android.widget.Toast.makeText(this, why, android.widget.Toast.LENGTH_LONG).show()
+                        AppToast.show(this, why, long = true)
                     }
                 wizard.changed()
             }
@@ -80,7 +80,8 @@ class CustomizeActivity : ComponentActivity() {
                 pickPicture.launch(arrayOf("image/*"))
             }
         }
-        setContent { AppTheme { com.pokedaisy.app.companion.ui.SnowOver { Root() } } }
+        edgeToEdge()
+        setContent { AppTheme { EdgePage(inside = true) { com.pokedaisy.app.companion.ui.SnowOver { com.pokedaisy.app.companion.ui.BackgroundTasksOver { Root() } } } } }
     }
 
     override fun onResume() {

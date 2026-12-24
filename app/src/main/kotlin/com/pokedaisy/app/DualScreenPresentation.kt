@@ -104,6 +104,14 @@ class DualScreenPresentation(
         decor.postDelayed(checkBars, BARS_SETTLE_MS)
     }
 
+    /** A finger went down on this screen. */
+    var onTouched: (() -> Unit)? = null
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) onTouched?.invoke()
+        return super.dispatchTouchEvent(ev)
+    }
+
     /**
      * Keys belong to the game: once the bottom screen is touched it holds key
      * focus, and a Dialog's own BACK would dismiss the companion while the game
@@ -156,10 +164,14 @@ class DualScreenPresentation(
             gamePick: com.pokedaisy.app.companion.GamePickActions? = null,
             shareBestEffort: com.pokedaisy.app.companion.data.BestEffortSharing? = null,
             topStrip: (@androidx.compose.runtime.Composable () -> Unit)? = null,
+            /** The QUICK MENU's actions, for HOME's shortcuts. */
+            quickActions: com.pokedaisy.app.companion.ui.QuickActions? = null,
             /** The game's buttons, while they steer this companion (X on the field: [focus]). */
             keys: com.pokedaisy.app.companion.ui.CompanionKeys? = null,
             /** True while the game's buttons are this companion's ([CompanionFocusHost]). */
             focus: (() -> Boolean)? = null,
+            /** Which battle menu its buttons stand for ([com.pokedaisy.app.companion.BattleButtons]). */
+            onBattleMenu: ((Int) -> Unit)? = null,
         ): View = CompanionColors.track(ComposeView(context)).apply {
             setContent {
                 val snap by store.snapshot.collectAsState()
@@ -178,11 +190,11 @@ class DualScreenPresentation(
                             initialSettingsRow = if (ended > 0) "CUSTOMIZE" else initialSettingsRow,
                             back = back, keys = keys, clickSound = clickSound, achievements = achievements, statusBar = statusBar,
                             itemUse = itemUse, fly = fly, askForSupport = askForSupport, gamePick = gamePick,
-                            shareBestEffort = shareBestEffort, topStrip = topStrip,
+                            shareBestEffort = shareBestEffort, topStrip = topStrip, quickActions = quickActions,
                         )
                     }
                 }
-                if (keys != null && focus != null) CompanionFocusHost(focus(), keys, screen)
+                if (keys != null && focus != null) CompanionFocusHost(focus(), keys, onBattleMenu, screen)
                 else screen()
                 }
             }

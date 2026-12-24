@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.sin
 
 /**
@@ -34,6 +35,8 @@ enum class ModernGlyph(val top: Color, val low: Color) {
     GAMES(Color(0xFF6A9BF4), Color(0xFF3463D6)),
     TOOLS(Color(0xFFFFAE5C), Color(0xFFEE6A1E)),
     SETTINGS(Color(0xFF97A3BC), Color(0xFF5C6780)),
+    /** The library's CLOUD. */
+    CLOUD(Color(0xFF7CC8FF), Color(0xFF2F86E0)),
     PATCH(Color(0xFF5ED49A), Color(0xFF1F9E62)),
     LINK(Color(0xFFB08AF5), Color(0xFF7246D6)),
     EDIT(Color(0xFF5CCBF8), Color(0xFF1E7FE0)),
@@ -42,6 +45,9 @@ enum class ModernGlyph(val top: Color, val low: Color) {
     TRANSFER(Color(0xFF52D6C8), Color(0xFF00897B)),
     COLLECTION(Color(0xFFF69BBE), Color(0xFFD5205F)),
     PCGAME(Color(0xFF8E9CFF), Color(0xFF4652D6)),
+    KITS(Color(0xFFFFD45C), Color(0xFFE09A1E)),
+    /** TOOLS > RANDOMIZE. */
+    RANDOM(Color(0xFF7ADB86), Color(0xFF2F8A3E)),
     HOME(Color(0xFF7FB2FF), Color(0xFF3D6FE0)),
     PARTY(Color(0xFFFF7A7A), Color(0xFFD63838)),
     DEX(Color(0xFFFF9466), Color(0xFFDD4A26)),
@@ -60,6 +66,22 @@ enum class ModernGlyph(val top: Color, val low: Color) {
     DUNGEON(Color(0xFFE0A468), Color(0xFF9C5A24)),
     JOBS(Color(0xFF7FC8FF), Color(0xFF2E7FD8)),
     MORE(Color(0xFF97A3BC), Color(0xFF5C6780)),
+    /** The QUICK MENU's actions on HOME. */
+    PC(Color(0xFF8E9CFF), Color(0xFF4652D6)),
+    HEAL(Color(0xFFFF8FA8), Color(0xFFDD3566)),
+    TAKE_OFF(Color(0xFF7CC8FF), Color(0xFF2F86E0)),
+    LAND(Color(0xFF7CC8FF), Color(0xFF2F86E0)),
+    FLASH(Color(0xFFFFD866), Color(0xFFE09C14)),
+    GRASS(Color(0xFF7ADB86), Color(0xFF2F8A3E)),
+    STATE_SAVE(Color(0xFFCB96F4), Color(0xFF8A48D6)),
+    STATE_LOAD(Color(0xFFCB96F4), Color(0xFF8A48D6)),
+    FAST(Color(0xFFFFAE5C), Color(0xFFEE6A1E)),
+    TURBO(Color(0xFFFF8A6B), Color(0xFFD23A2A)),
+    TOUCH(Color(0xFF52D6C8), Color(0xFF00897B)),
+    COMPANION(Color(0xFF7FB2FF), Color(0xFF3D6FE0)),
+    RESET(Color(0xFF97A3BC), Color(0xFF5C6780)),
+    /** HOME's EDIT. */
+    PENCIL(Color.Unspecified, Color.Unspecified),
     SORT(Color.Unspecified, Color.Unspecified),
     SEARCH(Color.Unspecified, Color.Unspecified),
     GRID(Color.Unspecified, Color.Unspecified),
@@ -121,7 +143,7 @@ enum class ModernGlyph(val top: Color, val low: Color) {
         /** A library tool's glyph ([LibraryTool.id]). */
         fun forTool(id: String): ModernGlyph? = when (id) {
             "PATCH" -> PATCH; "LINK" -> LINK; "EDIT" -> EDIT; "TRADE" -> TRADE; "PALPARK" -> PALPARK
-            "TRANSFER" -> TRANSFER; "COLLECTION" -> COLLECTION; "PC" -> PCGAME
+            "TRANSFER" -> TRANSFER; "COLLECTION" -> COLLECTION; "PC" -> PCGAME; "KITS" -> KITS; "RANDOM" -> RANDOM
             else -> null
         }
     }
@@ -210,6 +232,11 @@ fun DrawScope.drawGlyph(glyph: ModernGlyph, c: Color) {
             circle(12f, 12f, 6.4f, fill = false, sw = 3.2f)
             circle(12f, 12f, 1.7f)
         }
+        ModernGlyph.CLOUD -> {
+            // A cloud: two puffs over a flat base, an arrow up into it.
+            path { m(7f, 19f); q(2.5f, 19f, 2.5f, 15f); q(2.5f, 11f, 6.8f, 11f); q(7.8f, 5f, 12.8f, 5f); q(17.6f, 5f, 18.4f, 10f); q(21.5f, 10.5f, 21.5f, 14.5f); q(21.5f, 19f, 17f, 19f); l(7f, 19f) }
+            line(12f, 16.5f, 12f, 10.5f); path { m(9.4f, 13f); l(12f, 10.4f); l(14.6f, 13f) }
+        }
         ModernGlyph.PATCH -> {
             // A bandage across, its dotted pad.
             rotate(-40f, p(12f, 12f)) {
@@ -231,6 +258,70 @@ fun DrawScope.drawGlyph(glyph: ModernGlyph, c: Color) {
             path { m(10f, 20f); l(5f, 20f); q(4f, 20f, 4f, 19f); l(4f, 5f); q(4f, 4f, 5f, 4f) }
             rrect(7f, 4f, 7f, 4.5f, 0.8f)
             path { m(13f, 21f); l(13.6f, 18.2f); l(19.5f, 12.3f); l(21.7f, 14.5f); l(15.8f, 20.4f); l(13f, 21f) }
+        }
+        ModernGlyph.PC -> {
+            // A monitor on its stand, a line of text on it.
+            rrect(3f, 4f, 18f, 12.5f, 2.5f, fill = false)
+            line(7f, 8.5f, 13f, 8.5f); line(7f, 12f, 10f, 12f)
+            line(12f, 17f, 12f, 20f); line(8f, 20.5f, 16f, 20.5f)
+        }
+        ModernGlyph.HEAL -> {
+            // A heart with a cross in it.
+            path { m(12f, 20.5f); l(4.6f, 13f); q(1.6f, 9.4f, 4.3f, 6f); q(8f, 2.6f, 12f, 6.8f); q(16f, 2.6f, 19.7f, 6f); q(22.4f, 9.4f, 19.4f, 13f); l(12f, 20.5f) }
+            line(12f, 9f, 12f, 15f); line(9f, 12f, 15f, 12f)
+        }
+        ModernGlyph.TAKE_OFF, ModernGlyph.LAND -> {
+            // Two wings, an arrow up (or down) between them.
+            path { m(8f, 18f); q(2f, 17f, 2f, 8f); q(6f, 11f, 8.5f, 11f) }
+            path { m(16f, 18f); q(22f, 17f, 22f, 8f); q(18f, 11f, 15.5f, 11f) }
+            line(12f, 5f, 12f, 19f)
+            if (glyph == ModernGlyph.TAKE_OFF) path { m(9f, 8f); l(12f, 5f); l(15f, 8f) } else path { m(9f, 16f); l(12f, 19f); l(15f, 16f) }
+        }
+        ModernGlyph.FLASH -> {
+            // A light with its rays.
+            circle(12f, 12f, 4f, fill = false)
+            for (i in 0 until 8) rotate(i * 45f, p(12f, 12f)) { line(12f, 2.5f, 12f, 5f) }
+        }
+        ModernGlyph.GRASS -> {
+            // Three blades.
+            path { m(9.5f, 20f); q(9f, 11f, 3.5f, 8f); q(3.5f, 16f, 6.5f, 20f) }
+            path { m(9.5f, 20f); q(9.5f, 10f, 12f, 4f); q(14.5f, 10f, 14.5f, 20f) }
+            path { m(14.5f, 20f); q(15f, 11f, 20.5f, 8f); q(20.5f, 16f, 17.5f, 20f); l(6.5f, 20f) }
+        }
+        ModernGlyph.STATE_SAVE, ModernGlyph.STATE_LOAD -> {
+            // A tray, an arrow into it (or out of it).
+            path { m(4f, 14f); l(4f, 18f); q(4f, 20f, 6f, 20f); l(18f, 20f); q(20f, 20f, 20f, 18f); l(20f, 14f) }
+            line(12f, 4f, 12f, 15f)
+            if (glyph == ModernGlyph.STATE_SAVE) path { m(8f, 11f); l(12f, 15f); l(16f, 11f) } else path { m(8f, 8f); l(12f, 4f); l(16f, 8f) }
+        }
+        ModernGlyph.FAST -> {
+            // Two arrowheads to the right.
+            path(fill = true) { m(4f, 6f); l(12f, 12f); l(4f, 18f); close() }
+            path(fill = true) { m(12f, 6f); l(20f, 12f); l(12f, 18f); close() }
+        }
+        ModernGlyph.TURBO -> {
+            // A round button, its presses at both sides.
+            circle(12f, 12f, 4.5f)
+            path { m(5.5f, 6.5f); q(2f, 12f, 5.5f, 17.5f) }; path { m(18.5f, 6.5f); q(22f, 12f, 18.5f, 17.5f) }
+        }
+        ModernGlyph.TOUCH -> {
+            // A screen, a fingertip's ring on it.
+            rrect(3f, 5f, 18f, 14f, 2.5f, fill = false)
+            circle(12f, 12f, 1.5f); circle(12f, 12f, 4.2f, fill = false, sw = 1.5f)
+        }
+        ModernGlyph.COMPANION -> {
+            // The game's screen with the companion's panel at its side.
+            rrect(3f, 5f, 18f, 14f, 2.5f, fill = false)
+            rrect(13f, 8f, 5f, 8f, 1f)
+        }
+        ModernGlyph.RESET -> {
+            // An arrow round, a power line on top.
+            path { m(8f, 6f); q(3.5f, 8.5f, 4.2f, 13.5f); q(5.5f, 20f, 12f, 20f); q(18.5f, 20f, 19.8f, 13.5f); q(20.5f, 8.5f, 16f, 6f) }
+            line(12f, 3f, 12f, 11f)
+        }
+        ModernGlyph.PENCIL -> {
+            path { m(4f, 20f); l(5f, 15.5f); l(16f, 4.5f); l(19.5f, 8f); l(8.5f, 19f); l(4f, 20f) }
+            line(13.5f, 7f, 17f, 10.5f)
         }
         ModernGlyph.TRADE -> {
             // Two arrows the other way round.
@@ -254,6 +345,18 @@ fun DrawScope.drawGlyph(glyph: ModernGlyph, c: Color) {
             for ((x, y) in listOf(7f to 7f, 17f to 7f, 7f to 17f, 17f to 17f)) {
                 circle(x, y, 4.2f, fill = false, sw = 1.8f); line(x - 4f, y, x + 4f, y, 1.6f); circle(x, y, 1.2f)
             }
+        }
+        ModernGlyph.KITS -> {
+            // A parcel, its lid's seam and a down arrow on it: a kit to get.
+            rrect(4f, 8f, 16f, 12.5f, 1.8f, fill = false)
+            path { m(4f, 8f); l(7f, 3.5f); l(17f, 3.5f); l(20f, 8f) }
+            line(12f, 3.5f, 12f, 8f, 1.6f)
+            line(12f, 10.5f, 12f, 17.5f, 2f); path { m(8.8f, 14.5f); l(12f, 17.8f); l(15.2f, 14.5f) }
+        }
+        ModernGlyph.RANDOM -> {
+            // A die showing five.
+            rrect(3.5f, 3.5f, 17f, 17f, 3.5f, fill = false)
+            for ((x, y) in listOf(8f to 8f, 16f to 8f, 12f to 12f, 8f to 16f, 16f to 16f)) circle(x, y, 1.6f)
         }
         ModernGlyph.PCGAME -> {
             // A desktop screen on its stand.
@@ -524,50 +627,94 @@ fun AppLogo(modifier: Modifier = Modifier) {
 }
 
 /**
- * The flower drawn smooth (our own, after the pixel logo): eight round petals, the top ones red and the bottom ones white,
- * split by a dark band across the middle, a yellow ring with a white button in the centre, a dark outline round it all.
+ * The pixel flower ([LOGO_ROWS]) drawn smooth, on its own 32 x 32 grid (the user's picks, 2026-12-20: RETRO's flower in cleaner,
+ * thin lines, its petals a little elliptical): eight petals, the 12, 3, 6 and 9 o'clock ones over the diagonal ones, each lit
+ * from the top left and shaded at the bottom right; red above, white below, the side ones split by the dark band; a yellow ring
+ * round a white button.
  */
 fun DrawScope.drawModernLogo() {
     val s = size.minDimension
-    val c = Offset(size.width / 2f, size.height / 2f)
-    val ink = Color(0xFF26222A)
-    val red = Color(0xFFE8382C)
-    val redLow = Color(0xFFB8221A)
-    val white = Color(0xFFFFFFFF)
-    val whiteLow = Color(0xFFC9CDD8)
-    // Each petal runs from the centre out and keeps its own outline all the way in (the pixel logo's dark lines between
-    // the petals, meeting under the centre).
-    val inner = s * 0.03f
-    val petalLen = s * 0.40f
-    val petalW = s * 0.22f
-    val out = s * 0.04f
-    fun petal(angle: Float, fillTop: Color, fillLow: Color, half: Boolean? = null) {
-        rotate(angle, c) {
-            val rect = Rect(c.x + inner, c.y - petalW / 2f, c.x + inner + petalLen, c.y + petalW / 2f)
-            fun fill() = drawOval(Brush.linearGradient(listOf(fillTop, fillLow), start = rect.topLeft, end = rect.bottomRight), rect.topLeft, rect.size)
-            fill()
-            drawOval(ink, rect.topLeft, rect.size, style = androidx.compose.ui.graphics.drawscope.Stroke(out))
+    withTransform({
+        translate((size.width - s) / 2f, (size.height - s) / 2f)
+        scale(s / LOGO_GRID, s / LOGO_GRID, Offset.Zero)
+    }) {
+        for (part in modernLogo) {
+            if (part.outline) drawPath(part.path, part.color, style = Stroke(LOGO_LINE, join = StrokeJoin.Round)) else drawPath(part.path, part.color)
         }
+        val c = Offset(LOGO_GRID / 2f, LOGO_GRID / 2f)
+        drawRect(LOGO_INK, Offset(0.6f, c.y - 0.65f), Size(LOGO_GRID - 1.2f, 1.3f))
+        drawCircle(LOGO_INK, 6.2f, c)
+        drawCircle(Color(0xFFF8D030), 5.1f, c)
+        drawPath(modernLogoShine, Color(0xFFFFF0A0))
+        drawCircle(LOGO_INK, 3f, c)
+        drawCircle(Color(0xFFFFF8D8), 2.05f, c)
     }
-    val angles = listOf(0f, 45f, 90f, 135f, 180f, 225f, 270f, 315f)
-    // A dark silhouette under them all, so the flower has an outer outline too.
-    for (a in angles) rotate(a, c) {
-        drawOval(ink, Offset(c.x + inner - out, c.y - petalW / 2f - out), Size(petalLen + 2 * out, petalW + 2 * out))
+}
+
+private const val LOGO_GRID = 32f
+private const val LOGO_LINE = 1.15f
+private val LOGO_INK = Color(0xFF26222A)
+
+private class LogoPart(val path: Path, val color: Color, val outline: Boolean = false)
+
+/**
+ * A petal out from the flower's middle at [angle] (canvas degrees: 0 right, 90 down), the line's middle its edge: an ellipse a
+ * touch squarer than a true one ([PETAL_POWER]), so it stays wide where it goes under the yellow ring.
+ */
+private fun logoPetal(angle: Float): Path {
+    val r = angle * kotlin.math.PI.toFloat() / 180f
+    val mid = LOGO_GRID / 2f
+    val half = mid - LOGO_LINE / 2f - PETAL_CENTRE
+    return Path().apply {
+        val steps = 96
+        for (i in 0 until steps) {
+            val t = 2f * kotlin.math.PI.toFloat() * i / steps
+            fun bend(v: Float) = kotlin.math.abs(v).toDouble().pow(2.0 / PETAL_POWER).toFloat() * if (v < 0f) -1f else 1f
+            val a = PETAL_CENTRE + half * bend(cos(t))
+            val b = PETAL_HALF_WIDTH * bend(sin(t))
+            val x = mid + a * cos(r) - b * sin(r)
+            val y = mid + a * sin(r) + b * cos(r)
+            if (i == 0) moveTo(x, y) else lineTo(x, y)
+        }
+        close()
     }
-    // Canvas angles: 0 right, 90 down. The upper half red, the lower white; the two side petals split by the band.
-    // Diagonals first, then the straight ones over them, as the pixel logo layers them.
-    for (a in listOf(45f, 135f, 225f, 315f, 90f, 270f)) {
-        if (a > 180f) petal(a, red, redLow) else petal(a, white, whiteLow)
+}
+
+/** A petal's middle, out from the flower's; its half width; 2 = a true ellipse, more = squarer. */
+private const val PETAL_CENTRE = 9.9f
+private const val PETAL_HALF_WIDTH = 3.95f
+private const val PETAL_POWER = 2.2
+
+private fun Path.and(other: Path): Path = Path.combine(androidx.compose.ui.graphics.PathOperation.Intersect, this, other)
+private fun Path.moved(by: Float): Path = Path().also { it.addPath(this, Offset(by, by)) }
+
+/** [drawModernLogo]'s petals, worked out once: each one's shade, lit edge and face, then its outline, in the order they're drawn. */
+private val modernLogo: List<LogoPart> by lazy {
+    val out = mutableListOf<LogoPart>()
+    fun faces(petal: Path, white: Boolean, within: Path? = null) {
+        fun add(p: Path, c: Color) { out += LogoPart(if (within == null) p else p.and(within), c) }
+        val lit = petal.and(petal.moved(-0.85f))
+        add(petal, Color(if (white) 0xFFC4C8D4 else 0xFFB01C14))
+        add(lit, Color(if (white) 0xFFFFFFFF else 0xFFFF9080))
+        if (!white) add(lit.and(petal.moved(0.85f)), Color(0xFFE83028))
     }
-    for (a in listOf(0f, 180f)) {
-        clipRect(bottom = c.y) { petal(a, red, redLow) }
-        clipRect(top = c.y) { petal(a, white, whiteLow) }
+    for (a in listOf(45f, 135f, 225f, 315f, 90f, 270f, 0f, 180f)) {
+        val petal = logoPetal(a)
+        if (a == 0f || a == 180f) {
+            faces(petal, false, Path().apply { addRect(Rect(0f, 0f, LOGO_GRID, LOGO_GRID / 2f)) })
+            faces(petal, true, Path().apply { addRect(Rect(0f, LOGO_GRID / 2f, LOGO_GRID, LOGO_GRID)) })
+        } else faces(petal, white = a < 180f)
+        out += LogoPart(petal, LOGO_INK, outline = true)
     }
-    // The band across the middle.
-    drawRect(ink, Offset(c.x - s * 0.47f, c.y - s * 0.022f), Size(s * 0.94f, s * 0.044f))
-    // The centre: a yellow ring, a white button.
-    drawCircle(ink, s * 0.2f, c)
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF0A0), Color(0xFFF2C21C)), c, s * 0.18f), s * 0.17f, c)
-    drawCircle(ink, s * 0.095f, c)
-    drawCircle(white, s * 0.065f, c)
+    out
+}
+
+/** The light on the yellow ring's top left. */
+private val modernLogoShine: Path by lazy {
+    Path().apply {
+        moveTo(11.5f, 18.3f)
+        cubicTo(9.6f, 14.3f, 14.3f, 9.6f, 18.3f, 11.5f)
+        cubicTo(14.6f, 11.4f, 11.4f, 14.6f, 11.5f, 18.3f)
+        close()
+    }
 }

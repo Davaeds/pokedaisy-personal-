@@ -50,6 +50,8 @@ data class AchievementsState(
     val shinyOddsPaused: Boolean = false,
     /** EXP SHARE is on: paused the same way until it's OFF again. */
     val expSharePaused: Boolean = false,
+    /** ALWAYS CATCH is on ([com.pokedaisy.app.companion.data.AlwaysCatch]): achievements idle meanwhile. */
+    val alwaysCatchPaused: Boolean = false,
     /** FLIGHT AREA is ANYWHERE and the player has taken off with it: paused the same way until it's VISITED again. */
     val flightPaused: Boolean = false,
     /** A WILD PIN is on: paused the same way until it ends. */
@@ -114,6 +116,10 @@ data class Achievement(
     val percent: Float = 0f,
     /** % of players who have it. */
     val rarity: Float = 0f,
+    /** rcheevos' unlocked bits: 1 softcore, 2 hardcore. */
+    val unlockedBits: Int = if (unlocked) 1 else 0,
+    /** When it was unlocked, Unix seconds; 0 = locked, or not known. */
+    val unlockedAt: Long = 0L,
 )
 
 data class AchievementPopup(

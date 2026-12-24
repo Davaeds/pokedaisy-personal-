@@ -38,6 +38,8 @@ object WhatsNew {
     /** Newest first. */
     val RELEASES: List<Notes> by lazy {
         listOf(
+            NOTES_1_7_2,
+            NOTES_1_7_1,
             NOTES_1_7_0,
             hotfix(
                 "1.6.2.2", NOTES_1_6_2,
@@ -49,6 +51,68 @@ object WhatsNew {
             hotfix("1.5.0.1", NOTES_1_5_0, "1.5.0.1 HOTFIX: turning a Samsung Galaxy sideways no longer closes the game."),
         ) + OLDER
     }
+
+    private val NOTES_1_7_2 = Notes(
+        "1.7.2",
+        listOf(
+            Section(
+                NEW,
+                listOf(
+                    "New games: Ultra Sun and Ultra Moon, HG Reloaded, Ambrosia, Emerald Ex, Light Platinum+, Platinum Redux, Blaze Black and Volt White, Black 2 251 Edition, PureGreen, Homestead and Journey.",
+                    "3DS games: USE, GIVE and TMs from the bag, the POKéMON CENTER, QUICK HATCH, WILD ENCOUNTERS, SHINY HUNT, NUZLOCKE and BOSS RETRY.",
+                    "EXPAND and BATTLE ZOOM: a 3DS game fills a wide screen, and battles in the Gen 5 DS games and the 3DS games move their camera back.",
+                    "3DS CORE: AZAHAR RF, a second core for Adreno GPUs, downloaded the first time you pick it.",
+                    "POKéMON CENTER: heal, relearn or forget a move and nickname anywhere in the DS games, heal or forget a move in the Game Boy games.",
+                    "DS games: TMs from the bag, party and move order by dragging, LAST BALL, each ball's catch chance and DS 60 FPS.",
+                    "Game Boy games: GIVE and TAKE, WILD PIN, AUTO REFILL, BOSS RETRY, HINTS ON GAME and wider menus and battles with EXPAND.",
+                    "QUALITY OF LIFE: ALWAYS CATCH, EASY FISHING, UNCAUGHT ALERT and SHINY ODDS down to 1 in 1, and the helpers in Platinum, HeartGold, SoulSilver and Boundless Black 2.",
+                    "DEX and MAP: tap a Pokémon anywhere to open its entry with all its forms, tap an ability to read what it does, and pick a place on the map to see its card or FLY there.",
+                    "HOME and your screen: the party in six rows, quick menu shortcuts and EDIT, new buttons in MODERN, CAMERA NOTCH, ROTATION and a HEAL button on the HUD.",
+                    "GUIDE: EVOLUTIONS in many more hacks, and NEXT BOSS says who to bring.",
+                ),
+            ),
+            Section(
+                FIXES,
+                listOf(
+                    "Speed and memory: fewer dropped frames, and 32 MB GBA games no longer run the app out of memory.",
+                    "Saves: a save that can't be written says so as the game starts, and a crashed game is never your resume point.",
+                    "DS games: Black, White and their sequels no longer freeze with TRADE EVOS or go white with NO HMS NEEDED, and a crashed DS game no longer closes the app.",
+                    "3DS games: no crash when one opens straight from a frontend, and names in the battle's HP boxes no longer go missing.",
+                ),
+            ),
+        ),
+    )
+
+    private val NOTES_1_7_1 = Notes(
+        "1.7.1",
+        listOf(
+            Section(
+                NEW,
+                listOf(
+                    "New games: Royal Sapphire, Hasep, Azoth, Pisces, Super Dark Worship, Platinum Emerald, FireRed & LeafGreen+, Shin Pokémon Red and Blue, Following Platinum and Following Renegade Platinum.",
+                    "Battle numbers: how much of the foe's HP each move takes, the hits it needs, who moves first, the BEST move and each ball's CATCH chance.",
+                    "BATTLE COACH and UNDO TURN: advice on your turn's screen, hold a move to see how the turn ends, and take back a turn you regret.",
+                    "3DS games: MAP, DEX, GUIDE with NEXT BOSS, BOXES and CARD tabs, IVs and EVs in the summary, GAME SPEED and 3DS RESOLUTION.",
+                    "DS games: a BOXES tab, the DEX's AREA, LEVEL CAP, SOFT RESET in the QUICK MENU and STEADY music on DSperate.",
+                    "RANDOMIZE and GAME KITS: make a shuffled new run of your own game, and get the official kits, both in TOOLS.",
+                    "HUD WINGS: your party, the minimap and the battle's matchup fill the black bars beside the game.",
+                    "AREA maps and MAP ITEMS: towns, routes and every building in the GBA games, with the items to find there.",
+                    "EXPAND: about twenty more hacks and the Game Boy games' openings, and AUTO ZOOM picks what text, menus and battles do with your zoom.",
+                    "QUALITY OF LIFE: GAME CLOCK sets each game's time of day, and INSTANT TEXT, REUSABLE TMS, NO HMS NEEDED, EXP SHARE, QUICK HATCH and WILD PIN reach many more games.",
+                    "Languages: the whole app in Simplified Chinese, and Black's Russian translation in pixel letters.",
+                    "Saves: EXPORT SAVE in a game's menu copies its save out, and 3DS DATA picks where 3DS games keep theirs.",
+                ),
+            ),
+            Section(
+                FIXES,
+                listOf(
+                    "Smoother play: 1x no longer turns choppy after a while on the Retroid Pocket Nova and similar devices, and SMOOTHING works on Mali GPUs.",
+                    "DS and 3DS: no white screen on Intel Chromebooks, BananaDS no longer crashes as a game starts, and X and Y Legacy build on phones with less memory.",
+                    "Freezes: none in the library while it reads your folders, none after fishing from the bag in Red, Blue and Yellow, and a patch too big for your device says so.",
+                ),
+            ),
+        ),
+    )
 
     private val NOTES_1_7_0 = Notes(
         "1.7.0",

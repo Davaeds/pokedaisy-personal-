@@ -5,7 +5,7 @@ Templates:
 - **Renegade Platinum** (retail Platinum USA rev 1 edited in place: its own types, moves, chart, TMs, icons and wild rates
   read from the cart, on Platinum's companion).
 
-Read both CLAUDE.md / DEVELOPMENT.md sections and `RenegadePlatinum.kt` / `OriginHeartGold`'s code first.
+Read both docs/notes/games-ds.md / DEVELOPMENT.md sections and `RenegadePlatinum.kt` / `OriginHeartGold`'s code first.
 
 ## Steps
 
@@ -51,6 +51,12 @@ by game code, and `IMWE` is another game's entry there (a 1 MB save, Black 2's i
 save is bigger than Black 2's and it relies on that entry. Forced to Black 2's 512 KB, the game wrote a save it then
 called corrupted at the next boot (tried and taken back, 2026-11-28); a retail Black 2 save is erased as corrupted either
 way, so the hack needs a new game.
+
+**A new Boundless Black 2 build**: start with `python3 scripts/boundless_kit.py ROM.nds --version vX --play "<v1.0's save>"`
+(`--check ROM.nds` prints every value): it finds the tables and plays the build headless. All found = a row in
+`BoundlessBlack2.BUILDS` with those numbers, its size and offset in `pk_nds_boundless_black2`, fixtures, and (for players on
+1.7.1) `--add kits/official/boundless-black2`; the 1.7.2 app already reads it by itself meanwhile (`BoundlessFinder`).
+Something not found = map that one by hand, as below, and teach it to both searches.
 
 **Boundless Black 2 v1.0** (2026-11-29, supported: `BoundlessBlack2`): the template for a DS hack that hooks retail's
 ARM9 into added code. What worked, in order:

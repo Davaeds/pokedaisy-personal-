@@ -5,6 +5,18 @@ import okio.Path.Companion.toOkioPath
 
 /** Process start: counts the app open (for CrashReports' one-time ask) and applies the crash-report choice. */
 class PokeDaisyApp : Application() {
+    /** The marks on what L, R and the like do ([com.pokedaisy.app.companion.ui.PadHints]): while there's a controller, the device's own or not. */
+    private fun watchControllers() {
+        fun look() { com.pokedaisy.app.companion.ui.PadHints.shown = runCatching { Controllers.anyConnected() }.getOrDefault(false) }
+        look()
+        getSystemService(android.hardware.input.InputManager::class.java)?.registerInputDeviceListener(
+            object : android.hardware.input.InputManager.InputDeviceListener {
+                override fun onInputDeviceAdded(id: Int) = look()
+                override fun onInputDeviceRemoved(id: Int) = look()
+                override fun onInputDeviceChanged(id: Int) = look()
+            }, android.os.Handler(android.os.Looper.getMainLooper()))
+    }
+
     /**
      * The device's own controller has no L3 / R3 to press ([Hotkeys.noStickClicks]): the Retroid Pocket Classic by name
      * (no sticks, but its controller driver lists the stick buttons anyway), else a gamepad that says it has neither.
@@ -25,39 +37,53 @@ class PokeDaisyApp : Application() {
         super.onCreate()
         // Bug reports' log (Diagnostics): this process's log kept on the device from its first line.
         Diagnostics.start(this)
+        // A Game Boy helper's free-field check that said NOT NOW, with the RAM it read (beta reports: NOT NOW on the field).
+        com.pokedaisy.app.companion.data.GbField.refusedLog = { Diagnostics.note(android.util.Log.INFO, Diagnostics.TAG, it) }
         // Debug builds: the main thread's stack logged whenever it stops for 300 ms or more.
         UiStallWatch.start(this)
         BugReports.flushQueued(this)
+        // Full GPU clocks a crash left on (the driver keeps them for the whole device): back to normal.
+        GpuClocks.init(this)
         // The 3DS core may be a download (NativePacks): where to look for it.
         com.pokedaisy.app.n3ds.N3dsNative.attach(this)
+        // 3DS CORE's AZAHAR RF: built in, and a Snapdragon (its Adreno GPU), the only GPU the fork is made for.
+        com.pokedaisy.app.companion.N3dsCore.rfRuns = FeatureFlags.n3dsRf() && com.pokedaisy.app.n3ds.N3dsNative.adrenoGpu()
         // Before anything reads the settings the next release's batches change.
         FeatureFlags.applyBatches(this)
         // The data code reads the emulator through MgbaCore (companion/data/EmulatorCore.kt).
         com.pokedaisy.app.companion.data.EmulatorCore.current = MgbaEmulatorCore
-        // The app's files folder, where the screens find the art RomArt rebuilt from the player's ROMs.
-        com.pokedaisy.app.companion.data.RomArt.filesDir = filesDir.toOkioPath()
         // The data code's log lines (companion/data/Logs.kt) go to Android's log.
         com.pokedaisy.app.companion.data.Logs.sink = com.pokedaisy.app.companion.data.Logs.Sink { tag, warning, message, error ->
-            if (warning) android.util.Log.w(tag, message, error) else android.util.Log.i(tag, message)
+            // The shared code's diagnostic lines (the DS party SWITCH's): kept in a bug report even where the firmware
+            // drops the app's info lines.
+            if (tag == Diagnostics.TAG && error == null) Diagnostics.note(if (warning) android.util.Log.WARN else android.util.Log.INFO, tag, message)
+            else if (warning) android.util.Log.w(tag, message, error) else android.util.Log.i(tag, message)
         }
-        // THEME and DARK MODE are saved in the app's Prefs.
-        com.pokedaisy.app.companion.ui.theme.ThemeStore.current =
-            com.pokedaisy.app.companion.ui.theme.PrefsThemeStore(Prefs(this))
+        val prefs = Prefs(this)
+        // SETTINGS > DETAILED LOG: what led up to a bug, in the log Diagnostics keeps.
+        com.pokedaisy.app.diag.Trail.sink = { Diagnostics.note(android.util.Log.INFO, com.pokedaisy.app.diag.Trail.TAG, it) }
+        com.pokedaisy.app.companion.DetailedLog.load(prefs, beta = BuildConfig.DEBUG || '-' in BuildConfig.VERSION_NAME)
+        registerActivityLifecycleCallbacks(TrailLifecycle)
+        registerComponentCallbacks(TrailLifecycle)
         // The look a player starts on, decided once: a new install on VIEW MODERN, an update keeps its view and is asked about
         // CUSTOMIZE on the Library (FirstLook). Before anything reads the look.
         val freshInstall = runCatching {
             packageManager.getPackageInfo(packageName, 0).let { it.firstInstallTime == it.lastUpdateTime }
         }.getOrDefault(false)
-        com.pokedaisy.app.companion.FirstLook.settle(Prefs(this), freshInstall)
+        // SETTINGS > MY LOOK animated pictures host, then shared RomArt / ThemeStore / FirstLook / CustomLook / NewFeatures /
+        // SettingsLook / CompanionSkins / LightCompanion startup wiring.
+        com.pokedaisy.app.companion.ui.theme.AnimatedPictures.host = AndroidAnimatedPictures()
+        com.pokedaisy.app.companion.SharedStartup.installLookAndPrefs(
+            filesDir = filesDir.toOkioPath(),
+            prefs = prefs,
+            freshInstall = freshInstall,
+            deviceWeak = DevicePerformance.looksWeak(this),
+        )
         com.pokedaisy.app.companion.ui.DocsSources.current = StoreDocsSource(this)
         // The screens' fonts (Pixel Operator and its fallbacks, the manual's, a game's own) from the app's assets.
         com.pokedaisy.app.companion.ui.theme.FontSource.current = AndroidFonts(this)
         // The screens' pictures: Bitmaps made from pixels, image files decoded by BitmapFactory.
         com.pokedaisy.app.companion.ui.PictureCodec.current = AndroidPictures
-        // SETTINGS > MY LOOK: the player's fonts, themes and pictures (read before the theme and font are put on).
-        com.pokedaisy.app.companion.ui.theme.CustomLook.dir = filesDir.toOkioPath() / "look"
-        com.pokedaisy.app.companion.ui.theme.AnimatedPictures.host = AndroidAnimatedPictures()
-        runCatching { com.pokedaisy.app.companion.ui.theme.CustomLook.load() }
         // Dates and times the device's way (STATES' save times).
         // The clock (HOME's) follows the device's 12 / 24-hour setting, like the status bar's.
         val app = this
@@ -67,24 +93,17 @@ class PokeDaisyApp : Application() {
         }
         // Cheat codes checked by mGBA's own parser.
         com.pokedaisy.app.cheats.CheatParser.current = com.pokedaisy.app.cheats.MgbaCheatParser
-        // The NEW tags' week starts with the first launch of a build that has the feature.
-        Prefs(this).let { p -> com.pokedaisy.app.companion.NewFeatures.init(p.newFeatureSince, { p.newFeatureSince = it }) }
-        // SETTINGS' DESCRIPTIONS / GROUP TABS, kept across launches.
-        Prefs(this).let { p ->
-            com.pokedaisy.app.companion.ui.SettingsLook.descriptions = p.settingsDescriptions
-            com.pokedaisy.app.companion.ui.SettingsLook.tabs = p.settingsTabs
-            com.pokedaisy.app.companion.ui.SettingsLook.onChange = { d, t -> p.settingsDescriptions = d; p.settingsTabs = t }
-            com.pokedaisy.app.companion.ui.CompanionSkins.enabled = p.gameLook
-            com.pokedaisy.app.companion.ui.CompanionSkins.onChange = { p.gameLook = it }
-            com.pokedaisy.app.companion.ui.AreaMapChoice.load(com.pokedaisy.app.companion.ui.MapOpensOn.of(p.mapOpensOn))
-            com.pokedaisy.app.companion.ui.AreaMapChoice.onChange = { p.mapOpensOn = it.id }
-            com.pokedaisy.app.companion.ui.AreaMapChoice.loadZoom(p.areaMapZoom.takeIf { it > 0f })
-            com.pokedaisy.app.companion.ui.AreaMapChoice.onZoomChange = { p.areaMapZoom = it ?: 0f }
-        }
+        // COMPANION > MAP OPENS ON / the AREA map's zoom and items, kept across launches.
+        com.pokedaisy.app.companion.ui.AreaMapChoice.load(com.pokedaisy.app.companion.ui.MapOpensOn.of(prefs.mapOpensOn))
+        com.pokedaisy.app.companion.ui.AreaMapChoice.onChange = { prefs.mapOpensOn = it.id }
+        com.pokedaisy.app.companion.ui.AreaMapChoice.loadZoom(prefs.areaMapZoom.takeIf { it > 0f })
+        com.pokedaisy.app.companion.ui.AreaMapChoice.onZoomChange = { prefs.areaMapZoom = it ?: 0f }
+        com.pokedaisy.app.companion.ui.AreaMapChoice.loadItems(prefs.mapItems)
+        com.pokedaisy.app.companion.ui.AreaMapChoice.onItemsChange = { prefs.mapItems = it }
         // No L3 / R3 on the device's controller: QUICK MENU on Y, COMPANION on X (read before any hotkeys file is).
         Hotkeys.noStickClicks = noStickClicks()
-        val prefs = Prefs(this)
-        prefs.appOpenCount = (prefs.appOpenCount + 1).coerceAtMost(1000)
+        watchControllers()
+        com.pokedaisy.app.companion.SharedStartup.countAppOpen(prefs)
         CrashReports.apply(prefs.crashReportsEnabled)
         // SOUND > GAME VOLUME / MUTE GAME: every player of the game's sound reads it from here.
         GameVolume.load(prefs)
@@ -104,9 +123,6 @@ class PokeDaisyApp : Application() {
         FeatureFlags.applySaveEditorHacks(this)
         // Game kits (FeatureFlags.gameKits): the kept ones read into the registry the Poller and the library look in.
         runCatching { GameKitFiles.load(this) }
-        // LIGHT COMPANION: the player's pick, and AUTO's verdict (a device that looks weak, or whose buttons came late before).
-        com.pokedaisy.app.companion.LightCompanion.mode = com.pokedaisy.app.companion.LightCompanionMode.of(prefs.lightCompanion)
-        com.pokedaisy.app.companion.LightCompanion.deviceWeak = prefs.lightCompanionMeasured || DevicePerformance.looksWeak(this)
         // DS CORE's AUTO (companion.DsCore): DSperate on a weak device or a 32-bit Android.
         com.pokedaisy.app.companion.DsCore.deviceWeak = DevicePerformance.looksWeak(this)
         com.pokedaisy.app.companion.DsCore.is64Bit = android.os.Process.is64Bit()

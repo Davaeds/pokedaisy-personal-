@@ -28,7 +28,8 @@ import kotlinx.coroutines.launch
 
 /** The game's buttons as the companion's window reads them (through the player's own GAME BUTTONS bindings); X / Y
  * only for a DS game. */
-enum class MenuKey { UP, DOWN, LEFT, RIGHT, A, B, L, R, START, SELECT, X, Y }
+/** [L2] / [R2]: the pad's triggers (keys, or analog past half way) when no game button is bound to them. */
+enum class MenuKey { UP, DOWN, LEFT, RIGHT, A, B, L, R, START, SELECT, X, Y, L2, R2 }
 
 /**
  * The game's buttons for the companion while it's open as a window over the game (one screen, SidePanel):
@@ -97,7 +98,9 @@ fun CompanionKeyHandler(enabled: Boolean = true, onKey: (key: MenuKey, repeat: B
  * ([OptionOverlay]). Nothing registered: Compose's own entry from the edge the key points away from.
  */
 class FocusStarts {
-    internal val entries = mutableListOf<() -> androidx.compose.ui.focus.FocusRequester?>()
+    internal val entries = androidx.compose.runtime.mutableStateListOf<() -> androidx.compose.ui.focus.FocusRequester?>()
+    /** Which start is the newest, for a host that follows it (Compose state; null: none). */
+    val newest: Any? get() = entries.lastOrNull()
     internal class Action(var focused: Boolean = false, var enabled: Boolean = true, var click: () -> Unit)
     internal val actions = mutableListOf<Action>()
 
@@ -163,7 +166,8 @@ fun androidx.compose.ui.Modifier.focusRow(selected: Boolean = false): androidx.c
 /**
  * A page that scrolls with nothing on it to tap (the DEX entry's AREA and MOVES): one D-pad stop, ringed just outside
  * its edge while it has the focus ([shape]), where UP / DOWN scroll it by [step]; at its top or bottom the key moves the focus on instead. A page
- * that fits isn't a stop.
+ * that fits isn't a stop. A stop inside it (INFO's abilities, reached past its end: [focusProperties]) takes UP / DOWN
+ * as any stop does: only the page itself scrolls by them.
  */
 fun androidx.compose.ui.Modifier.dpadScroll(
     state: androidx.compose.foundation.gestures.ScrollableState,
@@ -175,7 +179,7 @@ fun androidx.compose.ui.Modifier.dpadScroll(
     val focused by interaction.collectIsFocusedAsState()
     val px = with(androidx.compose.ui.platform.LocalDensity.current) { step.toPx() }
     onPreviewKeyEvent { e ->
-        if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        if (e.type != KeyEventType.KeyDown || !focused) return@onPreviewKeyEvent false
         val by = when (e.key) {
             Key.DirectionDown -> if (state.canScrollForward) px else return@onPreviewKeyEvent false
             Key.DirectionUp -> if (state.canScrollBackward) -px else return@onPreviewKeyEvent false

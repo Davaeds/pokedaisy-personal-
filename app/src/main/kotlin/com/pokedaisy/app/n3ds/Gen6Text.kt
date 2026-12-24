@@ -1,7 +1,6 @@
 package com.pokedaisy.app.n3ds
 
 import java.io.File
-import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -20,6 +19,22 @@ class Gen6Text private constructor(private val files: List<ByteArray>, private v
     val natures: List<String> by lazy { lines(layout.naturesFile) }
     val types: List<String> by lazy { lines(layout.typesFile) }
     val places: List<String> by lazy { lines(layout.placesFile) }
+    val categories: List<String> by lazy { lines(layout.categoriesFile) }
+    private val itemDescriptions: List<String> by lazy { lines(layout.itemDescriptionsFile) }
+
+    /** An item's description as the bag prints it, on one line; "" for none. */
+    fun itemDescription(id: Int): String = if (id <= 0) "" else itemDescriptions.getOrNull(id).orEmpty().flowed()
+
+    private val moveDescriptions: List<String> by lazy { lines(layout.moveDescriptionsFile) }
+
+    /** A move's description as the game prints it, on one line; "" for none. */
+    fun moveDescription(id: Int): String = if (id <= 0) "" else moveDescriptions.getOrNull(id).orEmpty().flowed()
+
+    /** A species' Pokédex text, the version's own ([second]: Y, Alpha Sapphire, Moon); "" where the game has none. */
+    fun dexText(species: Int, second: Boolean): String =
+        if (layout.dexTextFile < 0) "" else lines(layout.dexTextFile + if (second) 1 else 0).getOrNull(species).orEmpty().flowed()
+
+    private fun String.flowed() = replace('\n', ' ').replace(Regex(" +"), " ").trim()
 
     fun lines(file: Int): List<String> = files.getOrNull(file)?.let(::textLines).orEmpty()
 
@@ -46,6 +61,8 @@ class Gen6Text private constructor(private val files: List<ByteArray>, private v
             5 -> 'D'
             7 -> 'S'
             8 -> 'K'
+            // Sun / Moon on: 9 Simplified Chinese (the app's ZH); 10, Traditional, has no app language.
+            9 -> 'C'
             else -> null
         }
 
@@ -175,15 +192,17 @@ object Gen6Zones {
 
 /** A decrypted 3DS cart image's RomFS (NCSD, the first NCCH partition, IVFC level 3): files by path. */
 class RomFs(cart: File) : AutoCloseable {
-    private val raf = RandomAccessFile(cart, "r")
+    private val bytes = CartBytes.open(cart)
     private val dirs: ByteArray
     private val files: ByteArray
     private val data: Long
 
     init {
         val h = read(0, 0x200)
-        require(String(h, 0x100, 4, Charsets.US_ASCII) == "NCSD") { "not a cart image" }
-        val part0 = (le(h).getInt(0x120).toLong() and 0xFFFFFFFFL) * MEDIA_UNIT
+        // (A `.cxi` is the NCCH alone, from the file's start.)
+        val bare = String(h, 0x100, 4, Charsets.US_ASCII) == "NCCH"
+        require(bare || String(h, 0x100, 4, Charsets.US_ASCII) == "NCSD") { "not a cart image" }
+        val part0 = if (bare) 0L else (le(h).getInt(0x120).toLong() and 0xFFFFFFFFL) * MEDIA_UNIT
         val n = read(part0, 0x200)
         require(String(n, 0x100, 4, Charsets.US_ASCII) == "NCCH")
         val romfs = part0 + (le(n).getInt(0x1B0).toLong() and 0xFFFFFFFFL) * MEDIA_UNIT
@@ -202,8 +221,7 @@ class RomFs(cart: File) : AutoCloseable {
 
     private fun read(off: Long, len: Int): ByteArray {
         val b = ByteArray(len)
-        raf.seek(off)
-        raf.readFully(b)
+        bytes.read(off, b)
         return b
     }
 
@@ -281,7 +299,7 @@ class RomFs(cart: File) : AutoCloseable {
         return null
     }
 
-    override fun close() = raf.close()
+    override fun close() = bytes.close()
 
     private companion object {
         const val MEDIA_UNIT = 0x200L
@@ -294,7 +312,8 @@ class RomFs(cart: File) : AutoCloseable {
  * +2 category, +3 power, +4 accuracy, +5 PP). Kept per cart.
  */
 object Gen6Moves {
-    class Move(val type: Int, val category: Int, val power: Int)
+    /** [category]: 0 status, 1 physical, 2 special. [accuracy]: 0 = it never misses (the cart's 101). */
+    class Move(val type: Int, val category: Int, val power: Int, val accuracy: Int = 0, val pp: Int = 0, val priority: Int = 0)
 
     /** The types by their Gen 6 numbers, as the companion names them (its colours and chart go by these). */
     val TYPES = listOf(
@@ -313,7 +332,11 @@ object Gen6Moves {
                 val files = fs.read(layout.movesPath)?.let { Gen6Text.garcFiles(it) } ?: return@use null
                 val records = if (layout.movesPacked) files.firstOrNull()?.let(Gen6Text::packed) ?: return@use null else files
                 records.map { f ->
-                    if (f.size < 6) Move(0, 0, 0) else Move(f[0].toInt() and 0xFF, f[2].toInt() and 0xFF, f[3].toInt() and 0xFF)
+                    if (f.size < 7) Move(0, 0, 0)
+                    else Move(
+                        f[0].toInt() and 0xFF, f[2].toInt() and 0xFF, f[3].toInt() and 0xFF,
+                        accuracy = (f[4].toInt() and 0xFF).takeIf { it <= 100 } ?: 0, pp = f[5].toInt() and 0xFF, priority = f[6].toInt(),
+                    )
                 }
             }
         }.getOrNull()?.also { cache[key] = it }
@@ -326,16 +349,53 @@ object Gen6Moves {
  */
 object Gen6Personal {
     private val cache = HashMap<String, List<IntArray>>()
+    private val infoCache = HashMap<String, List<Info>>()
+
+    /**
+     * A personal record's other fields (the same places in X / Y, Omega Ruby / Alpha Sapphire and Sun / Moon): base stats
+     * +0 (HP, Attack, Defense, Speed, Sp. Atk, Sp. Def), the growth rate +0x15 (Gen 3's numbers), the three abilities
+     * +0x18 (two and the hidden one), and where its other forms' records are: the first at [formStats] (+0x1C, 0 = they
+     * share this one), [formCount] forms in all (+0x20).
+     */
+    class Info(
+        val stats: IntArray, val type1: Int, val type2: Int, val growth: Int, val abilities: IntArray,
+        val formStats: Int, val formCount: Int,
+        /** A bit a machine it can learn, TM01 first ([Gen6Code]'s order); 16 bytes. */
+        val machines: ByteArray = ByteArray(0),
+        /** Height in centimetres and weight in tenths of a kilogram (the Pokédex's HT / WT). */
+        val heightCm: Int = 0, val weightHg: Int = 0,
+        /** The catch rate (+0x08), gender ratio (+0x12: 0-254 female, 255 none) and two egg groups (+0x16, Gen 3's numbers). */
+        val catchRate: Int = 0, val genderRatio: Int = 255, val eggGroups: IntArray = IntArray(0),
+    )
 
     fun load(cart: File, layout: N3dsLayout = N3dsLayout.XY): List<IntArray>? = synchronized(cache) {
         val key = "${cart.absolutePath}:${cart.length()}"
-        cache[key] ?: runCatching {
-            RomFs(cart).use { fs ->
-                fs.read(layout.personalPath)?.let { Gen6Text.garcFiles(it) }?.map { f ->
-                    if (f.size < 8) intArrayOf(0, 0) else intArrayOf(f[6].toInt() and 0xFF, f[7].toInt() and 0xFF)
-                }
-            }
-        }.getOrNull()?.also { cache[key] = it }
+        cache[key] ?: info(cart, layout)?.map { intArrayOf(it.type1, it.type2) }?.also { cache[key] = it }
+    }
+
+    fun info(cart: File, layout: N3dsLayout = N3dsLayout.XY): List<Info>? = synchronized(infoCache) {
+        val key = "${cart.absolutePath}:${cart.length()}"
+        infoCache[key] ?: runCatching {
+            RomFs(cart).use { fs -> fs.read(layout.personalPath)?.let { Gen6Text.garcFiles(it) }?.map(::parse) }
+        }.getOrNull()?.also { infoCache[key] = it }
+    }
+
+    private fun parse(f: ByteArray): Info {
+        fun u8(o: Int) = f.getOrElse(o) { 0 }.toInt() and 0xFF
+        return Info(
+            stats = IntArray(6) { u8(it) }, type1 = u8(6), type2 = u8(7), growth = u8(0x15),
+            abilities = IntArray(3) { u8(0x18 + it) },
+            formStats = u8(0x1C) or (u8(0x1D) shl 8), formCount = u8(0x20),
+            machines = ByteArray(16) { u8(0x28 + it).toByte() },
+            heightCm = u8(0x24) or (u8(0x25) shl 8), weightHg = u8(0x26) or (u8(0x27) shl 8),
+            catchRate = u8(0x08), genderRatio = u8(0x12), eggGroups = intArrayOf(u8(0x16), u8(0x17)),
+        )
+    }
+
+    /** The record of [species] in [form]: the form's own when the species keeps one, else the species'. */
+    fun index(info: List<Info>?, species: Int, form: Int): Int {
+        val base = info?.getOrNull(species) ?: return species
+        return if (form in 1 until base.formCount && base.formStats != 0) base.formStats + form - 1 else species
     }
 }
 
@@ -375,6 +435,13 @@ object Gen6Types {
                 else -> 100
             }
         }
+    }
+
+    /** The chart in the shared screens' shapes ([com.pokedaisy.app.companion.data.OwnTypeChart]): the types' names by
+     * number, and attacker * 100 + defender -> percent for every pair that isn't 1x. */
+    val names: Map<Int, String> = Gen6Moves.TYPES.withIndex().associate { (i, n) -> i to n }
+    val pairs: Map<Int, Int> = buildMap {
+        for (a in CHART.indices) for (d in CHART[a].indices) if (CHART[a][d] != 100) put(a * 100 + d, CHART[a][d])
     }
 
     /** Percent (0, 25 ... 400) for a move of type [atk] on a Pokemon of [def1] / [def2] (the same twice for one type);
@@ -466,8 +533,14 @@ object Gen6Wild {
             val slots = rates.map { slot(it) }.filterNotNull()
             if (method != null && slots.isNotEmpty()) out += Table(method, slots)
         }
-        // A horde is 5 Pokemon met together; its 60 / 35 / 5 is the horde's (as the rods'), each of its five carries it.
-        val hordes = (0 until HORDES).flatMap { h -> (0 until HORDE_SIZE).mapNotNull { slot(ROD[h]) } }
+        // A horde is 5 Pokemon met together; its 60 / 35 / 5 is the horde's (as the rods'), so each species in it carries
+        // it once (the rates of a species' slots are added up: five of one in a horde read 5 x its rate).
+        val hordes = (0 until HORDES).flatMap { h ->
+            val five = (0 until HORDE_SIZE).mapNotNull { slot(ROD[h]) }
+            five.mapIndexed { i, s ->
+                if (five.indexOfFirst { it.species == s.species } == i) s else Slot(s.species, s.form, s.minLevel, s.maxLevel, 0)
+            }
+        }
         if (hordes.isNotEmpty()) out += Table("HORDES", hordes)
         return out
     }

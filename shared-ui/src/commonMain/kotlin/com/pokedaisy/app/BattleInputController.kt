@@ -271,6 +271,8 @@ class BattleInputController(
     // [switchTo] in flight: the chosen mon's personality, where the closed
     // loop is, and counters that keep a stuck menu from blocking input forever.
     private var switchTarget: Long? = null
+    /** [switchTarget]'s record as it was at the tap, telling it from another with its personality; null = not read. */
+    private var switchRecord: ByteArray? = null
     private var switchPhase = SwitchPhase.WAIT_MENU
     private var switchFrames = 0
     private var switchPresses = 0
@@ -414,12 +416,15 @@ class BattleInputController(
      * really reorders gPlayerParty while it's open), so the mon is looked up
      * there by personality, and DOWN is pressed until gPartyMenu.slotId is its
      * slot - no assumptions about where the cursor starts or how it wraps.
+     *
+     * [slot]: its place in gPlayerParty now, or -1. Two can share a personality (a Ninjask and the Shedinja left behind
+     * as it evolved, a cloned Pokémon), so the record there is kept and looked for in the menu's order ([slotOf]).
      */
-    fun switchTo(personality: Long) {
+    fun switchTo(personality: Long, slot: Int = -1) {
         synchronized(lock) {
             val addrs = switchAddrs
             if (addrs == null || personality == 0L) return
-            log("switchTo(pid=0x${personality.toString(16)}) lastKnownState=$lastKnownState")
+            log("switchTo(pid=0x${personality.toString(16)}, slot=$slot) lastKnownState=$lastKnownState")
             // A Game Boy game: refused before anything is pressed if the mon can't go in (not in the party, fainted,
             // already out) - the game would only say why and wait in its party menu.
             addrs.gb?.let { gb -> gbRefusal(gb, personality)?.let { why -> log("switch refused: $why"); return } }
@@ -431,6 +436,7 @@ class BattleInputController(
             gbSwitchPressed = false
             gbAPresses = 0
             switchTarget = personality
+            switchRecord = if (addrs.gb == null) recordAt(addrs, personality, slot) else null
             switchPhase = SwitchPhase.WAIT_MENU
             switchFrames = 0
             switchPresses = 0
@@ -460,7 +466,12 @@ class BattleInputController(
                 val slot = runCatching {
                     if (addrs.cursorSpriteCallback != 0L) spriteCursor(addrs)
                     else reader.readCoreMemory(addrs.partyMenu + PARTY_MENU_SLOT_ID, 1)[0].toInt()
-                }.getOrNull() ?: return endSwitchLocked("cursor unreadable")
+                }.getOrNull()
+                    // Ruby / Sapphire: the battle says PARTY_OPEN as soon as POKéMON is picked, but the cursor's sprite only
+                    // exists once the menu has faded in. Ended here, one tap left the game on its party screen and a second
+                    // was needed; it's waited for like a dropped press (gPartyMenu's slotId byte is always there).
+                    ?: return if (addrs.cursorSpriteCallback != 0L && switchFrames <= MENU_TIMEOUT_FRAMES) Unit
+                        else endSwitchLocked("cursor unreadable")
                 val want = slotOf(addrs, target) ?: return endSwitchLocked("mon not in the party")
                 // Steps the cursor really took (dropped presses don't count).
                 if (slot != switchLastSlot) {
@@ -514,7 +525,7 @@ class BattleInputController(
     /** The press that moves the party cursor from [slot] toward [want]: in a list, the shorter way round
      * ([count] mons, then CANCEL; DOWN and UP both wrap through it). In a [grid] (0 1 / 2 3 / 4 5): across to [want]'s
      * column, then along it - or along it first when there's no Pokémon beside [slot] (an odd party's last row). */
-    private fun cursorKey(grid: Boolean, slot: Int, want: Int, count: Int): Int = when {
+    internal fun cursorKey(grid: Boolean, slot: Int, want: Int, count: Int): Int = when {
         !grid -> listKey(slot, want, count, cancel = true)
         slot !in 0 until 6 -> CoreKey.UP     // CANCEL: back into the grid
         slot % 2 != want % 2 && (slot xor 1) < count -> if (want % 2 == 1) CoreKey.RIGHT else CoreKey.LEFT
@@ -577,7 +588,7 @@ class BattleInputController(
                 } else if (switchPresses > MAX_CURSOR_PRESSES) {
                     endSwitchLocked("cursor didn't reach slot $want")
                 } else {
-                    pressGbLocked(listKey(slot, want, party.size, gb.hasCancel))
+                    pressGbLocked(if (gb.grid) cursorKey(true, slot, want, party.size) else listKey(slot, want, party.size, gb.hasCancel))
                     waitFramesLocked(CURSOR_FRAMES)
                 }
             }
@@ -636,10 +647,23 @@ class BattleInputController(
         return (0 until 6).count { Gfx.u32(raw, it * addrs.monStride) != 0L }.coerceAtLeast(1)
     }
 
-    /** gPlayerParty's slot holding [personality] (the menu's slot while it's open), or null. */
+    /** gPlayerParty's slot holding [personality] (the menu's slot while it's open), or null. Of several, the one whose
+     * record is [switchRecord]. */
     private fun slotOf(addrs: SwitchAddrs, personality: Long): Int? {
         val raw = runCatching { reader.readCoreMemory(addrs.party, 6 * addrs.monStride) }.getOrNull() ?: return null
-        return (0 until 6).firstOrNull { Gfx.u32(raw, it * addrs.monStride) == personality }
+        val slots = (0 until 6).filter { Gfx.u32(raw, it * addrs.monStride) == personality }
+        val record = switchRecord.takeIf { slots.size > 1 } ?: return slots.firstOrNull()
+        return slots.firstOrNull { raw.copyOfRange(it * addrs.monStride, it * addrs.monStride + record.size).contentEquals(record) }
+            ?: slots.first()
+    }
+
+    /** What [slotOf] tells twins apart by: the part of gPlayerParty's [slot] a PC box keeps too (its species, moves, EXP;
+     * not its HP or status), or null when [personality] isn't there. */
+    private fun recordAt(addrs: SwitchAddrs, personality: Long, slot: Int): ByteArray? {
+        if (slot !in 0 until 6) return null
+        val raw = runCatching { reader.readCoreMemory(addrs.party, 6 * addrs.monStride) }.getOrNull() ?: return null
+        val at = slot * addrs.monStride
+        return if (Gfx.u32(raw, at) == personality) raw.copyOfRange(at, at + minOf(BOX_MON_SIZE, addrs.monStride)) else null
     }
 
     private fun endSwitchLocked(why: String) {
@@ -792,7 +816,7 @@ class BattleInputController(
         val fade = runCatching { reader.readCoreMemory(f.paletteFade + f.paletteActiveOff, 1)[0].toInt() and 0xFF }.getOrDefault(0)
         val ok = write(f.itemIdVar, byteArrayOf(throwItem.toByte(), (throwItem shr 8).toByte())) &&
             write(f.controllerFuncs + battler * 4, le32bytes((f.completeWhenChose or 1L).toInt())) &&
-            write(f.paletteFade + f.paletteActiveOff, byteArrayOf((fade and 0x7F).toByte()))
+            write(f.paletteFade + f.paletteActiveOff, byteArrayOf((fade and f.paletteActiveMask.inv()).toByte()))
         // A fade from 0 to 0: the palettes as they were before BAG's fade began (its blend colour, on the stack, is
         // never applied at 0).
         if (ok) call(f.beginNormalPaletteFade, -1, 0, 0, 0)
@@ -1093,6 +1117,7 @@ class BattleInputController(
         private const val THROW_HOLD_FRAMES = 4
         private const val NUM_MOVE_ROWS = 3            // UPs that reach the top of a one-column move list from anywhere
         private const val PARTY_MENU_SLOT_ID = 9L      // struct PartyMenu.slotId, both games
+        private const val BOX_MON_SIZE = 80            // struct BoxPokemon, the start of a party record
         private const val PARTY_MENU_CANCEL = 7        // slotId on CANCEL (after the last mon), both games
         // struct Sprite (0x44 bytes, 64 of them): callback +0x1C, data[0] +0x2E, flags +0x3E (bit 0 in use, bit 2 invisible).
         private const val SPRITE_COUNT = 64
@@ -1132,8 +1157,41 @@ class BattleInputController(
     }
 }
 
-/** The verified party-menu layouts, shared by Android and iPad. A header alone never admits an unknown hack. */
+/**
+ * The POKéMON switch's addresses for the running game, shared by Android and iPad: the verified layouts
+ * ([builtInSwitchAddrs]), or a game kit's ([kitSwitchAddrs]).
+ */
 fun battleSwitchAddrsFor(
+    telemetry: com.pokedaisy.app.companion.TelemetryStore,
+    game: com.pokedaisy.app.companion.data.GameKind?,
+    romCode: String?,
+    romRev: Int,
+): BattleInputController.SwitchAddrs? {
+    val builtIn = builtInSwitchAddrs(telemetry, game, romCode, romRev)
+    val kit = telemetry.readsKit()?.takeIf { it.config != null } ?: return builtIn
+    return kitSwitchAddrs(kit, builtIn)
+}
+
+/**
+ * A kit's game: the kit's own `partyMenu`, in the shape its `[battle] partyGrid` says, else the one of the game it reads as
+ * ([builtIn]). A kit that names none gets the built-in line only while that line's party is the kit's: the lines go by the
+ * game's kind and header, and a kit's game often keeps its RAM elsewhere.
+ */
+internal fun kitSwitchAddrs(
+    kit: com.pokedaisy.app.companion.kits.GameKit, builtIn: BattleInputController.SwitchAddrs?,
+): BattleInputController.SwitchAddrs? {
+    val cfg = kit.config ?: return null
+    val known = builtIn?.takeIf { it.party == cfg.playerParty }
+    if (!kit.namesPartyMenu || cfg.partyMenu == 0L) return known?.let { k -> kit.battle?.partyGrid?.let { k.copy(grid = it, gridOption = null) } ?: k }
+    val grid = kit.battle?.partyGrid
+    return BattleInputController.SwitchAddrs(
+        partyMenu = cfg.partyMenu, party = cfg.playerParty, monStride = cfg.monStride,
+        grid = grid ?: (builtIn?.grid == true), gridOption = if (grid == null) builtIn?.gridOption else null,
+    )
+}
+
+/** The verified party-menu layouts. A header alone never admits an unknown hack. */
+private fun builtInSwitchAddrs(
     telemetry: com.pokedaisy.app.companion.TelemetryStore,
     game: com.pokedaisy.app.companion.data.GameKind?,
     romCode: String?,
@@ -1155,8 +1213,10 @@ fun battleSwitchAddrsFor(
         (romCode == "BPRE" && romRev == 0 || romCode == "BPGE" && (romRev == 0 || romRev == 1)) ->
         BattleInputController.SwitchAddrs(partyMenu = 0x0203B0A0L, party = 0x02024284L)
     // Recharged Emerald runs as Emerald (BPEE) but is a rebuild with its own RAM: its config carries gPartyMenu (Emerald's
-    // list; headless on all three builds: a written POKéMON cell, DOWN, A, SHIFT sent party slot 1 in).
-    game == com.pokedaisy.app.companion.data.GameKind.EMERALD && com.pokedaisy.app.companion.data.runningEmeraldHack != null ->
+    // list; headless on all three builds: a written POKéMON cell, DOWN, A, SHIFT sent party slot 1 in). Not a Ruby / Sapphire
+    // hack (Royal Sapphire): it has no gPartyMenu and steers by the cursor sprite, Ruby / Sapphire's line below.
+    game == com.pokedaisy.app.companion.data.GameKind.EMERALD && com.pokedaisy.app.companion.data.runningEmeraldHack != null &&
+        romCode?.let { it.startsWith("AXV") || it.startsWith("AXP") } != true ->
         telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }
     // Japanese Emerald: its own RAM (NATIVE_EMERALD_JA).
     game == com.pokedaisy.app.companion.data.GameKind.EMERALD && romCode == "BPEJ" ->
@@ -1175,6 +1235,11 @@ fun battleSwitchAddrsFor(
     // RIGHT 0 -> 1; A, SHIFT on slot 3 sent it in).
     game == com.pokedaisy.app.companion.data.GameKind.FIRERED && com.pokedaisy.app.companion.data.runningLetsGo ->
         BattleInputController.SwitchAddrs(partyMenu = 0x0203B0A0L, party = 0x02024284L, grid = true)
+    // FireRed & LeafGreen+: a rebuild, FireRed's list at its own gPartyMenu (NATIVE_FRLG_PLUS). Headless: a written POKéMON
+    // cell + A opened it, DOWN, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
+    game == com.pokedaisy.app.companion.data.GameKind.FIRERED &&
+        com.pokedaisy.app.companion.data.activeNativeConfig === com.pokedaisy.app.companion.data.NATIVE_FRLG_PLUS ->
+        BattleInputController.SwitchAddrs(partyMenu = 0x0203AE90L, party = 0x02024204L)
     // So are Ultra Violet, Rocket Edition, Ash Gray and Ghost Grey (FireRed 1.0 edited in place, ActiveTables' fireRedHack;
     // their fixtures' READMEs: a written POKéMON cell + DOWN, A, SHIFT sent party slot 1 in).
     game == com.pokedaisy.app.companion.data.GameKind.FIRERED && com.pokedaisy.app.companion.data.runningFireRedHack != null ->
@@ -1195,6 +1260,11 @@ fun battleSwitchAddrsFor(
     // written POKéMON cell + A opened it, DOWN, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
     game == com.pokedaisy.app.companion.data.GameKind.TEAM_ROCKET ->
         BattleInputController.SwitchAddrs(partyMenu = 0x0203DE64L, party = 0x02025170L)
+    // Wishes of Tomorrow 1.3.0 / 1.3.2: its battle party menu is a two-column grid now, gPartyMenu from the config
+    // (NATIVE_WISHES_V1_3_*). Headless on both: a written POKéMON cell + A opened it, DOWN walked slotId 0 -> 2, A, SHIFT
+    // sent slot 2 in (gBattlerPartyIndexes[0] = 2).
+    game == com.pokedaisy.app.companion.data.GameKind.WISHES && com.pokedaisy.app.companion.data.wishesV13 ->
+        telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party, grid = true) }
     // Wishes of Tomorrow: Emerald's list at its own gPartyMenu (NATIVE_WISHES). Headless: a written POKéMON cell + A
     // opened it, DOWN, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
     game == com.pokedaisy.app.companion.data.GameKind.WISHES ->
@@ -1207,6 +1277,14 @@ fun battleSwitchAddrsFor(
     // POKéMON cell + A opened it, DOWN, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
     game == com.pokedaisy.app.companion.data.GameKind.GEN3_EVOLVED ->
         BattleInputController.SwitchAddrs(partyMenu = 0x020335C0L, party = 0x02033664L)
+    // Journey: FireRed's list at its own gPartyMenu (NATIVE_JOURNEY). Headless: a written POKéMON cell + A opened it, DOWN
+    // walked slotId 0 -> 1, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
+    game == com.pokedaisy.app.companion.data.GameKind.JOURNEY ->
+        BattleInputController.SwitchAddrs(partyMenu = 0x02024B28L, party = 0x02005564L)
+    // RougeRogue: Emerald's list at its own gPartyMenu (NATIVE_ROUGEROGUE). Headless: a written POKéMON cell + A opened it,
+    // DOWN walked slotId 0 -> 1, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
+    game == com.pokedaisy.app.companion.data.GameKind.ROUGEROGUE ->
+        BattleInputController.SwitchAddrs(partyMenu = 0x0202456CL, party = 0x02000228L)
     game == com.pokedaisy.app.companion.data.GameKind.AMETHYST ->
         BattleInputController.SwitchAddrs(partyMenu = 0x0203B0A0L, party = 0x02024284L, grid = true)
     // Unbound (EN / FR): FireRed's gPartyMenu / gPlayerParty (CFRU keeps its EWRAM) under CFRU's two-column party
@@ -1220,14 +1298,17 @@ fun battleSwitchAddrsFor(
     // Gaia: FireRed's addresses and FireRed's own one-column list (DOWN 0 -> 1; gaia_battle's README).
     game == com.pokedaisy.app.companion.data.GameKind.GAIA ->
         BattleInputController.SwitchAddrs(partyMenu = 0x0203B0A0L, party = 0x02024284L)
-    // Odyssey, Sword and Shield and GS Chronicles: CFRU's grid at FireRed's addresses, like Unbound (their fixtures' READMEs).
+    // Odyssey, Sword and Shield, GS Chronicles and Azoth: CFRU's grid at FireRed's addresses, like Unbound (their fixtures'
+    // READMEs; Azoth headless: a written POKéMON cell + A opened it, DOWN 0 -> 2, A, Replace sent slot 2 in).
     game == com.pokedaisy.app.companion.data.GameKind.ODYSSEY || game == com.pokedaisy.app.companion.data.GameKind.SWORD_SHIELD ||
-        game == com.pokedaisy.app.companion.data.GameKind.GS_CHRONICLES ->
+        game == com.pokedaisy.app.companion.data.GameKind.GS_CHRONICLES || game == com.pokedaisy.app.companion.data.GameKind.AZOTH ->
         BattleInputController.SwitchAddrs(partyMenu = 0x0203B0A0L, party = 0x02024284L, grid = true)
     // Heart and Soul: gPartyMenu found by its slotId walking 0 -> 7 -> 0 with one Pokémon (CANCEL at 7); a list
     // (DOWN 0 -> 1 with three). Headless: a written POKéMON cell opened it, DOWN, A, SHIFT sent slot 1 in.
     game == com.pokedaisy.app.companion.data.GameKind.HEART_AND_SOUL ->
-        BattleInputController.SwitchAddrs(partyMenu = 0x020341FCL, party = 0x02034764L)
+        // Hasep: gPartyMenu / gPlayerParty from the ROM's HASEPSYM table (companion/data/Hasep.kt).
+        com.pokedaisy.app.companion.data.runningHasep?.let { BattleInputController.SwitchAddrs(partyMenu = it["gPartyMenu"], party = it["gPlayerParty"]) }
+            ?: BattleInputController.SwitchAddrs(partyMenu = 0x020341FCL, party = 0x02034764L)
     // Celia: gPartyMenu found by its slotId (0 -> 7 -> 0 with one Pokémon), a list; its gPlayerParty is
     // FireRed's moved (NATIVE_CELIA). Headless: DOWN, A, SHIFT with three put slot 1 into gBattlerPartyIndexes[0].
     game == com.pokedaisy.app.companion.data.GameKind.CELIA ->
@@ -1262,6 +1343,18 @@ fun battleSwitchAddrsFor(
         telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }
     // Super Mariomon: two RAM layouts across its releases (NATIVE_MARIOMON_*); a 2-column grid
     // (DOWN walks 0 -> 2 -> 4 -> 5 -> CANCEL, headless).
+    // Pokemon Platinum Emerald: Emerald's list at each build's own gPartyMenu (its config carries it: NATIVE_PLATINUM_EMERALD,
+    // _V0_54_8). Headless on both: a written POKéMON cell + A opened it, DOWN walked slotId 0 -> 1 -> 2, A, SHIFT sent slot 1 in.
+    // Pokemon Emerald Ex: Emerald's list at its own gPartyMenu (NATIVE_EMERALD_EX). Headless: a written POKéMON cell + A
+    // opened it, DOWN walked slotId 0 -> 1.
+    game == com.pokedaisy.app.companion.data.GameKind.EMERALD_EX ->
+        BattleInputController.SwitchAddrs(partyMenu = 0x0201A060L, party = 0x0201A0F4L)
+    game == com.pokedaisy.app.companion.data.GameKind.PLATINUM_EMERALD ->
+        telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }
+    // Pokemon Pisces: Emerald's list at its own gPartyMenu (NATIVE_PISCES). Headless: a written POKéMON cell + A opened it,
+    // DOWN walked slotId 0 -> 1, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
+    game == com.pokedaisy.app.companion.data.GameKind.PISCES ->
+        BattleInputController.SwitchAddrs(partyMenu = 0x0203E368L, party = 0x02025174L)
     game == com.pokedaisy.app.companion.data.GameKind.MARIOMON ->
         telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party, grid = true) }
     game == com.pokedaisy.app.companion.data.GameKind.SOULGOLD ->
@@ -1279,7 +1372,16 @@ fun battleSwitchAddrsFor(
     // gPlayerParty in battle order while the menu is up, as FireRed's. SpriteCallbackDummy is 0x08001210 in the English builds,
     // 0x08001344 in the German ones (pokeruby's symbols) and at German's place (a `bx lr`) in French / Italian / Spanish.
     // Headless on English Ruby rev 1 (2026-11-18): POKéMON, DOWN, A, SHIFT sent slot 1 in, and again from the battle order.
-    game == com.pokedaisy.app.companion.data.GameKind.EMERALD && telemetry.retailRom() && romCode != null &&
+    // Royal Sapphire is retail Sapphire rev 1 edited in place, so SpriteCallbackDummy and the party menu's code are
+    // retail's byte for byte and the same addresses hold (checked headless on its own save: POKéMON, DOWN, A, SHIFT
+    // sent slot 1 in). It isn't `retailRom`, so it is named here. Light Platinum+ the same way over retail Ruby rev 0
+    // (checked headless on retail Ruby rev 1's save booted in it: POKéMON, DOWN, A, SHIFT sent slot 1 in), and its second
+    // build (on a new game of its own: the same).
+    game == com.pokedaisy.app.companion.data.GameKind.EMERALD && romCode != null &&
+        (telemetry.retailRom() ||
+            com.pokedaisy.app.companion.data.activeNativeConfig === com.pokedaisy.app.companion.data.NATIVE_ROYAL_SAPPHIRE ||
+            com.pokedaisy.app.companion.data.activeNativeConfig === com.pokedaisy.app.companion.data.NATIVE_LIGHT_PLATINUM ||
+            com.pokedaisy.app.companion.data.activeNativeConfig === com.pokedaisy.app.companion.data.NATIVE_LIGHT_PLATINUM_B) &&
         (romCode.startsWith("AXV") || romCode.startsWith("AXP")) && romCode[3] != 'J' ->
         com.pokedaisy.app.companion.data.activeNativeConfig?.playerParty?.let { party ->
             BattleInputController.SwitchAddrs(party = party, cursorSpriteCallback = if (romCode[3] == 'E') 0x08001211L else 0x08001345L,

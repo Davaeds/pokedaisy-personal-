@@ -18,6 +18,14 @@ enum class FieldHudLayout(val label: String) {
 
     /** One bar along the bottom (party, balls, buttons), the minimap top-right. */
     DOCK(tk("DOCK")),
+
+    /**
+     * The game a size smaller in the middle (its own shape, EXPAND steps aside) and the black bars round it filled: the
+     * party down the left wing, the map, this area's wild kinds and the buttons down the right (a battle's matchup in a
+     * battle), a bar above and below. Up in battles and menus too, not only on the field (ui.WingsRoom, FieldHudWings.kt).
+     * After the desktop host's WINGS view (a contributor's fork, 2026-11).
+     */
+    WINGS(tk("WINGS")),
 }
 
 /** How the HUD's windows are drawn. */
@@ -53,6 +61,9 @@ enum class FieldHudPart(val label: String) {
     REPEL(tk("REPEL STEPS")),
     /** The game's own PC on the spot (ItemUse.openPc), where the BAG tab has PC. */
     PC(tk("PC")),
+    /** The POKéMON CENTER's HEAL THE PARTY on the spot (ItemUse.centerHeal), asked first. Off until the player turns it on
+     * (1.7.2: a fifth button would have pushed some HUDs into the compact one by itself; Prefs.fieldHudStyle). */
+    HEAL(tk("HEAL")),
     BAG(tk("BAG")),
     WILD(tk("WILD POKéMON")),
     /** The card over the game while its summary asks which move to forget (MoveLearningHudCard). */
@@ -108,7 +119,8 @@ data class FieldHudStyle(
     val layout: FieldHudLayout = FieldHudLayout.CORNERS,
     val look: FieldHudLook = FieldHudLook.GAME,
     val size: FieldHudSize = FieldHudSize.NORMAL,
-    val hidden: Set<FieldHudPart> = emptySet(),
+    // HEAL is off until the player turns it on (Prefs keeps that apart: field_hud_heal).
+    val hidden: Set<FieldHudPart> = setOf(FieldHudPart.HEAL),
     /** The player's layouts (the user's call, 2026-11-23: several, kept whatever LAYOUT says), and which is in use: -1 =
      * [layout]. */
     val customs: List<HudCustom> = emptyList(),

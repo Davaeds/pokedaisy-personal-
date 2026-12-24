@@ -89,6 +89,98 @@ class BattleInputControllerTest {
         assertFalse(c.isBusy)
     }
 
+    /** A Ninjask and the Shedinja left behind as it evolved share a personality (Emerald, Discord 2026-12-22: a tap on one
+     * sent in the other). The one tapped is told by its record, also once the menu has put the party in battle order. */
+    @Test fun ofTwoWithOnePersonalityTheTappedOneIsSentIn() {
+        fun species(slot: Int, id: Int) { game.party[slot * 100 + 0x20] = id.toByte() }
+        fun swap(a: Int, b: Int) {
+            val was = game.party.copyOfRange(a * 100, a * 100 + 100)
+            game.party.copyInto(game.party, a * 100, b * 100, b * 100 + 100)
+            was.copyInto(game.party, b * 100)
+        }
+        for ((tapped, ends) in listOf(2 to 0, 4 to 4)) {
+            for (i in 0 until 6) { game.pid(i, 0x1000L + i); species(i, i + 1) }
+            game.pid(2, 0x2222L); game.pid(4, 0x2222L)
+            game.slot = 5
+            game.presses.clear()
+            c.onState(0, BATTLE_INPUT_ACTION_SELECT)
+            c.switchTo(0x2222L, tapped)
+            var a = 0
+            run(600) { key ->
+                when (key) {
+                    "DOWN" -> if (a >= 1) game.slot = if (game.slot == 7) 0 else if (game.slot == 5) 7 else game.slot + 1
+                    "UP" -> if (a >= 1) game.slot = if (game.slot == 0) 7 else if (game.slot == 7) 5 else game.slot - 1
+                    "A" -> {
+                        if (++a == 1) { swap(0, 2); c.onState(0, BATTLE_INPUT_PARTY_OPEN) }   // battle order
+                        if (a == 3) c.onState(0, BATTLE_INPUT_BUSY)
+                    }
+                }
+            }
+            assertEquals(ends, game.slot, "tapped slot $tapped")
+            assertEquals(3, a)
+            assertFalse(c.isBusy)
+        }
+    }
+
+    /** No place given, or one that holds another by now: the first with that personality, as before. */
+    @Test fun aTwinWithNoPlaceToTellItByIsStillSwitchedTo() {
+        for (slot in listOf(-1, 1)) {
+            for (i in 0 until 6) game.pid(i, 0x1000L + i)
+            game.pid(2, 0x2222L); game.pid(4, 0x2222L)
+            game.slot = 1
+            c.onState(0, BATTLE_INPUT_PARTY_OPEN)
+            c.switchTo(0x2222L, slot)
+            var a = 0
+            run(400) { key ->
+                if (key == "DOWN") game.slot++
+                if (key == "A" && ++a == 2) c.onState(0, BATTLE_INPUT_BUSY)
+            }
+            assertEquals(2, game.slot)
+        }
+    }
+
+    /** Ruby / Sapphire's party cursor is a sprite (an invisible one with SpriteCallbackDummy, its slot in data[0]) that
+     * only exists once the menu has faded in, while the battle already says PARTY_OPEN: the switch waits for it. */
+    @Test fun aSpriteCursorThatShowsUpLateIsWaitedFor() {
+        val sprites = 0x02020004L
+        val callback = 0x08001211L
+        var frames = 0
+        var slot = 0
+        val rs = object : MemoryReader {
+            override fun readCoreMemory(addr: Long, size: Int): ByteArray = when (addr) {
+                PARTY -> game.party.copyOf(size)
+                sprites -> ByteArray(size).also { raw ->
+                    if (frames >= 40) {   // the menu's fade-in done: its cursor sprite, sprite 5
+                        val o = 5 * 0x44
+                        for (k in 0 until 4) raw[o + 0x1C + k] = (callback shr (8 * k)).toByte()
+                        raw[o + 0x2E] = slot.toByte()
+                        raw[o + 0x3E] = 0x05   // in use, invisible
+                    }
+                }
+                else -> ByteArray(size)
+            }
+        }
+        val ctl = BattleInputController(input, rs, log = {}).apply {
+            switchAddrs = BattleInputController.SwitchAddrs(party = PARTY, cursorSpriteCallback = callback, sprites = sprites)
+        }
+        ctl.onState(0, BATTLE_INPUT_PARTY_OPEN)
+        ctl.switchTo(0x1003L)
+        var last = 0
+        repeat(400) {
+            ctl.tick()
+            frames++
+            val now = input.mask
+            val new = now and last.inv()
+            last = now
+            for ((bit, name) in KEYS) if (new and bit != 0) {
+                game.presses += name
+                if (name == "DOWN" && frames >= 40) slot = (slot + 1) % 8
+            }
+        }
+        assertEquals(listOf("DOWN", "DOWN", "DOWN", "A", "A"), game.presses)
+        assertEquals(3, slot)
+    }
+
     @Test fun gen1ActionMenuGoesFromTheReadCursor() {
         // Yellow's FIGHT / PkMn over ITEM / RUN, cursor on ITEM (cell 2): RUN is RIGHT, then A.
         c.gen1 = true

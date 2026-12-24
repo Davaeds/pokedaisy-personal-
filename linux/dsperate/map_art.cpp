@@ -1,6 +1,11 @@
 // GPL-3.0. Container/tile decoding adapted from upstream NdsArt.kt.
 #include "map_art.h"
+#include "battle_moves.h"
+#include <strings.h>
 #include "data_gen.h"
+#include "external.h"
+#include "boundless.h"
+#include "cart.h"
 #include <algorithm>
 #include <stdexcept>
 #include <string>
@@ -69,6 +74,7 @@ static void draw_screen8(DsMapArt& art,const Bytes& tiles,const Bytes& screen,co
   }
 }
 DsMapArt ds_map_art(const std::vector<uint8_t>& rom,DsGame game){
+ if(game==DsGame::Boundless)return {}; // its map is one of its own, twice as wide
  using namespace pd_ds_data;
  try{
   if(ds_unova(game)){
@@ -301,7 +307,7 @@ DsDexArt ds_dex_art(const std::vector<uint8_t>& rom,DsGame game){
   DsDexArt art;
   if(game==DsGame::Unsupported)return art;
   const bool unova=ds_unova(game),johto=game==DsGame::Johto;
-  const int count=unova?649:493;
+  const int count=ds_last_species(game);
   try{
     // The same archives and member indices used by Android's NdsArt.kt.
     const auto personal=file(rom,unova?"/a/0/1/6":johto?"/a/0/0/2":"/poketool/personal/pl_personal.narc");
@@ -332,11 +338,13 @@ DsDexArt ds_dex_art(const std::vector<uint8_t>& rom,DsGame game){
       }
     }
     art.details=std::move(details);
+    if(game!=DsGame::Boundless){
     const auto numbers=unova?member(personal,ds_unova_sequel(game)?709:668):
       member(file(rom,johto?"/a/1/3/8":"/poketool/pl_pokezukan.narc"),0);
     read_regional(art,numbers,unova,count);
+    }
   }catch(const std::exception&){}
-  if(!art.details.empty()){
+  if(!art.details.empty() && game!=DsGame::Boundless){ // its DEX tab is off, its lines are elsewhere
     try{
       const auto messages=file(rom,unova?"/a/0/0/2":johto?"/a/0/2/7":"/msgdata/pl_msg.narc");
       const bool soulSilver=johto && rom.size()>0x0e && rom[0x0d]=='P' && rom[0x0e]=='G';
@@ -386,9 +394,10 @@ std::vector<DsDexEvolution> ds_dex_evolutions(const DsDexArt& art,int species){
 }
 
 std::vector<DsDexMove> ds_level_moves(const DsDexArt& art,DsGame game,int species){
+  if(const auto* x=ds_external_for(game))return x->level_moves(species);
   std::vector<DsDexMove> moves;
   const bool unova=ds_unova(game);
-  if(species<=0 || species>(unova?649:493))return moves;
+  if(species<=0 || species>ds_last_species(game))return moves;
   try{
     const auto record=member(art.learnsets,species);
     const size_t stride=unova?4:2;
@@ -403,9 +412,10 @@ std::vector<DsDexMove> ds_level_moves(const DsDexArt& art,DsGame game,int specie
 }
 
 DsDexPage ds_dex_page(const DsDexArt& art,DsGame game,int species){
+  if(const auto* x=ds_external_for(game))return x->dex_page(species);
   DsDexPage page;
   const bool unova=ds_unova(game);
-  if(species<=0 || species>(unova?649:493))return page;
+  if(species<=0 || species>ds_last_species(game))return page;
   if(size_t(species)<art.details.size() && art.details[species].hasMachines){
     const auto& bits=art.details[species].machineBits;
     const int* moves=unova?pd_ds_data::tmMovesBlack:
@@ -469,9 +479,16 @@ std::vector<std::vector<uint32_t>> ds_party_icons(const std::vector<uint8_t>& ro
     auto pal=palette(member(narc,0));
     const int egg=ds_egg_icon(game);
     const auto* banks=sequel?sequelIconPalettes:unova?unovaIconPalettes:johto?johtoIconPalettes:iconPalettes;
-    std::vector<std::vector<uint32_t>> icons(egg+1);
-    for(int species=1;species<=egg;species++){
-      const int id=(sequel?8:unova||johto?7:iconBase)+(unova?2:1)*species;
+    const auto* added=ds_boundless(game); // its species come after retail's icons, their palettes in its own table
+    const int last=added?DS_BOUNDLESS_LAST_FORM:egg;
+    std::vector<std::vector<uint32_t>> icons(last+1);
+    for(int species=1;species<=last;species++){
+      const DsBoundlessForm* form=nullptr;
+      if(added && species!=egg && !ds_boundless_species(species)){
+        for(const auto& f:added->forms)if(f.id==species)form=&f;
+        if(!form)continue;
+      }
+      const int id=(sequel?8:unova||johto?7:iconBase)+(unova?2:1)*(form?form->icon:added?ds_boundless_icon(species):species);
       Bytes tile;
       try {
         const auto graphic=member(narc,id);
@@ -480,7 +497,7 @@ std::vector<std::vector<uint32_t>> ds_party_icons(const std::vector<uint8_t>& ro
         if(!johto&&!unova)throw;
         continue;
       }
-      const unsigned bank=banks[species];
+      const unsigned bank=form?form->bank:added && species>=DS_BOUNDLESS_FIRST?added->iconBanks[species-DS_BOUNDLESS_FIRST]:banks[species];
       if((bank+1)*16>pal.size())continue;
       auto& icon=icons[species];icon.resize(32*32,0);
       for(int y=0;y<32;y++)for(int x=0;x<32;x++){
@@ -519,6 +536,65 @@ std::vector<std::vector<uint32_t>> ds_hud_item_icons(const std::vector<uint8_t>&
   }catch(const std::exception& e){std::fprintf(stderr,"DS HUD item art: %s\n",e.what());return {};}
 }
 
+// DsMoveRecord's fields in the cart's move records: Gen 4's 16 bytes (the effect's u16, the kind, power, type, accuracy, PP,
+// ... priority at 10), Gen 5's 36 (type, quality, kind, power, accuracy, PP, priority, hit count, ... the effect's u16 at 16,
+// recoil / drain at 18), checked as ds_move_base_pp's.
+std::vector<DsMoveRecord> ds_move_records(const std::vector<uint8_t>& rom,DsGame game,bool hack){
+ try{
+  const bool unova=ds_unova(game);
+  const auto narc=file(rom,unova?"/a/0/2/1":game==DsGame::Platinum?"/poketool/waza/pl_waza_tbl.narc":"/a/0/1/1");
+  const unsigned count=u16(narc,u16(narc,12)+8);
+  std::vector<DsMoveRecord> out(count);
+  for(unsigned id=1;id<count;++id){
+   const auto m=member(narc,id);
+   if(m.size()<(unova?19u:11u))continue;
+   auto& r=out[id];
+   // The portable chart keeps the Gen 4 gap at 9.
+   r.type=unova?(m[0]>=9?m[0]+1:m[0]):m[4];
+   if(unova)r.category=m[2]==1?1:m[2]==2?2:0;
+   else r.category=m[2]==0?1:m[2]==1?2:0;
+   r.power=m[3];
+   r.accuracy=m[unova?4:5];
+   if(r.accuracy>100)r.accuracy=0; // Gen 5's 101: it never misses
+   r.pp=m[unova?5:6];
+   r.priority=int8_t(m[unova?6:10]);
+   r.effect=u16(m,unova?16:0);
+   if(unova){r.hits=m[7];r.drain=int8_t(m[18]);}
+  }
+  if(count<=33)return {};
+  if(hack){
+   unsigned fine=0;
+   for(unsigned id=1;id<count && id<=467;++id)if(out[id].type>=0 && out[id].type<=18 && out[id].pp>0 && out[id].pp<=64)++fine;
+   return fine>=440?out:std::vector<DsMoveRecord>{};
+  }
+  if(out[1].pp!=35 || out[33].pp!=35)return {};
+  return out;
+ }catch(const std::exception&){return {};}
+}
+// The cart's ability names by id (NdsArt's NameBanks). A language port numbers its text banks its own way: the first
+// ability is asked for, and none of them shown where it isn't the one every game starts with.
+std::vector<std::string> ds_ability_names(const std::vector<uint8_t>& rom,DsGame game){
+ try{
+  const bool unova=ds_unova(game),johto=game==DsGame::Johto;
+  const int bank=ds_unova_sequel(game)?374:unova?182:johto?720:610;
+  auto names=dex_text(member(file(rom,unova?"/a/0/0/2":johto?"/a/0/2/7":"/msgdata/pl_msg.narc"),bank),unova,unova?164:123);
+  if(names.size()<=123 || strcasecmp(names[1].c_str(),"Stench"))return {};
+  return names;
+ }catch(const std::exception&){return {};}
+}
+// The app's NameBanks. Both first names are asked for: a cart that numbers its banks another way gives none.
+DsCartNames ds_cart_names(const std::vector<uint8_t>& rom,DsGame game){
+ try{
+  const bool unova=ds_unova(game),sequel=ds_unova_sequel(game),johto=game==DsGame::Johto;
+  const auto narc=file(rom,unova?"/a/0/0/2":johto?"/a/0/2/7":"/msgdata/pl_msg.narc");
+  DsCartNames names{dex_text(member(narc,sequel?90:unova?70:johto?237:412),unova,4095),
+                    dex_text(member(narc,sequel?403:unova?203:johto?750:647),unova,2047)};
+  if(names.species.size()<=493 || names.moves.size()<=467 || strcasecmp(names.species[1].c_str(),"Bulbasaur") ||
+     strcasecmp(names.moves[1].c_str(),"Pound"))return {};
+  return names;
+ }catch(const std::exception&){return {};}
+}
+
 // Each move's base PP, from the cart's own move table (Platinum's pl_waza_tbl.narc, HeartGold / SoulSilver's a/0/1/1,
 // a 16-byte record per move with PP at +6; Black / White and their sequels' a/0/2/1, PP at +5). Checked against two
 // moves every one of these games gives 35 (Pound, Tackle); empty when the cart doesn't match.
@@ -535,4 +611,11 @@ std::vector<uint8_t> ds_move_base_pp(const std::vector<uint8_t>& rom,DsGame game
   if(count<=33 || pp[1]!=35 || pp[33]!=35)return {};
   return pp;
  }catch(const std::exception&){return {};}
+}
+
+namespace ds_cart {
+std::vector<uint8_t> file(const std::vector<uint8_t>& rom,const std::string& path){return ::file(rom,path);}
+std::vector<uint8_t> member(const std::vector<uint8_t>& narc,unsigned id){return ::member(narc,id);}
+unsigned members(const std::vector<uint8_t>& narc){return u16(narc,u16(narc,12)+8);}
+std::vector<std::string> gen5_text(const std::vector<uint8_t>& bank,int last){return dex_text(bank,true,last);}
 }

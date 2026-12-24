@@ -5,18 +5,53 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <stdlib.h>
+
+#include "pd_ds_art.h"
 #include "pd_games.h"
 #include "pd_tr.h"
 #include "pd_icon.h"
 #include "pd_library_internal.h"
+#include "pd_blocked.h"
 #include "pd_save.h"
+#include "pd_save_ds.h"
 #include "pd_ui.h"
 
-#define TOP_W 400
 #define TOP_H 240
 #define HINT_H 22
 
+int lib_w = 320, lib_h = 240, lib_rail_w = 44, lib_top_w = 400, lib_top_h = 240;
+bool lib_embedded;
+const char* lib_hint = "";
+
+void lib_embed(int w, int h, int topW, int topH) {
+    lib_embedded = true;
+    lib_rail_w = 0;
+    lib_w = w, lib_h = h;
+    lib_top_w = topW, lib_top_h = topH;
+}
+
+void lib_top_split(struct lib_area* a, struct lib_area* b) {
+    const int w = TOP_W - 2 * TOP_M, h = TOP_BODY_END - TOP_M;
+    *a = (struct lib_area) { TOP_M, TOP_M, 236, h };
+    *b = (struct lib_area) { TOP_M + 242, TOP_M, w - 242, h };
+    if (!lib_embedded) return;
+    if (h >= 350) { // a Pokémon with its moves, then its stats
+        *a = (struct lib_area) { TOP_M, TOP_M, w, 150 };
+        *b = (struct lib_area) { TOP_M, TOP_M + 156, w, h - 156 };
+    } else if (w < 242 + 130) {
+        a->w = w;
+        b->w = 0;
+    }
+}
+
 void lib_hint_bar(struct pd_canvas* c, const char* text) {
+    if (lib_embedded) {
+        static char kept[160]; // callers pass a local one
+        snprintf(kept, sizeof kept, "%s", text);
+        lib_hint = kept;
+        return;
+    }
     uint32_t fill = pd_dark ? 0x1A1D24 : 0x404850, shadow = pd_dark ? 0x000000 : 0x606870;
     int y = c->h - HINT_H;
     pd_fill(c, 0, y, c->w, HINT_H, fill);
@@ -40,8 +75,8 @@ static struct info {
     int game;
     unsigned since; // the frame the cursor came to it
     bool read;      // tried
-    bool fromSave, fromCard;
-    char trainer[16], place[32];
+    bool fromSave, fromCard, ds, dsBad;
+    char trainer[32], place[32];
     int hours, minutes, badges, badgeCount, dex, gender;
     long money;
     int partyCount;
@@ -56,6 +91,55 @@ void lib_top_reset(void) {
 static struct pd_save save;
 static uint8_t saveBytes[PD_SAVE_MAX_SIZE];
 static struct pd_game_card card;
+static uint32_t dsIcons[6][PD_CARD_ICON * PD_CARD_ICON];
+
+struct ds_cart { const struct pd_library_host* host; const char* file; };
+
+static size_t ds_cart_read(void* ctx, uint32_t off, void* buf, size_t len) {
+    const struct ds_cart* c = ctx;
+    long n = c->host->read_rom(c->host->ctx, c->file, (long) off, buf, (long) len);
+    return n < 0 ? 0 : (size_t) n;
+}
+
+// A DS game's save, read where the page reads it (the save as of the last save in the game): the trainer line and the party
+// with its icons and the place it was saved in from the cart. A few small reads of the cart, once the cursor has rested.
+static void read_ds_info(const struct pd_library_game* g, const struct pd_library_host* h) {
+    enum pd_ds_game kind = pd_ds_game_from_code(g->code);
+    info.ds = true;
+    if (kind == PD_DS_NONE || !h || !h->read_ds_save) return;
+    uint8_t* file = malloc(PD_DS_SAVE_SIZE + 0x1000);
+    struct pd_ds_save* s = malloc(sizeof *s);
+    long n = file && s ? h->read_ds_save(h->ctx, g->file, file, PD_DS_SAVE_SIZE + 0x1000) : -1;
+    if (n > 0 && pd_ds_code_readable(g->code) && pd_ds_save_read(file, (size_t) n, kind, s)) {
+        info.fromSave = true;
+        snprintf(info.trainer, sizeof info.trainer, "%.31s", s->trainer);
+        info.hours = s->playHours;
+        info.minutes = s->playMinutes;
+        info.money = (long) s->money;
+        info.badges = s->badgeBits[0] | (s->badgeBits[1] << 8);
+        info.badgeCount = s->badgeCount;
+        info.partyCount = s->partyCount;
+        info.dex = s->dexCaught;
+        struct pd_ds_art* art = h->read_rom ? malloc(sizeof *art) : NULL;
+        struct ds_cart cart = { h, g->file };
+        bool haveArt = art && pd_ds_art_open(art, ds_cart_read, &cart, kind);
+        for (int i = 0; i < info.partyCount; i++) {
+            info.party[i].species = s->party[i].species;
+            info.party[i].level = s->party[i].level;
+            info.party[i].egg = s->party[i].egg;
+            if (haveArt && pd_ds_icon(art, s->party[i].species, s->party[i].egg, dsIcons[i])) info.party[i].icon = dsIcons[i];
+        }
+        if (haveArt) {
+            snprintf(info.place, sizeof info.place, "%.31s", pd_ds_place_name(art, s->savedMap));
+            pd_ds_art_close(art);
+        }
+        free(art);
+    } else {
+        info.dsBad = n > 0;
+    }
+    free(file);
+    free(s);
+}
 
 static void read_info(struct pd_library* l, int game) {
     const struct pd_library_game* g = &l->games[game];
@@ -65,6 +149,11 @@ static void read_info(struct pd_library* l, int game) {
     info.read = true;
     info.hours = info.badgeCount = info.dex = -1;
     info.money = -1;
+    if (pd_library_blocked(g)) return;
+    if (g->console == PD_CONSOLE_DS) {
+        read_ds_info(g, h);
+        return;
+    }
     bool hasCard = h && h->read_card && h->read_card(h->ctx, g->file, &card) && card.magic == PD_CARD_MAGIC;
     const struct pd_save_layout* f = pd_save_layout_for(g->code);
     if (f && h && h->read_save) {
@@ -126,8 +215,8 @@ static void draw_icon(struct pd_canvas* c, const uint32_t* px, int x, int y) {
 
 // A badge pip: a gold one for each badge held, an empty socket for the rest (the trainer card's case, in miniature).
 static void badge(struct pd_canvas* c, int x, int y, bool has) {
-    pd_round_rect(c, x, y, 12, 12, 6, pd_dark ? 0x101218 : 0x585860);
-    pd_round_rect(c, x + 1, y + 1, 10, 10, 5, has ? 0xF8C830 : (pd_dark ? 0x3A3E48 : 0xC8C8D0));
+    pd_soft_rect(c, x, y, 12, 12, 6, pd_dark ? 0x101218 : 0x585860);
+    pd_soft_rect(c, x + 1, y + 1, 10, 10, 5, has ? 0xF8C830 : (pd_dark ? 0x3A3E48 : 0xC8C8D0));
     if (has) pd_fill(c, x + 3, y + 3, 3, 2, 0xFFF0A0);
 }
 
@@ -143,7 +232,7 @@ static void game_top(struct pd_library* l, struct pd_canvas* c) {
     lib_page_backdrop(c);
     // The title window: the logo, the game's name, its tags.
     if (!g) {
-        lib_top_title(c, -1, pd_tr("POKéDAISY"), NULL);
+        lib_top_title(c, -1, pd_tr("POKEDAISY"), NULL);
         int lf = pd_list_box(c, TOP_M, TOP_BODY_Y, TOP_W - 2 * TOP_M, 96);
         pd_text(c, TOP_M + lf + 8, TOP_BODY_Y + lf + 8, l->count ? pd_tr("No games in this view.") : pd_tr("No games yet."), PD_LABEL, PD_LABEL_SHADOW);
         if (!l->count) {
@@ -163,7 +252,7 @@ static void game_top(struct pd_library* l, struct pd_canvas* c) {
     if (!info.read && l->frame - info.since >= 6) read_info(l, game);
     if (!info.read) l->dirty = true;
     char tags[32];
-    snprintf(tags, sizeof tags, "%s%s", lib_console_tag(g), g->hack ? "  HACK" : "");
+    snprintf(tags, sizeof tags, "%s%s%s", lib_console_tag(g), g->hack ? "  HACK" : "", pd_library_blocked(g) ? "  BLOCKED" : "");
     lib_top_title(c, -1, g->title, tags);
 
     // The CONTINUE window.
@@ -171,8 +260,16 @@ static void game_top(struct pd_library* l, struct pd_canvas* c) {
     int lf = pd_list_box(c, x, y, w, h);
     int rx = x + lf + 8, rw = w - 2 * lf - 16, ry = y + lf + 4;
     char text[48];
-    if (!info.read) {
+    const struct pd_blocked_game* blocked = pd_library_blocked(g);
+    if (blocked) { // its maker's reason where the save would be
+        pd_clip(c, x + lf, y + lf, w - 2 * lf, h - 2 * lf);
+        pd_text_wrap(c, rx, ry, rw, pd_lh(16), 8, pd_tr(blocked->reason), PD_LABEL, PD_LABEL_SHADOW);
+        pd_unclip(c);
+    } else if (!info.read) {
         pd_text(c, rx, pd_text_y(ry, 18), "...", PD_MUTED, PD_MUTED_SHADOW);
+    } else if (info.ds && !info.fromSave) {
+        pd_text_fit(c, rx, pd_text_y(ry, 18), rw, pd_tr(info.dsBad ? "Can't read this save" : "No save yet"), PD_LABEL, PD_LABEL_SHADOW);
+        pd_text_fit(c, rx, pd_text_y(ry + 20, 18), rw, pd_tr("Play it once and save in the game."), PD_MUTED, PD_MUTED_SHADOW);
     } else if (!info.fromSave && !info.fromCard) {
         pd_text_fit(c, rx, pd_text_y(ry, 18), rw, pd_tr("No save read yet."), PD_LABEL, PD_LABEL_SHADOW);
         pd_text_fit(c, rx, pd_text_y(ry + 20, 18), rw, pd_tr("Play it once and its"), PD_MUTED, PD_MUTED_SHADOW);
@@ -184,10 +281,12 @@ static void game_top(struct pd_library* l, struct pd_canvas* c) {
         else snprintf(text, sizeof text, "-");
         info_row(c, rx, ry, rw, pd_tr("TIME"), text);
         ry += 19;
-        if (info.dex >= 0) snprintf(text, sizeof text, "%d", info.dex);
-        else snprintf(text, sizeof text, "-");
-        info_row(c, rx, ry, rw, pd_tr("POKéDEX"), text);
-        ry += 19;
+        {
+            if (info.dex >= 0) snprintf(text, sizeof text, "%d", info.dex);
+            else snprintf(text, sizeof text, "-");
+            info_row(c, rx, ry, rw, pd_tr("POKéDEX"), text);
+            ry += 19;
+        }
         info_row(c, rx, ry, rw, pd_tr("BADGES"), info.badgeCount < 0 ? "-" : NULL);
         for (int i = 0; info.badgeCount >= 0 && i < 8; i++) badge(c, rx + 92 + i * 15, ry + 3, info.badges >> i & 1);
         ry += 19;
@@ -206,7 +305,7 @@ static void game_top(struct pd_library* l, struct pd_canvas* c) {
     for (int i = 0; i < 6; i++) {
         int cx = px + pf + 2 + (i % 3) * cellW, cy = y + pf + 20 + (i / 3) * cellH;
         if (i >= info.partyCount) {
-            pd_round_rect(c, cx + (cellW - 16) / 2, cy + 12, 16, 16, 8, pd_dark ? 0x2A2E36 : 0xE0E0E8);
+            pd_soft_rect(c, cx + (cellW - 16) / 2, cy + 12, 16, 16, 8, pd_dark ? 0x2A2E36 : 0xE0E0E8);
             continue;
         }
         if (info.party[i].icon) draw_icon(c, info.party[i].icon, cx + (cellW - 32) / 2, cy);
@@ -224,7 +323,8 @@ static void game_top(struct pd_library* l, struct pd_canvas* c) {
     // X: the game's GBA CORE (pd_library.c's R_CORE), its pick when it isn't AUTO.
     char hint[96];
     const char* coreHint = g->core ? pd_core_name(g->core) : "CORE";
-    if (l->pickRow >= 0) snprintf(hint, sizeof hint, "A: PICK   B: BACK");
+    if (l->notice[0]) snprintf(hint, sizeof hint, "%s", l->notice);
+    else if (l->pickRow >= 0) snprintf(hint, sizeof hint, "A: PICK   B: BACK");
     else if (g->console != PD_CONSOLE_GBA) snprintf(hint, sizeof hint, "A: PLAY   L R: VIEWS   SELECT: PAGES   START: CLOSE");
     else if (g->supported) snprintf(hint, sizeof hint, pd_tr("A: PLAY   X: %s   L R: VIEWS   SELECT: PAGES"), coreHint);
     else snprintf(hint, sizeof hint, pd_tr("A: PLAY (no companion for it yet)   X: %s"), coreHint);
@@ -235,7 +335,7 @@ static void game_top(struct pd_library* l, struct pd_canvas* c) {
 static void settings_top(struct pd_library* l, struct pd_canvas* c) {
     pd_look_apply(NULL, l->settings);
     lib_page_backdrop(c);
-    lib_top_title(c, -1, pd_tr("POKéDAISY"), l->host ? l->host->version : NULL);
+    lib_top_title(c, -1, pd_tr("POKEDAISY"), l->host ? l->host->version : NULL);
     int bh = TOP_BODY_END - TOP_BODY_Y;
     pd_title_box(c, TOP_M, TOP_BODY_Y, 160, bh, PD_TITLE_FILL);
     ui_art_at(c, &PD_LOGO, TOP_M + (160 - 96) / 2, TOP_BODY_Y + (bh - 96) / 2, 3);
@@ -273,7 +373,10 @@ void pd_library_draw_top(struct pd_library* l, struct pd_canvas* c) {
     pd_font_set(NULL, 0); // the library's own font (a Game Boy game leaves its own installed)
     pd_font_size_set(1); // the small pixel font, as in the companion
     switch (l->page) {
-    case PD_PAGE_GAMES: game_top(l, c); break;
+    case PD_PAGE_GAMES:
+        if (lib_ds_active(l)) lib_ds_draw_top(l, c);
+        else game_top(l, c);
+        break;
     case PD_PAGE_SETTINGS: settings_top(l, c); break;
     default:
         pd_look_apply(NULL, l->settings);

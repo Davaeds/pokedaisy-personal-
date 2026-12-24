@@ -26,7 +26,11 @@ object DarkMode {
     /** Screenshot tests / ui-preview: forced on or off, whatever the setting. */
     var override: Boolean? = null
 
-    val on: Boolean get() = override ?: (setting == DarkModeSetting.ON || setting == DarkModeSetting.AUTO && systemDark)
+    /** Screenshot tests / ui-preview: the device's theme AUTO sees, so a picture doesn't follow the computer that draws it. */
+    var systemOverride: Boolean? = null
+
+    val on: Boolean get() = override
+        ?: (setting == DarkModeSetting.ON || setting == DarkModeSetting.AUTO && (systemOverride ?: systemDark))
 
     /** The stored setting ([ThemeStore]); the device's own dark mode comes from AppTheme and the game's activity. */
     fun load() {
@@ -95,8 +99,8 @@ interface ThemeStore {
     var menuBarPlace: Int
         get() = 0
         set(value) {}
-    var menuBarCompact: Boolean
-        get() = false
+    var menuBarSize: Int
+        get() = 0
         set(value) {}
     /** The font RETRO had before MODERN put its own on ([AppViews.set]). */
     var appFontRetro: Int

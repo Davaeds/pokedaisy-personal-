@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
 import androidx.compose.animation.core.animateFloat
@@ -24,11 +25,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -40,6 +43,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -62,6 +69,8 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -107,15 +116,32 @@ fun MapScreen(
     fly: com.pokedaisy.app.companion.FlyAction? = null,
     /** FLY's destinations open first - for screenshot tests, which can't tap. */
     initialFly: com.pokedaisy.app.companion.data.FlyTargets? = null,
+    /** Over the game (the HUD's MAP), VIEW MODERN: the way out, an arrow in the map's own bar ([mapHasBar]). */
+    onClose: (() -> Unit)? = null,
 ) {
     val gen = rememberArtGeneration()
     // RomRegionMap lands a hack's own map in the background and announces it as new art.
     // A PC fan game's map follows the region its player is in (PcTownMap.version).
     val model = remember(snapshot.game, gen, com.pokedaisy.app.companion.data.PcTownMap.version) { activeRegionMap() }
-    // A cave or building with a map of its own (AreaMap.kt): its AREA map first, the region map a button away.
+    // A town, a route, a cave or a building (AreaMap.kt): the map SETTINGS > MAP OPENS ON picks first (under AUTO a
+    // small indoor room with an item still on it opens on its AREA map), the other a button away.
     val area = rememberPlayerArea(snapshot)
-    if (area != null && AreaMapChoice.showsArea(area, com.pokedaisy.app.companion.data.AreaMap.MapId(snapshot.mapGroup, snapshot.mapNum))) {
-        AreaMapPane(area, snapshot, onRegion = { AreaMapChoice.showRegion(area) }, modifier = modifier)
+    val showArea = rememberShowsArea(area, snapshot)
+    // Another place's AREA map, opened from its card (its name with it); REGION MAP / BACK come back.
+    var placeArea by remember(model) { mutableStateOf<Pair<String, com.pokedaisy.app.companion.data.AreaMap.Area>?>(null) }
+    // The places that have a map of their own (a GBA game's map table, read once per ROM), and each picked one's AREA map
+    // once worked out (null = none worth showing, AreaMaps.placeArea): a card offers AREA MAP only where it opens one.
+    val areaPlaces by produceState(emptySet<Int>(), model) {
+        value = withContext(Dispatchers.IO) { runCatching { com.pokedaisy.app.companion.data.AreaMaps.placesWithMaps() }.getOrNull() ?: emptySet() }
+    }
+    var placeAreas by remember(model) { mutableStateOf(emptyMap<Int, com.pokedaisy.app.companion.data.AreaMap.Area?>()) }
+    val openArea: (Int, String) -> Unit = { mapsec, name -> placeAreas[mapsec]?.let { placeArea = name to it } }
+    val other = placeArea
+    CompanionBackHandler(enabled = other != null) { placeArea = null }
+    if (other != null) {
+        AreaMapPane(other.second, snapshot, onRegion = { placeArea = null }, modifier = modifier, title = other.first, onClose = onClose)
+    } else if (area != null && showArea) {
+        AreaMapPane(area, snapshot, onRegion = { AreaMapChoice.showRegion(area) }, modifier = modifier, onClose = onClose)
     } else Box(modifier = modifier.fillMaxSize()) {
         val playerRegion = model?.sections?.get(snapshot.regionMapSectionId)?.region?.takeIf { it in model.images.indices }
         var selection by remember(model) { mutableStateOf<MapSelection?>(null) }
@@ -124,6 +150,13 @@ fun MapScreen(
         var cursorTile by remember(model) { mutableStateOf<Pair<Int, Int>?>(null) }
         var shownOverride by remember(model) { mutableStateOf<Int?>(null) }
         var placesOpen by remember { mutableStateOf(false) }
+        // The pick's card, closed by its X (or BACK) until the next pick.
+        var cardShut by remember(selection, cursorTile) { mutableStateOf(false) }
+        // The D-pad (the companion's window): the map's own focus, and the card's buttons / X, which A on the map goes to.
+        val mapFocus = remember { FocusRequester() }
+        val cardButtons = remember { FocusRequester() }
+        val cardClose = remember { FocusRequester() }
+        var cardFocused by remember { mutableStateOf(false) }
         // FLY: its destinations once asked for, or what kept it from starting.
         var flyTargets by remember { mutableStateOf(initialFly) }
         var flyNote by remember { mutableStateOf<String?>(null) }
@@ -147,6 +180,78 @@ fun MapScreen(
         // Back to the player when they land somewhere else after FLY, or cross to another of the map's regions (the
         // Sevii ferry): a tile picked or a region flipped to before would keep the map away from where they are now.
         var flewFrom by remember { mutableStateOf<Int?>(null) }
+        // A flight to [mapsec], one of [t]'s destinations: FLY's list and a card's FLY alike.
+        val flyTo: (Int, com.pokedaisy.app.companion.data.FlyTargets) -> Unit = { mapsec, t ->
+            // The list goes with the pick: a DS flight's answer can come only after its fade (or never, a job dropped on
+            // the way), and the list stayed over the map meanwhile. A refusal still shows.
+            flyTargets = null
+            fly?.fly(mapsec, t) { result ->
+                if (result == com.pokedaisy.app.companion.data.FlyResult.OK) flewFrom = snapshot.regionMapSectionId
+                if (result != com.pokedaisy.app.companion.data.FlyResult.OK) flyNote = flyMessage(result)
+            }
+        }
+        // A picked town's card flies there too, beside the map's FLY button (not where FLY's destinations aren't the
+        // map's places: a Gen 4 DS game's fly spots).
+        val flySpots = flyDestinationsAreSpots()
+        // Where FLY can go now ([flyNow]) or why it can't ([flyNowNote]): asked a moment after each pick, the last answer
+        // kept meanwhile (so a card's FLY doesn't flicker). [flyTowns]: every town FLY lands in (the game's table):
+        // TOWNS & CITIES in PLACES, and a card's FLY greyed until visited.
+        var flyNow by remember { mutableStateOf<com.pokedaisy.app.companion.data.FlyTargets?>(null) }
+        var flyNowNote by remember { mutableStateOf<String?>(null) }
+        val askFly = {
+            if (canFly && !flySpots) fly?.targets { t ->
+                if (t.result == com.pokedaisy.app.companion.data.FlyResult.OK) { flyNow = t; flyNowNote = null }
+                else { flyNow = null; flyNowNote = flyMessage(t.result) }
+            }
+        }
+        var flyTowns by remember(model) { mutableStateOf(emptyList<Int>()) }
+        // Asked again once the game's FLY is known (its field check settles a moment after the game starts, and an ask before
+        // it finds no towns), whoever is in the party: PLACES groups by them too.
+        val flyKnown = fly?.canFly() == true
+        LaunchedEffect(model, flyKnown && !flySpots) { if (fly != null && flyKnown && !flySpots) fly.towns { flyTowns = it } }
+        // The DS games' cards don't fly: their FLY asks the game through a job of its own each time (Black's FLY check),
+        // too much for every step of the cursor. The map's FLY button still does.
+        val cardFlies = !snapshot.game.isDsGame
+        val pickedSec = selection?.mapsec?.takeIf { it >= 0 }
+        LaunchedEffect(pickedSec, canFly) {
+            if (pickedSec == null || !canFly || flySpots || !cardFlies) return@LaunchedEffect
+            // Only a place that could be a FLY town: one of the game's (its table known), else where FLY last said it
+            // could go (the first pick asks once).
+            val now = flyNow
+            val couldFly = if (flyTowns.isNotEmpty()) pickedSec in flyTowns else now == null || pickedSec in now.destinations
+            if (!couldFly) return@LaunchedEffect
+            kotlinx.coroutines.delay(FLY_ASK_MS)
+            askFly()
+        }
+        // The picked place's AREA map, worked out once per place (off the UI thread), for its card's AREA MAP; a moment
+        // after the pick, like FLY's ask, so a cursor walked across the map starts none on the way.
+        LaunchedEffect(pickedSec, areaPlaces) {
+            val sec = pickedSec ?: return@LaunchedEffect
+            if (sec !in areaPlaces || sec in placeAreas) return@LaunchedEffect
+            kotlinx.coroutines.delay(FLY_ASK_MS)
+            val a = withContext(Dispatchers.IO) { runCatching { com.pokedaisy.app.companion.data.AreaMaps.placeArea(sec) }.getOrNull() }
+            placeAreas = placeAreas + (sec to a)
+        }
+        // A town's FLY: live where FLY can go now, greyed (with why) where it's one of FLY's towns but can't, none else.
+        fun flyChip(sec: Int): FlyChip? {
+            if (fly == null || flySpots || !canFly || !cardFlies) return null
+            val now = flyNow
+            if (now != null && sec in now.destinations) return FlyChip(true, null)
+            if (sec !in flyTowns) return null
+            return FlyChip(false, flyNowNote ?: if (now != null) tr("You haven't been there yet.") else null)
+        }
+        // The card shows for a named place with an AREA map or a FLY of its own (not on HeartGold / SoulSilver's Pokégear
+        // map); BACK closes it while it's up, the focus back on the map if it was on the card.
+        val cardPick = selection?.takeIf { !cardShut && it.mapsec >= 0 && it.name.isNotBlank() && !snapshot.game.isHgss }
+        val cardChip = cardPick?.let { flyChip(it.mapsec) }
+        val cardArea = cardPick?.let { placeAreas[it.mapsec] }
+        val cardShown = cardPick != null && (cardChip != null || cardArea != null)
+        val closeCard = {
+            cardShut = true
+            if (cardFocused) runCatching { mapFocus.requestFocus() }
+            Unit
+        }
+        CompanionBackHandler(enabled = cardShown) { closeCard() }
         LaunchedEffect(playerRegion) { selection = null; cursorTile = null; shownOverride = null }
         LaunchedEffect(snapshot.regionMapSectionId) {
             if (flewFrom != null && snapshot.regionMapSectionId != flewFrom) { selection = null; cursorTile = null; shownOverride = null; flewFrom = null }
@@ -180,8 +285,8 @@ fun MapScreen(
             }
             val sel = selection
             val (name, dungeon) = when {
-                sel != null -> sel.name to sel.dungeon
-                playerRegion == null || playerRegion == shown -> snapshot.location.mapSecName to null
+                sel != null -> placeText(sel.name) to sel.dungeon?.let(::placeText)
+                playerRegion == null || playerRegion == shown -> placeText(snapshot.location.mapSecName) to null
                 else -> "" to null
             }
             // The map fills the tab while that stretches it only a little (the Thor's
@@ -189,7 +294,6 @@ fun MapScreen(
             val crop = remember(bitmap) { regionMapContentBounds(bitmap) }
             // The D-pad between the map and its buttons (the companion's window): they sit inside the map's own box,
             // so neither finds the other by itself.
-            val mapFocus = remember { FocusRequester() }
             val buttonsFocus = remember { FocusRequester() }
             val bottomRow = snapshot.game in BOTTOM_ROW_MAPS
             if (snapshot.game.isHgss) PokegearMapView(
@@ -247,6 +351,7 @@ fun MapScreen(
                       dungeon = dungeon?.let(::gameCase),
                       m = m,
                       modifier = Modifier.fillMaxWidth().padding(bottom = m.u * 4),
+                      onClose = onClose,
                   ) { buttons(MapButtonsPlace.TITLE_BAR) }
               }
               BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -273,6 +378,26 @@ fun MapScreen(
                         label = gameCase(name),
                         dungeon = dungeon?.let(::gameCase),
                         showLabel = !modern,
+                        // The pick's card: its AREA map and FLY, by the place on the map.
+                        card = cardPick?.takeIf { cardShown }?.let { p ->
+                            val shownName = gameCase(placeText(p.name))
+                            ({
+                                PickCard(
+                                    shownName, cardChip,
+                                    onArea = if (cardArea != null) ({ openArea(p.mapsec, shownName) }) else null,
+                                    onFly = { flyNow?.let { t -> flyTo(p.mapsec, t) } },
+                                    onClose = closeCard,
+                                    map = mapFocus, buttons = cardButtons, close = cardClose,
+                                    onFocus = { cardFocused = it },
+                                )
+                            })
+                        },
+                        // A on the map: to the card's first live button, else its X.
+                        focusCard = if (cardShown) ({
+                            val live = cardArea != null || cardChip?.live == true
+                            runCatching { (if (live) cardButtons else cardClose).requestFocus() }
+                            Unit
+                        }) else null,
                         onTap = { tx, ty ->
                             cursorTile = tx to ty
                             selection = if (playerTile != null && tx to ty == playerTile) null else model.select(shown, tx, ty)
@@ -300,15 +425,7 @@ fun MapScreen(
             flyTargets?.let { t ->
                 FlyList(
                     model, t, flyer = snapshot.party.getOrNull(t.flyerSlot)?.name,
-                    onPick = { mapsec ->
-                        // The list goes with the pick: a DS flight's answer can come only after its fade (or never, a
-                        // job dropped on the way), and the list stayed over the map meanwhile. A refusal still shows.
-                        flyTargets = null
-                        fly?.fly(mapsec, t) { result ->
-                            if (result == com.pokedaisy.app.companion.data.FlyResult.OK) flewFrom = snapshot.regionMapSectionId
-                            if (result != com.pokedaisy.app.companion.data.FlyResult.OK) flyNote = flyMessage(result)
-                        }
-                    },
+                    onPick = { mapsec -> flyTo(mapsec, t) },
                     onDismiss = { flyTargets = null },
                 )
             }
@@ -325,6 +442,7 @@ fun MapScreen(
                     },
                     onMe = { placesOpen = false; selection = null; cursorTile = null; shownOverride = null },
                     onDismiss = { placesOpen = false },
+                    towns = flyTowns,
                 )
             }
         }
@@ -342,6 +460,10 @@ private fun RegionMapModel.select(region: Int, tx: Int, ty: Int): MapSelection {
     val tiles = if (pick.dungeon >= 0) listOf(MapTiles(tx, ty, 1, 1)) else tilesOf(main).ifEmpty { listOf(MapTiles(tx, ty, 1, 1)) }
     return MapSelection(region, tiles, sections[main]?.name.orEmpty(), dungeon, main)
 }
+
+/** The player's map head the MAP tab draws for [game] (a `regionmap/<name>.png` in the art cache, by [gender]), or null:
+ * for the website's card picture (the app's CloudLooks). */
+fun mapHeadAsset(game: GameKind?, gender: Int): String? = MapLabelStyle.of(game).headAsset(gender, game)
 
 /**
  * Each game family's own region-map label, sampled from the game (headless
@@ -388,10 +510,12 @@ internal enum class MapLabelStyle(val width: Int, val height: Int) {
             else if ((game == GameKind.RED || game == GameKind.YELLOW) && com.pokedaisy.app.companion.data.gen1Gen2Graphics)
                 if (game == GameKind.RED) com.pokedaisy.app.companion.data.Gen1Art.RED_GEN2_GRAPHICS_PLAYER_NAME
                 else com.pokedaisy.app.companion.data.Gen1Art.YELLOW_GEN2_GRAPHICS_PLAYER_NAME
+            else if ((game == GameKind.RED || game == GameKind.BLUE) && com.pokedaisy.app.companion.data.gen1Shin) com.pokedaisy.app.companion.data.Gen1Art.SHIN_RED_PLAYER_NAME
             else if (game == GameKind.RED || game == GameKind.BLUE) "player_red_blue"
             else if (game == GameKind.BROWN) "player_brown"
             else if (game == GameKind.GREEN_JP) com.pokedaisy.app.companion.data.Gen1Art.GREEN_PLAYER_NAME
-            else if (game == GameKind.PURE_RED || game == GameKind.PURE_BLUE) "player_${com.pokedaisy.app.companion.data.Gen1Art.pureTownMapName(game)}"
+            else if (game == GameKind.PURE_RED || game == GameKind.PURE_BLUE || game == GameKind.PURE_GREEN) "player_${com.pokedaisy.app.companion.data.Gen1Art.pureTownMapName(game)}"
+            else if (game == GameKind.AMBROSIA) if (gender == 1) com.pokedaisy.app.companion.data.Gen2Art.AMBROSIA_PLAYER_F else com.pokedaisy.app.companion.data.Gen2Art.AMBROSIA_PLAYER
             else if (game != GameKind.CRYSTAL && game != GameKind.CRYSTAL_LEGACY) "player_yellow"
             else if (gender == 1) com.pokedaisy.app.companion.data.Gen2Art.CRYSTAL_PLAYER_F
             else com.pokedaisy.app.companion.data.Gen2Art.CRYSTAL_PLAYER
@@ -408,6 +532,8 @@ internal enum class MapLabelStyle(val width: Int, val height: Int) {
             GameKind.TEAM_ROCKET,
             // Monomyth's ATHANTO MAP too.
             GameKind.MONOMYTH,
+            // Emerald Ex's Hoenn (Emerald's region_map.c, its own tilemap).
+            GameKind.EMERALD_EX,
         )
 
         fun of(game: GameKind?) = when (game) {
@@ -489,6 +615,10 @@ private fun RegionMap(
     headAt: IntOffset? = null,
     /** The map pixel [cursorSprite] is centred on; null = [cursorFrom]'s tile's middle. */
     cursorAt: IntOffset? = null,
+    /** Over the map by [cursor]'s tiles (under them, else over them; kept inside the map): the pick's card. */
+    card: (@Composable () -> Unit)? = null,
+    /** A (or Enter) on the map while [card] is up: the focus to it. */
+    focusCard: (() -> Unit)? = null,
 ) {
     // FireRed's region-map cursor (graphics/region_map/cursor.png) swaps
     // between its two frames every 20 game frames. Read only while drawing,
@@ -506,6 +636,7 @@ private fun RegionMap(
     val sound = LocalClickSound.current
     val tap by rememberUpdatedState(onTap)
     val from by rememberUpdatedState(cursorFrom)
+    val toCard by rememberUpdatedState(focusCard)
     val keys = remember { MutableInteractionSource() }
     val focused by keys.collectIsFocusedAsState()
     BoxWithConstraints(
@@ -513,12 +644,18 @@ private fun RegionMap(
             .fillMaxSize()
             .focusStart(true)
             .onPreviewKeyEvent { e ->
-                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                // Only the map's own keys: the card inside it moves its focus by itself.
+                if (e.type != KeyEventType.KeyDown || !focused) return@onPreviewKeyEvent false
                 val (dx, dy) = when (e.key) {
                     Key.DirectionLeft -> -1 to 0
                     Key.DirectionRight -> 1 to 0
                     Key.DirectionUp -> 0 to -1
                     Key.DirectionDown -> 0 to 1
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.ButtonA -> {
+                        val go = toCard ?: return@onPreviewKeyEvent false
+                        go()
+                        return@onPreviewKeyEvent true
+                    }
                     else -> return@onPreviewKeyEvent false
                 }
                 // The map's tiles (its border cropped off); off them, the key moves the focus out instead.
@@ -543,7 +680,8 @@ private fun RegionMap(
             .drawWithContent {
                 drawContent()
                 val px = (MAP_FRAME / 5).toPx().coerceAtLeast(1f)
-                drawLayeredFrame(
+                if (cutBoxes) drawCutLine(boxCut(gbaPixelPx()), cutLineWidth(gbaPixelPx()), cutLine)
+                else drawLayeredFrame(
                     // The list window's inner white band; dark mode's title window slate.
                     listOf(OptionColors.frameDark to 2 * px, OptionColors.frameLight to px, (if (OptionColors.dark) OptionColors.titleFill else Color.White) to 2 * px),
                     radius = 12.dp.toPx(),
@@ -626,6 +764,65 @@ private fun RegionMap(
             }
         }
         if (showLabel) MapLabel(style, label, dungeon, crop, sx, sy)
+        if (card != null && cursor.isNotEmpty()) {
+            val left = (originX + cursor.minOf { it.x } * tile - crop.left) * sx
+            val top = (originY + cursor.minOf { it.y } * tile - crop.top) * sy
+            val right = (originX + cursor.maxOf { it.x + it.w } * tile - crop.left) * sx
+            val bottom = (originY + cursor.maxOf { it.y + it.h } * tile - crop.top) * sy
+            Layout(content = card, modifier = Modifier.fillMaxSize()) { ms, c ->
+                val p = ms.first().measure(Constraints(maxWidth = c.maxWidth, maxHeight = c.maxHeight))
+                val gap = (2 * sy).toInt()
+                val inset = MAP_FRAME.roundToPx()
+                val below = bottom.toInt() + gap
+                val y = if (below + p.height <= c.maxHeight - inset) below else (top.toInt() - gap - p.height).coerceAtLeast(inset)
+                val x = ((left + right) / 2 - p.width / 2).toInt().coerceIn(inset, (c.maxWidth - inset - p.width).coerceAtLeast(inset))
+                layout(c.maxWidth, c.maxHeight) { p.place(x, y) }
+            }
+        }
+    }
+}
+
+/** A town's FLY on the pick's card: [live] flies, else it's greyed and [why] (null = still asking). */
+private class FlyChip(val live: Boolean, val why: String?)
+
+/**
+ * The card a place picked on the map gets, by it: the name, its AREA map ([onArea]; null = none) and FLY ([fly]; null =
+ * not a FLY town), greyed with why under the name when it can't go now. The D-pad: A on the [map] comes to [buttons]
+ * (else [close], its X); UP / DOWN go between them and DOWN from the buttons back to the map.
+ */
+@Composable
+private fun PickCard(
+    name: String, fly: FlyChip?, onArea: (() -> Unit)?, onFly: () -> Unit, onClose: () -> Unit,
+    map: FocusRequester, buttons: FocusRequester, close: FocusRequester, onFocus: (Boolean) -> Unit,
+) {
+    val m = rememberGbaTextMetrics(1f)
+    val hasButtons = onArea != null || fly != null
+    OptionListWindow(m, Modifier.widthIn(max = m.u * 180).onFocusChanged { onFocus(it.hasFocus) }) {
+        // As wide as its widest line, the X at the right edge.
+        Column(Modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(m.u * 3)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                GbaText(name, OptionColors.label, OptionColors.labelShadow, m, maxLines = 1, modifier = Modifier.weight(1f))
+                // Its X: the card goes until the next pick (the cursor stays).
+                val keys = remember { MutableInteractionSource() }
+                val focused by keys.collectIsFocusedAsState()
+                val ring = PixelRoundedShape(m.u * 2)
+                Box(
+                    Modifier
+                        .padding(start = m.u * 6)
+                        .focusRequester(close)
+                        .focusProperties { up = map; if (hasButtons) down = buttons else down = map }
+                        .gbaFocusRing(focused, ring)
+                        .soundClickable(keys, indication = null, onClick = onClose)
+                        .padding(m.u * 2),
+                ) { ShadowedPixelIcon(PixelIcons.close, OptionColors.label, OptionColors.labelShadow, m) }
+            }
+            if (fly != null && !fly.live && fly.why != null) GbaText(fly.why, OptionColors.muted, OptionColors.mutedShadow, m, maxLines = 2)
+            val toOthers = Modifier.focusProperties { up = close; down = map }
+            Row(Modifier.focusRequester(buttons), horizontalArrangement = Arrangement.spacedBy(m.u * 4)) {
+                if (onArea != null) OptionButton(tr("AREA MAP"), m, onClick = onArea, verticalPadding = 2, modifier = toOthers)
+                if (fly != null) FieldMoveButton(tr("FLY"), onFly, toOthers, m = m, enabled = fly.live, verticalPadding = 2)
+            }
+        }
     }
 }
 
@@ -798,24 +995,29 @@ private fun MapButtons(
     } }
 }
 
-/** FLY in the party menu's field-move blue, at the companion's full text size (the other map buttons are the denser
- * 1x): the button that does something in the game. */
+/** FLY in the party menu's field-move blue: the button that does something in the game. The style's own key (its edge
+ * and shadow, like the map's other buttons) with a blue label; the blue frame only where the style has no key (CLASSIC).
+ * The map's other buttons' text size, a little wider than its label. */
 @Composable
-private fun FlyButton(onFly: () -> Unit, modifier: Modifier = Modifier, badge: String? = null, m: GbaTextMetrics? = null) {
-    val big = m ?: rememberGbaTextMetrics()
-    OptionButton(
-        tr("FLY"), big, onClick = onFly, modifier = modifier.widthIn(min = big.u * 56), labelBadge = badge,
-        labelColors = OptionColors.fieldMove to OptionColors.fieldMoveShadow, frameLayers = OptionColors.fieldMoveLayers,
-    )
-}
+private fun FlyButton(onFly: () -> Unit, modifier: Modifier = Modifier, badge: String? = null, m: GbaTextMetrics? = null) =
+    FieldMoveButton(tr("FLY"), onFly, modifier, badge = badge, m = m)
 
-/** FREE FLIGHT's TAKE OFF (LAND while up), FLY's blue at its size. */
+/** FREE FLIGHT's TAKE OFF (LAND while up), FLY's look. */
 @Composable
-private fun TakeOffButton(onClick: () -> Unit, flying: Boolean, modifier: Modifier = Modifier, m: GbaTextMetrics? = null) {
-    val big = m ?: rememberGbaTextMetrics()
+private fun TakeOffButton(onClick: () -> Unit, flying: Boolean, modifier: Modifier = Modifier, m: GbaTextMetrics? = null) =
+    FieldMoveButton(if (flying) tr("LAND") else tr("TAKE OFF"), onClick, modifier, m = m)
+
+@Composable
+private fun FieldMoveButton(
+    label: String, onClick: () -> Unit, modifier: Modifier, badge: String? = null, m: GbaTextMetrics? = null,
+    enabled: Boolean = true, verticalPadding: Int = 4,
+) {
+    val mm = m ?: rememberGbaTextMetrics(1f)
     OptionButton(
-        if (flying) tr("LAND") else tr("TAKE OFF"), big, onClick = onClick, modifier = modifier.widthIn(min = big.u * 56),
-        labelColors = OptionColors.fieldMove to OptionColors.fieldMoveShadow, frameLayers = OptionColors.fieldMoveLayers,
+        label, mm, onClick = onClick, modifier = modifier.widthIn(min = mm.u * 40), labelBadge = badge,
+        enabled = enabled, verticalPadding = verticalPadding,
+        labelColors = OptionColors.fieldMove to OptionColors.fieldMoveShadow,
+        frameLayers = if (OptionColors.buttonKey == null) OptionColors.fieldMoveLayers else null,
     )
 }
 
@@ -823,11 +1025,17 @@ private fun TakeOffButton(onClick: () -> Unit, flying: Boolean, modifier: Modifi
  * Every place on the game's maps, to find one a guide names: towns and
  * cities in the game's own order, routes by number, the rest A-Z. Picking
  * one shows it on its map with the cursor on it.
+ *
+ * [towns] (FLY's towns, when known) are TOWNS & CITIES, in the game's order: a town is what the game flies to, not a
+ * name ending in "Island". A row only picks: the map then shows the place with its card (AREA MAP, FLY).
  */
 @Composable
-private fun PlacesList(model: RegionMapModel, onPick: (Int) -> Unit, onMe: () -> Unit, onDismiss: () -> Unit) {
+private fun PlacesList(
+    model: RegionMapModel, onPick: (Int) -> Unit, onMe: () -> Unit, onDismiss: () -> Unit,
+    towns: List<Int> = emptyList(),
+) {
     val m = rememberGbaTextMetrics()
-    val groups = remember(model) { model.places() }
+    val groups = remember(model, towns) { model.places(towns) }
     OptionOverlay(onDismiss, Modifier.widthIn(max = 560.dp).fillMaxHeight()) {
         Column {
             OptionTitleWindow(tr("PLACES"), m, onBack = onDismiss)
@@ -842,12 +1050,13 @@ private fun PlacesList(model: RegionMapModel, onPick: (Int) -> Unit, onMe: () ->
                                 modifier = Modifier.padding(start = m.u * 8, top = m.u * 8, bottom = m.u * 2),
                             )
                         }
-                        items(ids, key = { it }) { id ->
+                        items(ids.size, key = { ids[it] }) { i ->
+                            val id = ids[i]
                             val s = model.sections.getValue(id)
                             OptionLine(
                                 // Only places off the first map say which one (FireRed's Sevii Islands).
-                                gameCase(s.name), if (s.region > 0) regionName(model.images, s.region) else null,
-                                selected = false, m, labelWeight = 0.62f, divider = true,
+                                gameCase(placeText(s.name)), if (s.region > 0) regionName(model.images, s.region) else null,
+                                selected = false, m, labelWeight = 0.62f, divider = true, stripe = i % 2 == 1,
                             ) { onPick(id) }
                         }
                     }
@@ -872,13 +1081,14 @@ private fun FlyList(model: RegionMapModel?, targets: com.pokedaisy.app.companion
                 if (targets.destinations.isEmpty()) {
                     GbaText(tr("No town to fly to yet."), OptionColors.label, OptionColors.labelShadow, m, modifier = Modifier.padding(m.u * 8))
                 } else LazyColumn(Modifier.fillMaxSize()) {
-                    items(targets.destinations, key = { it }) { mapsec ->
+                    items(targets.destinations.size, key = { targets.destinations[it] }) { i ->
+                        val mapsec = targets.destinations[i]
                         // A DS game's destinations are its fly spots (spawn ids), named by their town.
                         val ds = if (activeGame.isDsGame) com.pokedaisy.app.companion.data.gen4ConfigFor(activeGame)?.flySpotName(mapsec) else null
                         val s = if (ds != null) null else model?.sections?.get(mapsec)
                         OptionLine(
-                            gameCase(ds ?: s?.name ?: "#$mapsec"), s?.takeIf { it.region > 0 && model != null }?.let { regionName(model!!.images, it.region) },
-                            selected = false, m, labelWeight = 0.62f, divider = true,
+                            gameCase(placeText(ds ?: s?.name ?: "#$mapsec")), s?.takeIf { it.region > 0 && model != null }?.let { regionName(model!!.images, it.region) },
+                            selected = false, m, labelWeight = 0.62f, divider = true, stripe = i % 2 == 1,
                         ) { onPick(mapsec) }
                     }
                 }
@@ -886,6 +1096,13 @@ private fun FlyList(model: RegionMapModel?, targets: com.pokedaisy.app.companion
         }
     }
 }
+
+/** How long after a pick the card asks the game where FLY can go now (the D-pad walks the cursor through places). */
+private const val FLY_ASK_MS = 150L
+
+/** FLY's destinations are a Gen 4 DS game's fly spots (spawn ids), not the map's places: a card can't fly to them. */
+private fun flyDestinationsAreSpots(): Boolean =
+    activeGame.isDsGame && com.pokedaisy.app.companion.data.gen4ConfigFor(activeGame) != null
 
 /** Why FLY didn't start, in the companion's words. */
 fun flyMessage(r: com.pokedaisy.app.companion.data.FlyResult): String = when (r) {
@@ -906,6 +1123,12 @@ private fun placesGroupTitle(title: String): String = when (title) {
     "OTHER PLACES" -> tr("OTHER PLACES")
     else -> title
 }
+
+/**
+ * A map section's name as drawn: a Chinese screen's own ([GameNamesZh.place], by the game's English name), else [name]. Only
+ * where a name is drawn: the GUIDE still matches places by the game's own names.
+ */
+internal fun placeText(name: String): String = com.pokedaisy.app.companion.i18n.GameNamesZh.place(name) ?: name
 
 /** [directionNames]' words in the app's language. */
 private fun directionText(dir: String): String = when (dir) {
@@ -934,7 +1157,7 @@ private fun BoxScope.NoRegionMap(snapshot: SnapshotView) {
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         if (location.mapSecName.isNotEmpty()) {
-            Text(location.mapSecName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center)
+            Text(placeText(location.mapSecName), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center)
         }
         Text(
             tr("({0}, {1}) facing {2}", snapshot.x, snapshot.y, directionText(snapshot.facingDirection)),
@@ -1136,7 +1359,8 @@ private fun PokegearMapView(
                 .drawWithContent {
                     drawContent()
                     val px = (MAP_FRAME / 5).toPx().coerceAtLeast(1f)
-                    drawLayeredFrame(
+                    if (cutBoxes) drawCutLine(boxCut(gbaPixelPx()), cutLineWidth(gbaPixelPx()), cutLine)
+                    else drawLayeredFrame(
                         listOf(OptionColors.frameDark to 2 * px, OptionColors.frameLight to px, (if (OptionColors.dark) OptionColors.titleFill else Color.White) to 2 * px),
                         radius = 12.dp.toPx(),
                     )
@@ -1234,17 +1458,30 @@ private fun PokegearMapView(
 /** How much nearer the map is zoomed in (ZOOM / X). */
 private fun zoomFactor(zoomed: Boolean) = if (zoomed) 2f else 1f
 
+/** Whether [MapScreen] draws a bar of its own with the place's name over this game's map, so that a window round it needs
+ * no title: VIEW MODERN, but the Pokégear's map (HeartGold / SoulSilver) and a game with no map picture. */
+@Composable
+internal fun mapHasBar(snapshot: SnapshotView, hasPicture: Boolean): Boolean = modernView && hasPicture && !snapshot.game.isHgss
+
 /** VIEW MODERN's bar over the map: the place's name (a dungeon's on a line under it) and the map's buttons right of it.
  * The buttons drop to a line of their own, right-aligned, when they don't fit beside the name (FireRed's region, PLACES,
  * FLY, TAKE OFF and ME beside a long name ran out of room in a title window, which keeps its title whole). */
 @Composable
-private fun MapTitleBar(name: String, dungeon: String?, m: GbaTextMetrics, modifier: Modifier, buttons: @Composable () -> Unit) {
+private fun MapTitleBar(name: String, dungeon: String?, m: GbaTextMetrics, modifier: Modifier, onClose: (() -> Unit)? = null, buttons: @Composable () -> Unit) {
     val u = m.u
+    if (onClose != null) CompanionBackHandler(onBack = onClose)
     Layout(
         content = {
-            Column {
-                GbaText(name, OptionColors.headerText, OptionColors.headerShadow, m, maxLines = 1)
-                if (dungeon != null) GbaText(dungeon, OptionColors.headerText, OptionColors.headerShadow, m, maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onClose != null) Box(Modifier.focusProperties { canFocus = false }.soundClickable(onClick = onClose).padding(end = u * 6)) {
+                    Box(Modifier.size(m.lineHeight).semantics { contentDescription = tr("Back") }, contentAlignment = Alignment.Center) {
+                        ShadowedPixelIcon(PixelIcons.arrowBack, OptionColors.headerText, OptionColors.headerShadow, m, cell = with(LocalDensity.current) { m.fontPixel.toDp() })
+                    }
+                }
+                Column {
+                    GbaText(name, OptionColors.headerText, OptionColors.headerShadow, m, maxLines = 1)
+                    if (dungeon != null) GbaText(dungeon, OptionColors.headerText, OptionColors.headerShadow, m, maxLines = 1)
+                }
             }
             Box { buttons() }
         },

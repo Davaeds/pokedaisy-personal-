@@ -25,10 +25,11 @@ import kotlin.random.Random
 object ShinyOdds {
     /** The game's own odds: 8 shiny values in 65536. */
     const val NORMAL = 8192
-    val CHOICES = listOf(NORMAL, 4096, 1024, 512, 128)
-    /** Debug builds: almost every one, and every one, to check it quickly. */
-    val DEBUG_CHOICES = CHOICES + listOf(4, 1)
-    fun choices(debug: Boolean) = if (debug) DEBUG_CHOICES else CHOICES
+    /** The pick-list's odds, down to every one shiny. */
+    val CHOICES = listOf(NORMAL, 4096, 1024, 512, 256, 128, 64, 32, 16, 8, 4, 1)
+
+    /** A saved pick that isn't on the list (from an older build) reads as NORMAL. */
+    fun valid(odds: Int): Int = odds.takeIf { it in CHOICES } ?: NORMAL
 
     /**
      * The other retail versions' hashes (the Poller's: the file's SHA-1 with the GPIO bytes at 0xC4 zeroed) - every
@@ -98,6 +99,7 @@ object ShinyOdds {
         "e10105d8544469c6a11ca2cf510289981df3c3b0" to 16, // Glazed 9.2.0 (its own 1 in 4096)
         "3b6c51d8fb6b513bdd01b7bda3ed8965bc985d58" to 8, // Ultra Violet v1.22
         "8bac897de515f88e6ce92d0712ce2c018a394b37" to 8, // Orange Islands
+        "79ee6df0869c1773c8c6a5f764afc1f8d833d8bb" to 8, // Heart and Soul v2.0.6 (its box's shinyModifier: HNS_PARTY_MON)
         "033d05374ae34eb84fae62c693ca8f3da23dd1bd" to 8, // FireRed Rocket Edition
         "1ee1557db1e4c2e0e94c6306efcc40506bc40cc9" to 8, // Ash Gray v4.5.3
         "92ed82145c013069472153391c7aab1cfbf37b75" to 8, // Ash Gray Fork Bug Fix v1.0
@@ -123,8 +125,12 @@ object ShinyOdds {
         "b9f4d332d30fc88c379f9e037f9eae3b2755ead4" to 16, // Emerald Seaglass v3.0 (expansion)
         "3fa8e61ec1727cc51540c54677623f736a446e1b" to 16, // Too Many Types 2 v1.5.2 (expansion)
         "1d20091c4d936f5eb122db8780554dd0829ffb63" to 36, // Emerald Imperium v1.3.1 (35 shiny, 36 not, on the save checked) (expansion)
+        // Dreamstone Mysteries: its own 1 in 256 (GetBoxMonData's MON_DATA_IS_SHINY at 0x081A40B2: shiny value <= 0xFF, XOR
+        // the shinyModifier bit, Lazarus's code with 0xFF for 0xF); read off the ROM, tried on a device (expansion)
+        "20e91aecb3243eea7cd610659846f37062f5d709" to 256,
         "06e79d12afa578db97c23c1f7ba771fe2f8fe905" to 16, // Super Mariomon v1.5.2 (expansion)
         "831fe0f97301f17b24a9cd4a64ef0520835c4dde" to 16, // Super Mariomon v1.5.1 (expansion)
+        "c2ee8cc6b0a80bde0f4fb0d4a2e1fb984bccec77" to 16, // Super Mariomon v1.4.2 (expansion)
         "043512c2497871c018df606fb90ffbd4c81430f4" to 16, // Super Mariomon v1.3 (expansion)
         "08d1c275c0ba4d559b33427292702d61ad49fb5c" to 16, // Super Mariomon v1.2.2 (expansion)
         "43dd208b23eade69aa3384301e934ecafbf6c2b3" to 16, // Super Mariomon v1.2.1 (expansion)
@@ -180,6 +186,7 @@ object ShinyOdds {
         val storageDirect: Boolean = false,
         val storageBoxes: Int = 0,
         val storageRecord: Int = 0,
+        val storageMonsOff: Int = 4,
     ) : FoeTarget {
         override fun roller(): FoeRoller = Roller(this)
 
@@ -202,6 +209,8 @@ object ShinyOdds {
     /** One game's new foes, looked at after every frame (emu thread): returns how many it made shiny. */
     interface FoeRoller {
         fun tick(odds: Int, read: (Long, Int) -> ByteArray, write: (Long, ByteArray) -> Boolean): Int
+        /** New foes rolled so far, shiny or not: a bug report's answer to "no shiny in hours" (0 = never asked: it's broken). */
+        val rolls: Int get() = 0
         /** What it knew of the game may be stale (a state was loaded, it was off for a while): look again before acting. */
         fun reset() {}
     }
@@ -241,6 +250,7 @@ object ShinyOdds {
             // Vanilla's struct PokemonStorage only (CFRU spreads its boxes over EWRAM: not read here).
             storagePtr = cfg.pokemonStoragePtr.takeIf { cfg.pcStorage.cfru == null } ?: 0L,
             storageDirect = cfg.pcStorage.direct, storageBoxes = cfg.pcStorage.boxes, storageRecord = cfg.pcStorage.recordSize,
+            storageMonsOff = cfg.pcStorage.monsOff,
         )
     }
 
@@ -309,8 +319,10 @@ object ShinyOdds {
         "b9f4d332d30fc88c379f9e037f9eae3b2755ead4", // Emerald Seaglass v3.0
         "3fa8e61ec1727cc51540c54677623f736a446e1b", // Too Many Types 2 v1.5.2
         "1d20091c4d936f5eb122db8780554dd0829ffb63", // Emerald Imperium v1.3.1
+        "20e91aecb3243eea7cd610659846f37062f5d709", // Dreamstone Mysteries
         "06e79d12afa578db97c23c1f7ba771fe2f8fe905", // Super Mariomon v1.5.2
         "831fe0f97301f17b24a9cd4a64ef0520835c4dde", // Super Mariomon v1.5.1
+        "c2ee8cc6b0a80bde0f4fb0d4a2e1fb984bccec77", // Super Mariomon v1.4.2
         "043512c2497871c018df606fb90ffbd4c81430f4", // Super Mariomon v1.3
         "08d1c275c0ba4d559b33427292702d61ad49fb5c", // Super Mariomon v1.2.2
         "43dd208b23eade69aa3384301e934ecafbf6c2b3", // Super Mariomon v1.2.1
@@ -324,6 +336,7 @@ object ShinyOdds {
         "2f3e17e55c6afe23da97ec0f96a067eeb142ad15", // Elite Redux 2.65.4.1b
         "5b38a681b6924ef3e0bb9f6cfbf22426c4c4e523", // Elite Redux 2.65.3b
         "81bd0f4bfa1c04ab2c6faab1bddd10e8a390ea77", // R.O.W.E. v2.1.9.1 Experimental
+        "79ee6df0869c1773c8c6a5f764afc1f8d833d8bb", // Heart and Soul v2.0.6
     )
 
     /** The CFRU hacks (plaintext boxes) among [HACK_SHINY_BELOW]. */
@@ -357,6 +370,9 @@ object ShinyOdds {
 
         override fun reset() { gifts?.reset() }
 
+        override var rolls = 0
+            private set
+
         // The personality + OT ID last decided on in each slot: a foe is looked at once, when it first shows up.
         private val seen = LongArray(SLOTS) { -1L }
         // A new foe's record as the last frame left it: the game can be halfway through making it when a frame ends
@@ -375,7 +391,8 @@ object ShinyOdds {
                 val head = read(at, 8)
                 val key = u32(head, 0) or (u32(head, 4) shl 32)
                 if (key == seen[slot]) { settling[slot] = null; continue }
-                val record = read(at, if (target.plaintext) target.stride else Gen3BoxMon.SIZE)
+                // The whole struct: the level and stats after the box come last.
+                val record = read(at, target.stride)
                 if (!record.contentEquals(settling[slot])) { settling[slot] = record; continue }
                 settling[slot] = null
                 seen[slot] = key
@@ -396,12 +413,19 @@ object ShinyOdds {
                     // No encryption or checksum (CFRU's boxes, SoulGold, Quetzal, the packed ones): the personality alone.
                     species = ((record[target.plainSpecies].toInt() and 0xFF) or ((record[target.plainSpecies + 1].toInt() and 0xFF) shl 8)) and
                         target.speciesMask
-                    if (species == 0) continue
+                    if (species == 0) { seen[slot] = -1L; continue }
+                    // A record that reads as vanilla's encrypted one isn't plaintext after all (a kit's word for it, say): its
+                    // personality is its key, so it's left alone.
+                    if (target.stride == MON_STRUCT_SIZE && Gen3BoxMon.read(record, 0).let { it.checksumOk && u32(record, 0x1C) and 0xFFFF != 0L }) continue
                     if (target.eggIvWord >= 0 && (u32(record, target.eggIvWord) shr 30) and 1L != 0L) continue
                     rewrite = { p -> ByteArray(4).also { putU32(it, 0, p) } }
                 } else {
                     val mon = Gen3BoxMon.read(record, 0)
-                    if (!mon.checksumOk || mon.isEgg || mon.species == 0) continue
+                    // Not finished: Lazarus builds a foe over 3 or 4 frames, two of them alike now and then, its checksum
+                    // not right yet. Looked at again, never given up on: one grass foe in six went without its roll
+                    // (headless, 73 encounters; a player saw no shiny in 32 hours at 1 in 128).
+                    if (!mon.checksumOk || mon.species == 0) { seen[slot] = -1L; continue }
+                    if (mon.isEgg) continue
                     species = mon.species and target.speciesMask
                     rewrite = mon::withPersonality
                 }
@@ -409,6 +433,7 @@ object ShinyOdds {
                     // Its own shiny bits: set one, the personality untouched.
                     val bits = record[target.shinyBits].toInt()
                     if (bits and target.shinyBitsMask != 0) continue
+                    rolls++
                     if (random.nextDouble() >= chance) continue
                     if (write(at + target.shinyBits, byteArrayOf((bits or target.shinyBitSet).toByte()))) changed++
                     continue
@@ -416,6 +441,7 @@ object ShinyOdds {
                 // shinyModifier set flips the check: a foe with it is left be either way.
                 if (target.shinyModifier > 0 && record[target.shinyModifier].toInt() and 0x40 != 0) continue
                 if (shinyValue(personality, otId) < target.shinyBelow) continue
+                rolls++
                 if (random.nextDouble() >= chance) continue
                 val shiny = shinyPersonality(personality, otId, species, random, target.national) ?: continue
                 if (write(at, rewrite(shiny))) {
@@ -499,13 +525,13 @@ object ShinyOdds {
             if (target.storagePtr == 0L || target.storageRecord <= 0) return
             val at = (if (target.storageDirect) target.storagePtr else u32(read(target.storagePtr, 4), 0))
             val records = target.storageBoxes * PC_SLOTS
-            val end = at + 4 + records.toLong() * target.storageRecord
+            val end = at + target.storageMonsOff + records.toLong() * target.storageRecord
             if (!inRam(at) || !inRam(end - 1)) return
             val bytes = ByteArray(records * target.storageRecord)
             var o = 0
             while (o < bytes.size) {
                 val n = minOf(4096, bytes.size - o)
-                read(at + 4 + o, n).copyInto(bytes, o)
+                read(at + target.storageMonsOff + o, n).copyInto(bytes, o)
                 o += n
             }
             for (i in 0 until records) key(bytes, i * target.storageRecord).takeIf { it != 0L }?.let(known::add)

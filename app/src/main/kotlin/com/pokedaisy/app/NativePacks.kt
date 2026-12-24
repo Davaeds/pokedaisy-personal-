@@ -14,10 +14,12 @@ import java.util.zip.GZIPInputStream
  *    file's name, size and SHA-256 in `assets/native-packs/n3ds.properties` (app/build.gradle.kts writes it from the
  *    library it leaves out) and the file sits beside the release's other files (dl.pokedaisy.com/<tag>/). A build that
  *    keeps the library in the APK (debug) has no such asset and loads it as before.
+ *  - [N3DS_RF]: the second 3DS core (libpk_n3ds_rf.so, Azahar RF, 3DS CORE), packed the same way beside it
+ *    (`assets/native-packs/n3ds-rf.properties`), downloaded the first time a game starts on it.
  *  - [PC_CORE]: the PC fan games' core (mkxp-z's libretro core, scripts/build_pc_core.sh): the same file across app
  *    versions until the core changes, so its name, size and hash are written here.
  * A download is a gzip, unpacked as it arrives, its SHA-256 checked before the file takes its place; nothing that
- * doesn't match is ever loaded. Files live in the app's private storage (`files/packs/`), where code may be loaded from.
+ * doesn't match is ever loaded. A start that never got past loading one has its hash checked again ([loading]). Files live in the app's private storage (`files/packs/`), where code may be loaded from.
  */
 object NativePacks {
     private const val TAG = "pokedaisy/packs"
@@ -26,6 +28,7 @@ object NativePacks {
     class Pack(val id: String, val fileName: String, val url: String, val sha256: String, val size: Long, val gzipSize: Long)
 
     const val N3DS = "n3ds"
+    const val N3DS_RF = "n3ds-rf"
     const val PC_CORE = "pc-core"
 
     /** The PC core's hosted build (scripts/build_pc_core.sh; replace all four together when the core is rebuilt). */
@@ -39,10 +42,10 @@ object NativePacks {
 
     /** The pack [id] this build downloads, or null when it needs none (the code is in the APK, or none is hosted). */
     fun pack(context: Context, id: String): Pack? = when (id) {
-        N3DS -> runCatching {
+        N3DS, N3DS_RF -> runCatching {
             val p = java.util.Properties()
-            context.assets.open("native-packs/n3ds.properties").use { p.load(it) }
-            Pack(N3DS, p.getProperty("file"), p.getProperty("url"), p.getProperty("sha256"),
+            context.assets.open("native-packs/$id.properties").use { p.load(it) }
+            Pack(id, p.getProperty("file"), p.getProperty("url"), p.getProperty("sha256"),
                 p.getProperty("size").toLong(), p.getProperty("gzipSize").toLong())
         }.getOrNull()
         PC_CORE -> if (PC_CORE_URL.isEmpty()) null
@@ -55,8 +58,46 @@ object NativePacks {
     /** Where [pack] is kept: its hash in the name, so a new build's file never meets an old one. */
     fun file(context: Context, pack: Pack) = File(dir(context, pack), "${pack.sha256.take(16)}-${pack.fileName}")
 
-    /** [pack] is downloaded and whole (its hash was checked as it came in; the size is checked again here). */
-    fun ready(context: Context, pack: Pack): Boolean = file(context, pack).let { it.isFile && it.length() == pack.size }
+    /** [pack] is downloaded and whole (its hash was checked as it came in; the size is checked again here, and its hash
+     * after a start that ended while it loaded: [loading]). */
+    fun ready(context: Context, pack: Pack): Boolean {
+        val file = file(context, pack)
+        val here = file.exists()
+        return whole(file, pack.size, pack.sha256).also {
+            if (here && !it) Log.w(TAG, "${file.name} isn't whole: to be downloaded again")
+        }
+    }
+
+    private fun mark(file: File) = File(file.path + ".loading")
+
+    /**
+     * [ready]'s check. A file with its size right can still hold blank pages (the phone lost power, or ran out of
+     * space, after the download), and running one is an illegal instruction at every start (Crashlytics, a Galaxy S22+
+     * on 1.7.2 beta 3). Such a file is deleted, so the library offers the download again.
+     */
+    internal fun whole(file: File, size: Long, sha256: String): Boolean {
+        if (!file.isFile || file.length() != size) return false
+        if (!mark(file).exists()) return true
+        val good = runCatching { sha256(file) == sha256 }.getOrDefault(false)
+        if (!good) file.delete()
+        mark(file).delete()
+        return good
+    }
+
+    /** Runs [load] on [file] with a mark beside it: one still there at the next start says this one died in it. */
+    fun <T> loading(file: File, load: () -> T): T {
+        runCatching { mark(file).createNewFile() }
+        return load().also { mark(file).delete() }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(256 * 1024)
+            while (true) { val n = input.read(buf); if (n < 0) break; digest.update(buf, 0, n) }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
 
     /** A download that didn't end in a usable file, in words for the window (English: the caller translates). */
     class Failed(val reason: String) : Exception(reason)
@@ -97,6 +138,7 @@ object NativePacks {
                         digest.update(buf, 0, n)
                         out.write(buf, 0, n)
                     }
+                    out.fd.sync() // on the storage before it takes its name, or a power cut leaves it blank
                 }
             }
             val hash = digest.digest().joinToString("") { "%02x".format(it) }

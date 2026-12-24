@@ -5,10 +5,14 @@ import com.pokedaisy.app.companion.data.RETAIL_DUMPS
 import com.pokedaisy.app.companion.data.RETAIL_PORT_CODE_TITLES
 import com.pokedaisy.app.companion.data.OriginHeartGold
 import com.pokedaisy.app.companion.data.HeartfeltGold
+import com.pokedaisy.app.companion.data.HgReloaded
 import com.pokedaisy.app.companion.data.SacredGold
 import com.pokedaisy.app.companion.data.RenegadePlatinum
 import com.pokedaisy.app.companion.data.Black2Redux
+import com.pokedaisy.app.companion.data.Black2Edition251
+import com.pokedaisy.app.companion.data.BlazeBlack
 import com.pokedaisy.app.companion.data.BoundlessBlack2
+import com.pokedaisy.app.companion.data.HasepSymbols
 import com.pokedaisy.app.companion.data.TelemetrySampler
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -71,7 +75,10 @@ class SiteDataExportTest {
             }.toMap() + mapOf(
                 TelemetrySampler.HEART_AND_SOUL_DE_SHA1 to "German patch (CRC32 DCC4406E)",
                 TelemetrySampler.HNS_LEGENDS_M8_1B_SHA1 to "M8.1b",
+                TelemetrySampler.HNS_LEGENDS_M9_17F_SHA1 to "M9.17f",
                 TelemetrySampler.MERCURY_DE_B28_SHA1 to "DE Beta 28",
+                TelemetrySampler.AZOTH_BETA_33_EN_SHA1 to "Beta 33 (English)",
+                TelemetrySampler.AZOTH_BETA_32_EN_SHA1 to "Beta 32 (English)",
                 TelemetrySampler.QUETZAL_V9_1_ALPHA_DE_V017_SHA1 to "Alpha 9 v1 (DE v0.17)",
                 TelemetrySampler.SOULGOLD_V1_2_DE_ALPHA1_SHA1 to "v1.2 German Alpha 1",
             )
@@ -96,7 +103,7 @@ class SiteDataExportTest {
             val revs = (0..3).filter { TelemetrySampler.otherRetailConfig(code, it) != null }
             if (revs.isEmpty()) null else Triple(code, revs, codeTitles.getValue(code))
         }
-        // A game its makers asked PokéDaisy not to read (BlockedGames) isn't on the site at all: not supported, no title.
+        // A game its makers asked PokeDaisy not to read (BlockedGames) isn't on the site at all: not supported, no title.
         val blocked = com.pokedaisy.app.companion.data.BlockedGames.ALL.flatMap { it.sha1s }.toSet()
         val hackSha1s = TelemetrySampler.SUPPORTED_HACK_SHA1S - blocked
         // A game whose README row is all "—" plays but has no companion yet (R.O.W.E.): the site lists it
@@ -163,6 +170,23 @@ class SiteDataExportTest {
                     "    {\"code\": ${q(RenegadePlatinum.CODE)}, \"rev\": ${RenegadePlatinum.REV}, \"offset\": ${RenegadePlatinum.SIG_OFFSET}, " +
                     "\"word\": ${RenegadePlatinum.SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(RenegadePlatinum.V1_3_0_SHA1))}, " +
                     "\"version\": \"v1.3.0\"},\n" +
+                    // Following Renegade Platinum (RenegadePlatinum's FOLLOWING_*): the header says rev 0, its chart at its own place.
+                    "    {\"code\": ${q(RenegadePlatinum.CODE)}, \"rev\": ${RenegadePlatinum.FOLLOWING_REV}, \"offset\": ${RenegadePlatinum.FOLLOWING_SIG_OFFSET}, " +
+                    "\"word\": ${RenegadePlatinum.FOLLOWING_SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(RenegadePlatinum.FOLLOWING_V1_2_0_SHA1))}, " +
+                    "\"version\": \"v1.2.0\"},\n" +
+                    // Following Platinum's Fairy Type build (RenegadePlatinum's FAIRY_*): rev 0, its packed chart in overlay 16.
+                    "    {\"code\": ${q(RenegadePlatinum.CODE)}, \"rev\": ${RenegadePlatinum.FOLLOWING_REV}, \"offset\": ${RenegadePlatinum.FAIRY_CHART_OFFSET}, " +
+                    "\"word\": ${RenegadePlatinum.FAIRY_SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(RenegadePlatinum.FOLLOWING_FAIRY_V1_1_2_SHA1))}, " +
+                    "\"version\": \"v1.1.2 Fairy Type\"},\n" +
+                    // Platinum Redux v4.0 (RenegadePlatinum's REDUX_*): rev 0, its own TM01 and TM02 in the ARM9's machine table.
+                    "    {\"code\": ${q(RenegadePlatinum.CODE)}, \"rev\": ${RenegadePlatinum.FOLLOWING_REV}, \"offset\": ${RenegadePlatinum.TM_MOVES_OFFSET}, " +
+                    "\"word\": ${RenegadePlatinum.REDUX_SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(RenegadePlatinum.PLATINUM_REDUX_V4_0_SHA1))}, " +
+                    "\"version\": \"v4.0\"},\n" +
+                    // HG Reloaded (HgReloaded): the US HeartGold's header, the word its ARM9 carries. Before Heartfelt Gold,
+                    // whose ARM9 size is also this one's.
+                    "    {\"code\": ${q(HgReloaded.CODE)}, \"rev\": ${HgReloaded.REV}, \"offset\": ${HgReloaded.SIG_OFFSET}, " +
+                    "\"word\": ${HgReloaded.SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(HgReloaded.V0_9_6_4_SHA1))}, " +
+                    "\"version\": \"v0.9.6.4\"},\n" +
                     // Heartfelt Gold (HeartfeltGold): the US HeartGold's header, its ARM9 size.
                     "    {\"code\": ${q(HeartfeltGold.CODE)}, \"rev\": ${HeartfeltGold.REV}, \"offset\": ${HeartfeltGold.SIG_OFFSET}, " +
                     "\"word\": ${HeartfeltGold.SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(HeartfeltGold.V1_0_15_SHA1))}, " +
@@ -181,14 +205,36 @@ class SiteDataExportTest {
                     "    {\"code\": ${q(Black2Redux.CODE_WHITE2)}, \"rev\": ${Black2Redux.REV}, \"offset\": ${Black2Redux.SIG_OFFSET}, " +
                     "\"word\": ${Black2Redux.SIG_WHITE2}, \"title\": ${q(GameTitles.BY_SHA1.getValue(Black2Redux.VOLT_WHITE2_V1_4_1_SHA1))}, " +
                     "\"version\": \"v1.4.1\"},\n" +
+                    // Black 2 251 Edition v2.1 (Black2Edition251): the retail Black 2's header, its overlay table moved, its
+                    // wild encounter archive's CRC.
+                    "    {\"code\": ${q(Black2Edition251.CODE)}, \"rev\": ${Black2Edition251.REV}, \"offset\": ${Black2Edition251.SIG_OFFSET}, " +
+                    "\"word\": ${Black2Edition251.SIG}, \"crc\": {\"offset\": ${Black2Edition251.ENCOUNTERS_AT}, " +
+                    "\"size\": ${Black2Edition251.ENCOUNTERS_SIZE}, \"value\": ${Black2Edition251.ENCOUNTERS_CRC}}, " +
+                    "\"title\": ${q(GameTitles.BY_SHA1.getValue(Black2Edition251.V2_1_SHA1))}, \"version\": \"v2.1\"},\n" +
+                    // Blaze Black / Volt White v3.1 (BlazeBlack): the retail Black's / White's header, its maker code word.
+                    "    {\"code\": ${q(BlazeBlack.CODE_BLACK)}, \"rev\": ${BlazeBlack.REV}, \"offset\": ${BlazeBlack.SIG_OFFSET}, " +
+                    "\"word\": ${BlazeBlack.SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(BlazeBlack.BLAZE_BLACK_V3_1_FULL_SHA1))}, " +
+                    "\"version\": \"v3.1\"},\n" +
+                    "    {\"code\": ${q(BlazeBlack.CODE_WHITE)}, \"rev\": ${BlazeBlack.REV}, \"offset\": ${BlazeBlack.SIG_OFFSET}, " +
+                    "\"word\": ${BlazeBlack.SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(BlazeBlack.VOLT_WHITE_V3_1_FULL_SHA1))}, " +
+                    "\"version\": \"v3.1\"},\n" +
                     // Boundless Black 2 (BoundlessBlack2): a game code of its own, told by its header's ARM9 offset and
-                    // that ARM9's CRC32, an entry a build (each build's code is its own).
+                    // that ARM9's CRC32 (over the build's own range of it), an entry a build (each build's code is its own).
                     BoundlessBlack2.BUILDS.joinToString(",\n") { b ->
                         "    {\"code\": ${q(BoundlessBlack2.CODE)}, \"rev\": ${BoundlessBlack2.REV}, \"offset\": ${BoundlessBlack2.SIG_OFFSET}, " +
-                            "\"word\": ${BoundlessBlack2.SIG_ARM9_OFFSET}, \"crc\": {\"offset\": ${BoundlessBlack2.SIG_ARM9_OFFSET}, " +
-                            "\"size\": ${BoundlessBlack2.SIG_ARM9_SIZE}, \"value\": ${b.arm9Crc}}, " +
+                            "\"word\": ${b.arm9Offset}, \"crc\": {\"offset\": ${b.arm9Offset + b.crcFrom}, " +
+                            "\"size\": ${b.arm9Size - b.crcFrom}, \"value\": ${b.arm9Crc}}, " +
                             "\"title\": ${q(GameTitles.BY_SHA1.getValue(b.sha1))}, \"version\": ${q(b.version)}}"
                     },
+            )
+            append("\n  ],\n")
+            // Hacks known by the table of addresses their ROM carries, every build whatever its hash (Hasep:
+            // HasepSymbols.parse, RomSupportClassifier.isSupported): the site's ROM check looks for the same table.
+            append("  \"tableHacks\": [\n")
+            append(
+                "    {\"code\": \"BPEE\", \"minSize\": 16777216, \"magic\": ${q(HasepSymbols.MAGIC)}, " +
+                    "\"format\": ${HasepSymbols.FORMAT_VERSION}, \"layout\": ${HasepSymbols.LAYOUT_VERSION}, " +
+                    "\"search\": ${HasepSymbols.SEARCH_BYTES}, \"title\": ${q(HasepSymbols.TITLE)}, \"version\": ${q(HasepSymbols.VERSIONS)}}",
             )
             append("\n  ],\n")
             append("  \"titles\": {\n")

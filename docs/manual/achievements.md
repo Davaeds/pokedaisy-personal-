@@ -97,7 +97,7 @@ Every save state keeps your achievement progress with it. Load a state and the p
 
 While any cheat is loaded, achievements are paused: nothing can unlock, and the ACHIEVEMENTS tab shows `PAUSED: CHEATS ON`. A popup tells you when cheats go on or off. Turn every cheat off and achievements pick up again. See [Cheats](cheats.md).
 
-Raising `SHINY ODDS` pauses them the same way, and the tab shows `PAUSED: SHINY ODDS` until you set it back to `NORMAL`. See [SHINY ODDS](controls.md#shiny-odds). So does `EXP SHARE` while it's on (`PAUSED: EXP SHARE`): see [EXP SHARE](controls.md#exp-share).
+Raising `SHINY ODDS` pauses them the same way, and the tab shows `PAUSED: SHINY ODDS` until you set it back to `NORMAL`. See [SHINY ODDS](controls.md#shiny-odds). So does `EXP SHARE` while it's on (`PAUSED: EXP SHARE`): see [EXP SHARE](controls.md#exp-share). `ALWAYS CATCH` does it too (`PAUSED: ALWAYS CATCH`). Start a game with one of these on and a popup tells you why nothing will unlock.
 
 A wild Pokémon pinned from the GUIDE pauses them too, until the battle with it is over: the tab shows `PAUSED: WILD PIN`. See [Pin your next wild encounter](guide.md#pin-your-next-wild-encounter).
 
@@ -109,8 +109,8 @@ If you're offline when a game starts, you stay signed in. A notice says the achi
 
 [RAOfflineProxy](https://raofflineproxy.com) is a free app that lets you earn achievements without a connection. It runs a small helper on your device that keeps a copy of each game's achievements, so the set still loads when you're offline, and it holds on to what you unlock until you're back online, then sends it to RetroAchievements for you. It's softcore only, like PokeDaisy.
 
-1. Install RAOfflineProxy. For now it only starts its proxy when an emulator it already knows is installed too, such as RetroArch: if you don't have one, install RetroArch as well (you don't have to use it).
-2. Open RAOfflineProxy and tap Start proxy.
+1. Install RAOfflineProxy 3.3.0 or newer. Older versions only start their proxy when another emulator they know, such as RetroArch, is installed too.
+2. Open RAOfflineProxy and tap Start proxy. PokeDaisy shows in its list of emulators. If it asks you to log in, you can tap Start without: it picks up your sign-in the first time you play online.
 3. Open PokeDaisy, signed in to RetroAchievements. The first time it sees the proxy running, it asks whether to use it. Tap `USE IT`.
 4. Play a game once while you're online, so RAOfflineProxy keeps a copy of its achievements and your sign-in. After that, the game's achievements work offline too.
 

@@ -5,12 +5,13 @@ import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 
 /**
- * AREA maps: the map the player is in (a cave, a building) drawn whole from the ROM, with the area's other floors - the
- * maps joined to it by warps that share its map section and aren't outdoors (Mt. Moon's 1F / B1F / B2F, Silph Co.'s
- * eleven floors, a two-storey house). Nothing is bundled and nothing game-specific is coded here: a ROM needs only its
- * [AreaMapTables] row (gamedata/gen3/area_maps.toml by CRC32, written by scripts/gen_area_maps.py --scan), so the 3DS /
- * Linux companion can draw the same maps from the same data. Tiles are raw, LZ77 or smol (pokeemerald-expansion's); a map
- * grid raw or LZ77 (Monomyth's indoor maps).
+ * AREA maps: the map the player is in (a cave, a building, or outdoors a town or a route) drawn whole from the ROM, with
+ * the area's other floors, which are the maps joined to it by warps that share its map section and aren't outdoors (Mt.
+ * Moon's 1F / B1F / B2F, Silph Co.'s eleven floors, a two-storey house). An outdoor map is an area of its own, one floor.
+ * Nothing is bundled and nothing game-specific is coded here: a ROM needs only its [AreaMapTables] row
+ * (gamedata/gen3/area_maps.toml by CRC32, written by scripts/gen_area_maps.py --scan), so the 3DS / Linux companion can
+ * draw the same maps from the same data. Tiles are raw, LZ77 or smol (pokeemerald-expansion's); a map grid raw or LZ77
+ * (Monomyth's indoor maps).
  *
  * Every Gen 3 game keeps a map the same way: gMapGroups -> MapHeader (+0 layout, +4 events, +0x14 section, +0x17 type),
  * MapLayout (+0 width, +4 height, +0xC grid of u16 metatile ids, +0x10 / +0x14 primary / secondary tileset), Tileset (+0
@@ -32,31 +33,23 @@ object AreaMap {
         val id: MapId, val width: Int, val height: Int, val floorNum: Int?, val label: String,
         val screenW: Int = SCREEN_W, val screenH: Int = SCREEN_H,
         val originX: Int = 0, val originY: Int = 0,
-    ) {
-        /**
-         * Big enough to need a map: at least two screens across (30 metatiles) or down (20), or more than three screens
-         * of room (450). The line, from every indoor map of FireRed and Emerald: a Pokémon Center (15 x 10, Indigo
-         * Plateau's 25 x 18), a mart, a house, a department store floor (19 x 16), a museum or lab hall (28 x 11) and the
-         * small gyms stay under it; caves, hideouts, Silph Co.'s floors (36 x 22), Pokémon Tower (24 x 20), the ship's
-         * decks and the puzzle gyms (Fuchsia's 15 x 23, Saffron's 29 x 25, Sootopolis's 17 x 26) are over it.
-         */
-        val large: Boolean get() = width >= 2 * screenW || height >= 2 * screenH || width * height > 3 * screenW * screenH
-    }
+    )
 
     /** The maps of the area around [here], in the order their chips go (lowest floor first). [outdoor]: a town or a
-     * route (the Game Boy games': one floor, the map with its neighbours round it). */
+     * route, one floor (a GBA game's: the map itself, no label; a Game Boy game's: the map with its neighbours round it). */
     class Area(val here: MapId, val mapsec: Int, val floors: List<Floor>, val outdoor: Boolean = false) {
         fun indexOf(id: MapId) = floors.indexOfFirst { it.id == id }
 
-        /** Worth a map of its own: one of its floors is [Floor.large], or it's outdoors. A Pokémon Center, a mart, a house
-         * or a department store keeps the region map, however many floors it has. */
+        /** Worth a map of its own: every town and route ([outdoor], one screen too), and every cave or building with a
+         * floor read, a Pokémon Center, a mart or a house too (its item balls and hidden items show on it). */
         val worthShowing: Boolean
-            get() = outdoor || floors.any { it.large }
+            get() = outdoor || floors.isNotEmpty()
 
         /** The AREA map is what [id]'s floor opens on: the place is [worthShowing] and the floor bigger than the screen
          * (Silph Co.'s 10F, 17 x 19, with the rest of the building). A room of a screen or less (a ship's cabin, an
-         * elevator, a cave's stair room) opens on the region map, the AREA map a button away. Outdoors the region map
-         * comes first (FLY, the places), the AREA map a button away. */
+         * elevator, a cave's stair room, a house) opens on the region map, the AREA map a button away; under SETTINGS >
+         * MAP OPENS ON's AUTO the MAP tab and the HUD also open an indoor one on its AREA map while an item on it is still
+         * there ([AreaMarkers.anyLeft]). Outdoors the region map comes first (FLY, the places), the AREA map a button away. */
         fun opensOn(id: MapId): Boolean =
             !outdoor && worthShowing && floors.getOrNull(indexOf(id))?.let { it.width > it.screenW || it.height > it.screenH } == true
     }
@@ -172,10 +165,13 @@ object AreaMap {
         MapInfo(id, h, layout, w, hh, mapsec, hb[if (t.mapSecWide) 0x18 else 0x17].toInt() and 0xFF, floor, warps)
     }.getOrNull()
 
-    /** The area around [here]; null outdoors (a town, a route, the sea) or where the map can't be read. */
+    /** The area around [here]: outdoors (a town, a route, the sea) the map itself as one floor, when [OUTDOOR_AREAS] is on;
+     * null where the map can't be read. */
     fun area(t: AreaMapTables, here: MapId, read: (Long, Int) -> ByteArray): Area? {
         val start = info(t, here, read) ?: return null
-        if (start.type in OUTDOOR) return null
+        if (start.type in OUTDOOR) {
+            return if (OUTDOOR_AREAS) Area(here, start.mapsec, listOf(Floor(here, start.width, start.height, null, "")), outdoor = true) else null
+        }
         val found = LinkedHashMap<MapId, MapInfo>()
         val queue = ArrayDeque<MapId>().apply { add(here) }
         fun walk() {
@@ -364,18 +360,38 @@ object AreaMap {
         return (0xFF shl 24) or (((r shl 3) or (r shr 2)) shl 16) or (((g shl 3) or (g shr 2)) shl 8) or ((b shl 3) or (b shr 2))
     }
 
-    private fun inRom(a: Long) = a in 0x08000000L until 0x0A000000L
-    private fun u32(b: ByteArray, o: Int): Long =
+    internal fun inRom(a: Long) = a in 0x08000000L until 0x0A000000L
+    internal fun u32(b: ByteArray, o: Int): Long =
         (b[o].toLong() and 0xFF) or ((b[o + 1].toLong() and 0xFF) shl 8) or ((b[o + 2].toLong() and 0xFF) shl 16) or ((b[o + 3].toLong() and 0xFF) shl 24)
     private fun u32(read: (Long, Int) -> ByteArray, a: Long) = u32(read(a, 4), 0)
 
     /** MapHeader.mapType: town, city, route, underwater, ocean route - the region map's places; and none (0), which the
      * expansion hacks give some of theirs (Wishes of Tomorrow's towns). */
     private val OUTDOOR = setOf(0, 1, 2, 3, 5, 6)
+
+    /** The map a place ([mapsec]) opens on when picked from the region map, of every map [maps] holds: its outdoor map
+     * (a town, a route), else the one of its maps that a warp from outdoors leads into (a cave's or a building's way in),
+     * else its first. Null = no map of it. */
+    internal fun placeMap(maps: List<MapInfo>, mapsec: Int): MapId? {
+        val its = maps.filter { it.mapsec == mapsec }
+        if (its.isEmpty()) return null
+        its.firstOrNull { it.type in OUTDOOR }?.let { return it.id }
+        val ids = its.map { it.id }.toSet()
+        return maps.firstNotNullOfOrNull { m -> if (m.type in OUTDOOR) m.warps.firstOrNull { it in ids } else null } ?: its.first().id
+    }
+
+    /** Every map of [t]'s table that reads. */
+    internal fun allMaps(t: AreaMapTables, read: (Long, Int) -> ByteArray): List<MapInfo> =
+        t.mapGroupSizes.indices.flatMap { g -> (0 until t.mapGroupSizes[g]).mapNotNull { n -> info(t, MapId(g, n), read) } }
+
+    /** The one switch for outdoor AREA maps: off, a town or a route keeps the region map alone, as it did before. */
+    const val OUTDOOR_AREAS = true
     private const val DYNAMIC = 0x7F
     internal const val ROOF = 127
     private const val MAX_SIDE = 512
     private const val MAX_WARPS = 64
+    internal const val MAX_OBJECTS = 64
+    internal const val MAX_BG_EVENTS = 64
     private const val MAX_MAPS = 64
     internal const val SCREEN_W = 15
     internal const val SCREEN_H = 10
@@ -407,6 +423,14 @@ data class AreaMapTables(
     /** The numbers for a layout whose byte +0x18 isn't 0 (Heart and Soul's FireRed-style layouts among its Emerald ones);
      * null = every layout uses the ones above. */
     val alt: Numbers? = null,
+    /** The script an item ball's object event runs in Emerald-style ROMs (the scan's pick: the shared one whose objects have
+     * a flag and an item in the u16 at +0xE); 0 = none, only classic balls (the script spells the item out) show. */
+    val itemBallScript: Long = 0,
+    /** The event flag a hidden item's id counts up from (FireRed's and Emerald's own start); -1 = unknown, the items still
+     * show but are never greyed. */
+    val hiddenFlagBase: Int = -1,
+    /** A hidden item's id is a u16 at +10 of its background event (Emerald), not a u8 (FireRed). */
+    val hiddenIdWide: Boolean = false,
 ) {
     /** Where secondary tiles and metatiles start, and the palettes the primary loads. */
     data class Numbers(val tiles: Int, val metatiles: Int, val palettes: Int)
@@ -436,6 +460,8 @@ object AreaMaps {
     private val images = LinkedHashMap<AreaMap.MapId, Optional<RomArt.Image>>()
     /** The HUD minimap's pictures ([AreaMap.shrink], a sixteenth of the size), as many. */
     private val minis = LinkedHashMap<AreaMap.MapId, Optional<RomArt.Image>>()
+    /** The item balls and hidden items by map ([AreaMarkers.read]), read once per map; as many kept as pictures. */
+    private val markerCache = LinkedHashMap<AreaMap.MapId, List<AreaMarkers.Marker>>()
     private const val KEEP_IMAGES = 16
 
     private class Optional<T>(val value: T?)
@@ -450,8 +476,10 @@ object AreaMaps {
                 ok = AreaMap.matches(t, read)
                 checked = t
                 areas.clear()
+                places = null
                 images.clear()
                 minis.clear()
+                markerCache.clear()
             }
             return t.takeIf { ok }
         }
@@ -461,7 +489,22 @@ object AreaMaps {
     fun cachedImage(id: AreaMap.MapId): RomArt.Image? = synchronized(lock) { images[id]?.value }
     fun cachedMiniImage(id: AreaMap.MapId): RomArt.Image? = synchronized(lock) { minis[id]?.value }
 
-    /** The area [id] is in, or null (outdoors, no tables). Every map of it gets the same answer from then on. */
+    /** The markers of map [id] once [markers] has read them; empty before (never reads). */
+    fun cachedMarkers(id: AreaMap.MapId): List<AreaMarkers.Marker> = synchronized(lock) { markerCache[id] } ?: emptyList()
+
+    /** The item balls and hidden items of map [id] (none for a ROM without AREA map tables, or a map that won't read). */
+    fun markers(id: AreaMap.MapId): List<AreaMarkers.Marker> {
+        synchronized(lock) { markerCache[id]?.let { return it } }
+        val t = tables() ?: return emptyList()
+        val list = AreaMarkers.read(t, id, read)
+        synchronized(lock) {
+            markerCache[id] = list
+            while (markerCache.size > KEEP_IMAGES) markerCache.remove(markerCache.keys.first())
+        }
+        return list
+    }
+
+    /** The area [id] is in, or null (no tables, or the map can't be read). Every map of it gets the same answer from then on. */
     fun area(id: AreaMap.MapId): AreaMap.Area? {
         areas[id]?.let { return it.value }
         val g = Gen2AreaMap.tables()
@@ -505,9 +548,33 @@ object AreaMaps {
     /** A metatile's pixels in [miniImage]. */
     const val MINI_SCALE = 4
 
+    /** Each place's map ([AreaMap.placeMap]), worked out for the whole table at the first ask (a GBA game's; null =
+     * none for the Game Boy's, whose AREA maps go by their own tables). */
+    @Volatile private var places: Map<Int, AreaMap.MapId?>? = null
+
+    /** The map a place ([mapsec]) opens its AREA map on, or null. Reads every map header once: off the UI thread. */
+    fun placeMap(mapsec: Int): AreaMap.MapId? {
+        val t = tables() ?: return null
+        val known = places ?: run {
+            val maps = AreaMap.allMaps(t, read)
+            maps.map { it.mapsec }.toSet().associateWith { AreaMap.placeMap(maps, it) }.also { places = it }
+        }
+        return known[mapsec]
+    }
+
+    /** Every place ([mapsec]) with a map of its own ([placeMap]); empty = no tables. Off the UI thread. */
+    fun placesWithMaps(): Set<Int> {
+        if (tables() == null) return emptySet()
+        placeMap(-1)
+        return places.orEmpty().filterValues { it != null }.keys
+    }
+
+    /** The AREA map of a place ([mapsec]): [area] of its [placeMap], when worth showing. */
+    fun placeArea(mapsec: Int): AreaMap.Area? = placeMap(mapsec)?.let { area(it) }?.takeIf { it.worthShowing }
+
     /** [PokedexSource.romChanged]. */
     fun romChanged() {
-        synchronized(lock) { checked = null; ok = false; areas.clear(); images.clear(); minis.clear() }
+        synchronized(lock) { checked = null; ok = false; places = null; areas.clear(); images.clear(); minis.clear(); markerCache.clear() }
         Gen2AreaMap.romChanged()
         Gen1AreaMap.romChanged()
     }

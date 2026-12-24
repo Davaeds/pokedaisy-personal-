@@ -27,7 +27,20 @@ typedef bool (*pd_write_fn)(void* ctx, uint32_t addr, const void* data, size_t l
 
 struct pd_gb_config;
 
+// A game whose picks aren't played on the GBA's keys (a DS battle's touch buttons): the host answers for the controls below,
+// which then only pass the picks on. [busy]: a pick is still being pressed.
+struct pd_binput_driver {
+    void* ctx;
+    bool (*canSwitch)(void* ctx);
+    bool (*busy)(void* ctx);
+    void (*action)(void* ctx, enum pd_battle_action action);
+    void (*move)(void* ctx, int index);
+    void (*switchTo)(void* ctx, uint32_t personality, int slot);
+    void (*back)(void* ctx);
+};
+
 struct pd_binput {
+    const struct pd_binput_driver* driver; // NULL = the keys
     const struct pd_game* game;
     struct pd_field_input field;
     const struct pd_config* cfg;
@@ -50,6 +63,8 @@ struct pd_binput {
     bool awaitingTarget;
 
     uint32_t switchTarget; // the Pokémon's personality; 0 = no switch running
+    uint8_t switchRecord[80]; // its box record at the pick: a Ninjask and its Shedinja share a personality
+    bool switchRecorded;
     int switchPhase, switchFrames, switchPresses, switchLastSlot;
 
     // A Game Boy pick (driveGbPickLocked): the menu it waits on, its cell, the frame of the last A (-1 = none yet).
@@ -86,7 +101,8 @@ enum pd_field_request { PD_FIELD_BAG, PD_FIELD_ITEM, PD_FIELD_USE, PD_FIELD_HEAL
 bool pd_binput_field_start(struct pd_binput* b, enum pd_field_request request, unsigned item, unsigned slot);
 void pd_binput_action(struct pd_binput* b, enum pd_battle_action action);
 void pd_binput_move(struct pd_binput* b, int index);
-void pd_binput_switch(struct pd_binput* b, uint32_t personality);
+// [slot]: its place in the party now, or -1.
+void pd_binput_switch(struct pd_binput* b, uint32_t personality, int slot);
 void pd_binput_back(struct pd_binput* b);
 void pd_binput_cancel(struct pd_binput* b);
 

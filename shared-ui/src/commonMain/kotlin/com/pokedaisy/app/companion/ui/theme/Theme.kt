@@ -60,7 +60,7 @@ data class ThemeSpec(
     val id: Int,
     /** The theme's name, English (a [tk] key, translated where it's drawn). */
     val label: String,
-    /** The hue (0-360) the windows' greys take; null = FireRed's OPTION greys as they are (POKéDAISY). */
+    /** The hue (0-360) the windows' greys take; null = FireRed's OPTION greys as they are (POKEDAISY). */
     val hue: Float? = null,
     /** How much of [hue] the greys take, 0..1 (mid-greys most, the lightest and darkest less). */
     val wash: Float = 0f,
@@ -100,7 +100,7 @@ data class ThemeSpec(
  */
 enum class TabLook { DEFAULT, NAV }
 
-/** [ThemeSpec.id] of the PokéDaisy theme, the default: FireRed's OPTION windows over the website's backdrop. */
+/** [ThemeSpec.id] of the PokeDaisy theme, the default: FireRed's OPTION windows over the website's backdrop. */
 const val DAISY_THEME_ID = 8
 
 /** The default theme is on (its look is the OPTION screen's own, untinted). */
@@ -112,7 +112,7 @@ fun themeById(id: Int): ThemeSpec = (APP_THEMES + SEASONAL_THEMES + CustomLook.t
 /** The default and the themes that are always there. Ids 0-7 were the old game-named themes (FireRed, LeafGreen,
  * Emerald, Ruby, Sapphire, Platinum, HeartGold, SoulSilver): Prefs reads them as the default now, so never reuse them. */
 val APP_THEMES = listOf(
-    ThemeSpec(DAISY_THEME_ID, "POKéDAISY"),
+    ThemeSpec(DAISY_THEME_ID, "POKEDAISY", page = Color(0xFFF0F5FF)),
     ThemeSpec(
         20, tk("CHERRY"), hue = 345f, wash = 0.5f,
         value = Color(0xFFC8143C), valueNight = Color(0xFFFF6A88),
@@ -376,6 +376,8 @@ object AppColors {
     fun statusColor(label: String): Color = when (label) {
         "SLP" -> statusSlp; "PSN" -> statusPsn; "BRN" -> statusBrn
         "PAR" -> statusPar; "FRZ" -> statusFrz; "TOX" -> statusTox
+        // FireRed's party menu PKRS icon's magenta.
+        "PKRS" -> Color(0xFFC048B0)
         else -> muted
     }
 
@@ -458,9 +460,10 @@ fun rememberGameFont(game: GameKind?): FontFamily? {
             GameKind.BROWN -> com.pokedaisy.app.companion.data.Gen1Art.redBlueFont('E')
             // Japanese Green in LandaR's translation: its own Latin font (Gen1Art.GREEN).
             GameKind.GREEN_JP -> com.pokedaisy.app.companion.data.Gen1Art.GREEN_FONT
-            GameKind.PURE_RED, GameKind.PURE_BLUE -> com.pokedaisy.app.companion.data.Gen1Art.PURE_FONT
+            GameKind.PURE_RED, GameKind.PURE_BLUE, GameKind.PURE_GREEN -> com.pokedaisy.app.companion.data.Gen1Art.PURE_FONT
             GameKind.YELLOW_LEGACY -> com.pokedaisy.app.companion.data.Gen1Art.YELLOW_LEGACY_FONT
             GameKind.CRYSTAL_LEGACY -> com.pokedaisy.app.companion.data.Gen2Art.CRYSTAL_LEGACY_FONT
+            GameKind.AMBROSIA -> com.pokedaisy.app.companion.data.Gen2Art.AMBROSIA_FONT
             GameKind.CRYSTAL -> com.pokedaisy.app.companion.data.Gen2Art.CRYSTAL_FONT
             GameKind.CRYSTAL_CLEAR -> com.pokedaisy.app.companion.data.Gen2Art.CRYSTAL_CLEAR_FONT
             GameKind.PRISM -> com.pokedaisy.app.companion.data.Gen2Art.PRISM_FONT
@@ -655,7 +658,9 @@ private fun buildGameBackground(game: GameKind): GameBackground? {
         GameKind.HEART_AND_SOUL, GameKind.HNS_LEGENDS -> "partybg/hns.png" to false
         // Elite Redux kept Emerald's party backdrop (and its ROM has the art).
         GameKind.ELITE_REDUX -> "partybg/emerald.png" to false
-        GameKind.UNBOUND, GameKind.RADICAL_RED, GameKind.ODYSSEY, GameKind.AMETHYST, GameKind.GS_CHRONICLES, GameKind.RHYTHM, GameKind.OOPS_ALL_EEVEES -> "partybg/cfru_tile.png" to true
+        // So did Emerald Ex.
+        GameKind.EMERALD_EX -> "partybg/emerald.png" to false
+        GameKind.UNBOUND, GameKind.RADICAL_RED, GameKind.ODYSSEY, GameKind.AMETHYST, GameKind.GS_CHRONICLES, GameKind.RHYTHM, GameKind.OOPS_ALL_EEVEES, GameKind.SUPER_DARK_WORSHIP, GameKind.AZOTH -> "partybg/cfru_tile.png" to true
         else -> "partybg/firered.png" to false
     }
     // Every backdrop comes from a ROM the player has run (RomArt): until the

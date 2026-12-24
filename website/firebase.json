@@ -79,8 +79,13 @@
     ],
     "redirects": [
       {
+        "source": "/downloads/beta/source.json",
+        "destination": "https://dl.pokedaisy.com/altstore/beta-source.json",
+        "type": 302
+      },
+      {
         "source": "/downloads/latest/:file",
-        "destination": "/dl/v1.7.0/:file",
+        "destination": "/dl/v1.7.2/:file",
         "type": 302
       },
       {
@@ -95,7 +100,7 @@
       },
       {
         "source": "/releases/latest",
-        "destination": "/releases/v1.7.0/",
+        "destination": "/releases/v1.7.2/",
         "type": 302
       },
       {
@@ -141,6 +146,20 @@
         "source": "/api/downloads/v1/count.json",
         "function": {
           "functionId": "downloads",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/api/kits/v1/kits.json",
+        "function": {
+          "functionId": "downloads",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/api/game-requests/v1/**",
+        "function": {
+          "functionId": "gameRequests",
           "region": "us-central1"
         }
       },

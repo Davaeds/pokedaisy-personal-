@@ -10,6 +10,7 @@
 struct DsCompanion;
 struct pd_snapshot;
 
+enum class DsGame;
 enum class DsBattlePanel { Native, Actions, Moves };
 enum class DsBattleLook { Platinum, HeartGold, SoulSilver, Unova, Unova2 };
 struct DsBattleView {
@@ -33,6 +34,11 @@ void ds_battle_set_base_pp(std::vector<uint8_t> table);
 DsBattleView ds_read_battle(const PkNdsFieldGame*,uint32_t (*read32)(uint32_t),int scene);
 void ds_read_battle_companion(const PkNdsFieldGame*,uint32_t (*read32)(uint32_t),
                               const uint8_t* ram,size_t ramSize,const DsCompanion&,pd_snapshot&);
+// The battle's own HP and level (and, in Gen 4, status) into the save's party: the save is written when it ends.
+void ds_battle_party(DsCompanion&,const pd_snapshot& battle);
+// The running battle's BattleSystem (Gen 4) and proc (Gen 5), 0 outside one.
+uint32_t ds_gen4_battle(const PkNdsFieldGame*,uint32_t (*read32)(uint32_t));
+uint32_t ds_gen5_battle(const PkNdsFieldGame*,uint32_t (*read32)(uint32_t));
 // Fills the view's ball rows from the battle (see DsBattleView::balls); the foe's row only against a trainer.
 void ds_read_battle_balls(const PkNdsFieldGame*,uint32_t (*read32)(uint32_t),
                           const uint8_t* ram,size_t ramSize,const DsCompanion&,DsBattleView&);
@@ -46,6 +52,12 @@ struct DsBattleStrip {
   int moveCommitFrames=0;
   bool cancelingMove=false;
   DsBattleTap tap{};
+  // Whose move [moveFocus] is: the moves open on the one last picked while the same Pokemon stays out, as the game's own
+  // cursor does (the app's DsBattleMenuState.openMoves). A new battle starts on the first (battle_over).
+  bool moveKept=false;
+  int moveSpecies=0,movePartySlot=-1;
+  uint32_t movePersonality=0;
+  void battle_over(){moveKept=false;}
   void select(const DsBattleView&,int dx,int dy,bool accept,bool back);
   DsBattleTap tick();
 };
@@ -59,6 +71,15 @@ struct DsBattleStyle {
 };
 extern const DsBattleStyle ds_platinum_battle_style;
 const DsBattleStyle* ds_battle_style(const char* sha1);
+// The strip on a cart no hash knows (a hack): the retail game its header and code run as ([code] = the cart's game code), or
+// Unsupported where there is none.
+DsGame ds_battle_base(const PkNdsFieldGame*,const char* code);
+// Its look, once the cart has given its own species and move names, types and PP (a hack renames and retypes some): NULL
+// where it doesn't, and the touch screen floats in instead. The names go with the next ds_battle_use_retail.
+const DsBattleStyle* ds_battle_use_cart(const std::vector<uint8_t>& rom,const PkNdsFieldGame*,const char* code);
+void ds_battle_use_retail();
+const char* ds_battle_move(const DsBattleView&,int slot);
+int ds_battle_move_type(const DsBattleView&,int slot);
 bool ds_platinum_has_command_art(const uint32_t* lower);
 bool ds_platinum_has_move_art(const uint32_t* lower,const DsBattleView& view);
 inline uint16_t ds_rgb565(uint32_t p) {

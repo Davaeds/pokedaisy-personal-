@@ -28,6 +28,16 @@ class WideTables(
             RandomizedRetail.matchStream(identity.gameCode(), identity.revision(), size, open)
         }.getOrNull()
         if (hit != null) return hit.retailCrc.hex(8)
+        // Hasep: its row from the table its ROM carries (Hasep.kt), on Heart and Soul's engine, under the ROM's own CRC.
+        val hasep = runCatching {
+            HasepSymbols.parse { a, n -> read(a - 0x08000000L, n)?.takeIf { it.size == n } ?: error("short ROM") }
+        }.getOrNull()
+        if (hasep != null) {
+            val row = hasepWideRow(hasep) ?: return crc
+            val ok = runCatching { addDerived(value, HNS_WIDE_CRC, row) }.getOrDefault(false)
+            log("Hasep: ${value.hex(8)} on Heart and Soul's engine, EXPAND row ${if (ok) "set" else "refused"}")
+            return crc
+        }
         if (size !in 0L..0x2000000L) return crc
         val proof = runCatching {
             val header = read(0, 0xC0)?.takeIf { it.size == 0xC0 } ?: return@runCatching null
@@ -62,6 +72,7 @@ class WideTables(
         /** The DS carts nds/pk_nds_field.cpp has a table for (keep in step with pk_nds_field_game): by header code and revision. */
         fun ndsKnows(code: String, revision: Int): Boolean =
             code == "CPUE" && revision == 1 ||
+                code in setOf("ADAE", "APAE") && revision == 5 ||
                 code in setOf("CPUF", "IPKE", "IPKD", "IPKF", "IPGE", "IPGD", "IPGF", "IRBO", "IRBF", "IRAO", "IRAF", "IREO", "IRDO", BoundlessBlack2.CODE) && revision == 0 ||
                 DsPorts.of(code, revision) != null
     }

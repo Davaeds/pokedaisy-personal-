@@ -143,6 +143,7 @@ class RaSession(
     /** SHINY ODDS is raised on a game it works in (ShinyOdds.kt): paused the same way, since sets reward catching a shiny. */
     @Volatile private var shinyOddsActive = false
     @Volatile private var expShareActive = false
+    @Volatile private var alwaysCatchActive = false
     /** FLIGHT AREA is ANYWHERE and the player took off with it (companion.data.FlightArea): flying past the story could
      * reach a set's places early, so paused the same way until it's VISITED again. */
     @Volatile private var flightActive = false
@@ -371,7 +372,7 @@ class RaSession(
             resumeProgress?.let { native.raDeserializeProgress(it) }
             resumeProgress = null
         }
-        if (achievementsIdle(cheatsActive || flightActive || expShareActive || levelUpActive || otherVersionActive, shinyOddsActive, coopBattle, wildPinActive)) native.raIdle() else native.raDoFrame()
+        if (achievementsIdle(cheatsActive || flightActive || expShareActive || alwaysCatchActive || levelUpActive || otherVersionActive, shinyOddsActive, coopBattle, wildPinActive)) native.raIdle() else native.raDoFrame()
         gameFrames++
         // Debug builds: what rc_client sees, every ~10 s of emulated time.
         if (debug && ++debugFrames >= 600) {
@@ -410,6 +411,19 @@ class RaSession(
         if (!ready || !coreAttached) return
         if ((_state.value.game?.total ?: 0) > 0) emitPopup(expSharePopup(active))
     }
+
+    /** ALWAYS CATCH in: achievements idle, like EXP SHARE ([setExpShareActive]). */
+    fun setAlwaysCatchActive(active: Boolean) {
+        if (active == alwaysCatchActive) return
+        alwaysCatchActive = active
+        _state.update { it.copy(alwaysCatchPaused = active) }
+        if (!ready || !coreAttached) return
+        if ((_state.value.game?.total ?: 0) > 0) emitPopup(alwaysCatchPopup(active))
+    }
+
+    private fun alwaysCatchPopup(active: Boolean) =
+        if (active) AchievementPopup(AchievementPopup.Kind.NOTICE, tr("ALWAYS CATCH") + ": " + tr("ON"), tr("Achievements are paused while ALWAYS CATCH is on."))
+        else AchievementPopup(AchievementPopup.Kind.NOTICE, tr("ALWAYS CATCH") + ": " + tr("OFF"), tr("Achievements are back on."))
 
     private fun expSharePopup(active: Boolean) =
         if (active) AchievementPopup(AchievementPopup.Kind.NOTICE, tr("EXP SHARE") + ": " + tr("ON"), tr("Achievements are paused while EXP SHARE is on."))
@@ -625,9 +639,11 @@ class RaSession(
                             tr("{0} OF {1} UNLOCKED · SOFTCORE", unlocked, achievements), badgeUrl,
                         ),
                     )
-                    // The game started with cheats on: say why nothing will unlock.
+                    // The game started with something on that pauses them: say why nothing will unlock.
                     if (cheatsActive) emitPopup(cheatsPopup(true))
                     if (shinyOddsActive) emitPopup(shinyOddsPopup(true))
+                    if (expShareActive) emitPopup(expSharePopup(true))
+                    if (alwaysCatchActive) emitPopup(alwaysCatchPopup(true))
                     if (flightActive) emitPopup(flightPopup(true))
                     if (wildPinActive) emitPopup(wildPinPopup(true))
                     if (otherVersionActive) emitPopup(otherVersionPopup(true))
@@ -687,6 +703,7 @@ class RaSession(
                 // Shown now only when unreadable; a rise shows once the list confirms it (refreshList).
                 progressGate.offer(e.id, e.extra, gameFrames,
                     AchievementPopup(AchievementPopup.Kind.PROGRESS, e.title.orEmpty(), e.extra, e.badgeUrl, achievementId = e.id))
+                    .also { if (it == null) report("progress ${e.id} at ${e.extra}: ${progressGate.describe(e.id)}") }
             }
             RaEvent.LEADERBOARD_STARTED -> AchievementPopup(AchievementPopup.Kind.LEADERBOARD, e.title.orEmpty(), tr("LEADERBOARD ATTEMPT STARTED"))
             RaEvent.LEADERBOARD_FAILED -> AchievementPopup(AchievementPopup.Kind.LEADERBOARD, e.title.orEmpty(), tr("LEADERBOARD ATTEMPT FAILED"))
@@ -748,7 +765,9 @@ internal fun achievementsIdle(cheats: Boolean, shinyOdds: Boolean, coopBattle: B
  * that had nothing to do with it, in every battle. So a rise past where the achievement has settled is held ([offer])
  * until the achievement list, read at least [HOLD_FRAMES] later ([listed]), still has it; and a value shows once a game.
  *
- * Where an achievement has settled is what the list reads twice in a row (or first, after [reset]: a load), up or down.
+ * Where an achievement has settled is what the list reads twice in a row (or first, after [reset]: a load), up or down,
+ * or the later of two reads in a row under it: a high read that settled during a battle (the list read twice there) and
+ * fell back with no progress event to read it again kept every real step under it from showing (Seaglass, 1.7.0).
  * Until 1.7.0 beta 1 the gate kept the most each achievement had ever read, a battle's moving memory included: one high
  * read put every real step after it under that mark, and progress pop-ups stopped for the rest of the game (a player's
  * report, Seaglass: 159 -> 160 trainers, no pop-up). A progress it can't read as "a/b" or "n%" shows at once.
@@ -764,6 +783,11 @@ internal class ProgressGate<T : Any> {
     private var baseline = true
 
     fun reset() = synchronized(lock) { settled.clear(); lastListed.clear(); shown.clear(); held.clear(); baseline = true }
+
+    /** What the gate knows of [id], for a bug report's line on a progress event it didn't show at once. */
+    fun describe(id: Int): String = synchronized(lock) {
+        "settled ${settled[id]}, last listed ${lastListed[id]}, held ${held[id]?.fraction}, shown ${shown[id]?.sorted()}"
+    }
 
     /** Rises waiting for the list to confirm them: the list should be read again. */
     val waiting: Boolean get() = synchronized(lock) { held.isNotEmpty() }
@@ -785,7 +809,11 @@ internal class ProgressGate<T : Any> {
         for ((id, progress) in list) {
             val f = progressFraction(progress) ?: continue
             listedIds += id
-            if (baseline || lastListed[id] == f) settled[id] = f
+            val mark = settled[id]
+            val last = lastListed[id]
+            // Two reads alike settle it; so do two in a row under the mark (a high read that settled in a battle and
+            // never came back: else every real step under it was dropped for the rest of the game).
+            if (baseline || last == f || (mark != null && last != null && f < mark && last < mark)) settled[id] = f
             lastListed[id] = f
             val h = held[id] ?: continue
             if (frame - h.frame < HOLD_FRAMES) continue

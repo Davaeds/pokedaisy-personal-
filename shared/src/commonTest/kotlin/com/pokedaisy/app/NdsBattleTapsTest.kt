@@ -5,6 +5,7 @@ import com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_BUSY
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
+import com.pokedaisy.app.companion.data.BATTLE_INPUT_TARGET_SELECT
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -82,7 +83,9 @@ class NdsBattleTapsTest {
         assertEquals(listOf(30 to 172, 222 to 172, 128 to 178, 191 to 104, 230 to 175), presses())
         assertEquals(NdsBattleTaps.GEN5, NdsBattleTaps.layoutFor("IRAO"))
         assertEquals(NdsBattleTaps.GEN5, NdsBattleTaps.layoutFor("IREO"))
-        assertEquals(NdsBattleTaps.GEN4, NdsBattleTaps.layoutFor("CPUE"))
+        assertEquals(NdsBattleTaps.PLATINUM, NdsBattleTaps.layoutFor("CPUE"))
+        assertEquals(NdsBattleTaps.PLATINUM, NdsBattleTaps.layoutFor("ADAE"))
+        assertEquals(NdsBattleTaps.PLATINUM, NdsBattleTaps.layoutFor("APAE"))
         assertEquals(NdsBattleTaps.HEARTGOLD, NdsBattleTaps.layoutFor("IPKE"))
     }
 
@@ -121,13 +124,55 @@ class NdsBattleTapsTest {
         assertFalse(taps.busy)
     }
 
-    // Platinum's arrow isn't checked, so its BACK stays the move panel's alone.
+    // Platinum's bag and party screen close by HeartGold's arrow (headless, 2026-12-15).
     @Test
-    fun platinumsBackLeavesTheBag() {
+    fun platinumsBackClosesTheBag() {
         taps.layout = NdsBattleTaps.layoutFor("CPUE")
         taps.onState(BATTLE_INPUT_BAG_OPEN)
         taps.back(); run(100)
-        assertEquals(emptyList<Pair<Int, Int>>(), presses())
+        assertEquals(listOf(236 to 172), presses())
+    }
+
+    // LAST BALL on Platinum (headless, 2026-12-15): BAG, the bag's fade, then its pocket, the ball's panel and USE, each screen
+    // given time to slide in; or LAST USED ITEM and USE.
+    @Test
+    fun lastBallOpensTheBagAndUsesTheBall() {
+        taps.layout = NdsBattleTaps.layoutFor("CPUE")
+        taps.onState(BATTLE_INPUT_ACTION_SELECT)
+        taps.throwBall(com.pokedaisy.app.companion.data.DsBallThrow.Slot(1))
+        run(20)
+        assertEquals(listOf(40 to 170), presses())
+        taps.onState(BATTLE_INPUT_BAG_OPEN)
+        run(50)
+        // Still fading in: nothing yet.
+        assertEquals(listOf(40 to 170), presses())
+        run(300)
+        assertEquals(listOf(40 to 170, 192 to 43, 192 to 31, 104 to 172), presses())
+        assertFalse(taps.busy)
+        frames.clear()
+        taps.onState(BATTLE_INPUT_ACTION_SELECT)
+        taps.throwBall(com.pokedaisy.app.companion.data.DsBallThrow.LastUsed)
+        run(10)
+        taps.onState(BATTLE_INPUT_BAG_OPEN)
+        run(300)
+        assertEquals(listOf(40 to 170, 104 to 172, 104 to 172), presses())
+        // HeartGold's bag has the same places, and so has Black / White's (its BAG button elsewhere).
+        frames.clear()
+        taps.layout = NdsBattleTaps.layoutFor("IPKE")
+        taps.onState(BATTLE_INPUT_ACTION_SELECT)
+        taps.throwBall(com.pokedaisy.app.companion.data.DsBallThrow.LastUsed)
+        run(10)
+        taps.onState(BATTLE_INPUT_BAG_OPEN)
+        run(300)
+        assertEquals(listOf(40 to 170, 104 to 172, 104 to 172), presses())
+        frames.clear()
+        taps.layout = NdsBattleTaps.layoutFor("IRBO")
+        taps.onState(BATTLE_INPUT_ACTION_SELECT)
+        taps.throwBall(com.pokedaisy.app.companion.data.DsBallThrow.Slot(0))
+        run(10)
+        taps.onState(BATTLE_INPUT_BAG_OPEN)
+        run(400)
+        assertEquals(listOf(30 to 172, 192 to 43, 64 to 31, 104 to 172), presses())
     }
 
     @Test
@@ -191,6 +236,46 @@ class NdsBattleTapsTest {
         taps.onState(BATTLE_INPUT_BUSY)
         run(100)
         assertFalse(taps.busy)
+    }
+
+    // HeartGold dropped a box tapped in the screen's first frames (it slides in), and headless every tap 6+ frames after
+    // the move's landed: a pick that comes at once waits for the screen to settle.
+    @Test
+    fun aDoubleBattlesTargetWaitsForItsScreenThenTapsItsBox() {
+        taps.layout = NdsBattleTaps.layoutFor("IPKE")
+        taps.onState(BATTLE_INPUT_TARGET_SELECT)
+        taps.selectTarget(1)
+        run(6)
+        assertEquals(emptyList(), presses())
+        run(10)
+        assertEquals(listOf(192 to 39), presses())
+        assertFalse(taps.busy)
+        // CANCEL goes back to the moves.
+        taps.back()
+        run(10)
+        assertEquals(listOf(192 to 39, 128 to 175), presses())
+    }
+
+    @Test
+    fun blacksTargetsAreItsOwnPlaces() {
+        for (code in listOf("IRBO", "IRDO", "IMWE")) {
+            frames.clear()
+            taps.layout = NdsBattleTaps.layoutFor(code)
+            taps.onState(BATTLE_INPUT_TARGET_SELECT)
+            for (box in 0..3) { taps.selectTarget(box); run(20) }
+            taps.back()
+            run(20)
+            assertEquals(listOf(63 to 45, 191 to 45, 63 to 92, 191 to 92, 230 to 175), presses(), code)
+        }
+    }
+
+    @Test
+    fun noTargetsWhereTheyArentMapped() {
+        taps.layout = NdsBattleTaps.GEN4
+        taps.onState(BATTLE_INPUT_TARGET_SELECT)
+        taps.selectTarget(0)
+        run(20)
+        assertEquals(emptyList(), presses())
     }
 
     @Test

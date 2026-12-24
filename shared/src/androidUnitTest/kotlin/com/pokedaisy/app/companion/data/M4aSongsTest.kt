@@ -46,6 +46,14 @@ class M4aSongsTest {
         assertEquals(0x08087824L, s.idleLoop)
     }
 
+    @Test fun emeraldRogueVanillaGccBuild() {
+        // Its Vanilla build: the same gcc m4aSongNumStart, at its own addresses.
+        val s = songs(File(File(RomFileReader.FIRERED_REV1_PATH).parentFile, "Pokemon Emerald Rogue (v2.2.1-Vanilla).gba").path)
+        assertEquals(0x080099FDL, s.songNumStart)
+        assertEquals(0x08B9D570L, s.songTable)
+        assertEquals(0x0807C3D2L, s.idleLoop)
+    }
+
     @Test fun rechargedYellowGccBuild() {
         // Its gcc m4aSongNumStart; headless, Viridian City's BGM was song 526's header, and `call 0x08000B69 300`
         // switched the BGM player to song 300's. Its song ids follow Emerald's table: sFanfares[0] is 367.
@@ -77,6 +85,22 @@ class M4aSongsTest {
         val soulGold121 = songs(File(dir, "Pokemon SoulGold (v1.2.1).gba").path)
         assertEquals(0x081A5441L, soulGold121.songNumStart)
         assertEquals(0x09642470L, soulGold121.songTable)
+    }
+
+    @Test fun epsilonEmerald() {
+        val dir = File(RomFileReader.FIRERED_REV1_PATH).parentFile
+        // STEADY's song call and table: the live m4aSongNumStart and 655-song table, never the leftover retail copy
+        // with the old 333 songs (0x08053DA9, 0x08534E04), which knew none of the songs the game plays (Discord, 1.7.1-beta:
+        // 1.0.4's FF music played sped up). The title song, read headless, is in the table.
+        val titles = mapOf("1.0.0" to "song_1513700", "1.0.4" to "song_1519274")
+        for (v in listOf("1.0.0", "1.0.3", "1.0.4", "1.0.5")) {
+            val f = File(dir, "Pokemon Epsilon Emerald (v$v).gba")
+            if (!f.isFile) continue
+            val m = assertNotNullAnd(M4aSongs.locate(f.readBytes()))
+            assertTrue(v, m.songNumStart != 0x08053DA9L && m.songTable != 0x08534E04L)
+            assertTrue(v, m.bgmSongIds.size > 200)
+            titles[v]?.let { assertEquals(v, 414, m.songId(it)) }
+        }
     }
 
     @Test fun heartAndSoulAlternateSoundtrack() {

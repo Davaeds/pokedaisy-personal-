@@ -8,12 +8,17 @@ class RomIdentityReader(
     private val readAtSource: (Long, Int) -> ByteArray?,
     private val openSource: () -> Source,
 ) {
+    /** Where the host keeps a file's SHA-1 ([sha1]): handed the hashing, it answers without it when it has that file's. */
+    var keptSha1: (hash: () -> String?) -> String? = { it() }
     private fun readAt(at: Long, count: Int) = runCatching { readAtSource(at, count) }.getOrNull()
     private fun code(at: Long) = readAt(at, 4)?.takeIf { it.size == 4 }?.let(::asciiString)
     fun gameCode(): String? = code(0xAC)
     fun ndsGameCode(): String? = code(0x0C)
     fun revision(): Int? = readAt(0xBC, 1)?.firstOrNull()?.toInt()?.and(0xFF)
     fun ndsRevision(): Int? = readAt(0x1E, 1)?.firstOrNull()?.toInt()?.and(0xFF)
+    /** A Platinum cart whose save the SAVE EDITOR reads ([NdsArt.platinumSave]). */
+    fun ndsPlatinumSave(): Boolean = ndsGameCode()?.takeIf { it.startsWith("CPU") }
+        ?.let { NdsArt.platinumSave(it, ndsRevision() ?: -1, ::readAt) } == true
     fun header(nds: Boolean = false): Pair<String, Int>? {
         val bytes = readAt(if (nds) 0x0C else 0xAC, if (nds) 0x13 else 0x11) ?: return null
         val rev = if (nds) 0x12 else 0x10
@@ -40,6 +45,19 @@ class RomIdentityReader(
         val s = readAt(arm9, 8)?.takeIf { it.size == 8 } ?: return false
         return !s.contentEquals(DECRYPTED_SECURE_AREA)
     }
+    /**
+     * A DS dump cut shorter than the game it holds: the header's used ROM size (0x80) runs past the file's end, so the
+     * game stops on a black screen once it reads there (a 256 MB White 2 "apfix" file, 293 MB used, in-app report
+     * PD-XSDC33, 2026-12-05). A trimmed dump ends exactly at that size, so it passes.
+     */
+    fun ndsCutShort(): Boolean {
+        if (!isNds()) return false
+        val h = readAt(0x80, 4)?.takeIf { it.size == 4 } ?: return false
+        val used = (h[0].toLong() and 0xFF) or ((h[1].toLong() and 0xFF) shl 8) or
+            ((h[2].toLong() and 0xFF) shl 16) or ((h[3].toLong() and 0xFF) shl 24)
+        if (used <= 0x4000) return false
+        return readAt(used - 1, 1)?.size != 1
+    }
     fun looksLikeRom(): Boolean = readAt(0xB2, 1)?.firstOrNull() == 0x96.toByte() ||
         (TelemetrySampler.GAME_BOY_SUPPORT && isGameBoy()) || (TelemetrySampler.NDS_SUPPORT && isNds())
     fun headerTitle(): String? = cartridgeTitle(0xA0)
@@ -60,7 +78,7 @@ class RomIdentityReader(
             title.isNotEmpty() && title.all { it in ' '..'~' }
         }
     }
-    fun sha1(): String? = digest { HashingSource.sha1(it) }
+    fun sha1(): String? = keptSha1 { digest { HashingSource.sha1(it) } }
     /** The whole file (a hack's save rules are read from it once: [com.pokedaisy.app.companion.data.save.Gen3SaveReader]). */
     fun readAll(): ByteArray? = runCatching { openSource().buffer().use { it.readByteArray() } }.getOrNull()
     fun md5(): String? = digest { HashingSource.md5(it) }

@@ -31,8 +31,20 @@ interface BattleInput {
     /** moveIndex 0-3; opens the FIGHT menu first if it isn't already open. */
     fun selectMove(moveIndex: Int)
 
-    /** Backs out of move-select to action-select (a single B press). */
+    /** Backs out of move-select to action-select (a single B press), or out of a double battle's target screen. */
     fun back()
+
+    /** The buttons work in a double battle: the game's target screen is tapped through [selectTarget]. False = a double
+     * battle hides them (the game's own menu is used). */
+    val doubles: Boolean get() = false
+
+    /** A double battle's target screen ([com.pokedaisy.app.companion.data.BATTLE_INPUT_TARGET_SELECT]): its box [box],
+     * laid out as the battle is seen from behind the player's side - 0 the foe on the left (the foe's right-hand battler),
+     * 1 the foe on the right, 2 the player's left Pokémon, 3 the player's right. */
+    fun selectTarget(box: Int) {}
+
+    /** The target screen up now: its move and the boxes it lights ([selectTarget]'s numbers); null = none up, or unknown. */
+    val targetScreen: com.pokedaisy.app.companion.data.TargetScreen? get() = null
 
     /** LAST BALL: the ball [throwBall] would throw now (its icon and count on the button); null = no button (not a wild battle
      * with one foe and room for a catch, no ball in the bag, a game it can't throw in, or the option off). */
@@ -47,4 +59,13 @@ interface BattleInput {
     /** Switches to the party mon with this personality ([com.pokedaisy.app.companion.data.MonView.personality]):
      * opens POKéMON if needed, steers the party menu's cursor to it and picks SHIFT. */
     fun switchTo(personality: Long) {}
+
+    /** [switchTo] for the party mon at place [slot] of the companion's party too: a party can hold several
+     * Pokémon with the same personality (a Ninjask and its Shedinja; on a DS / 3DS game also 0, ones made outside the
+     * game), which only the place tells apart. */
+    fun switchTo(personality: Long, slot: Int) = switchTo(personality)
+
+    /** UNDO TURN: turns it can go back now (0 = no button); [undoTurn] goes one back. */
+    val undoTurns: Int get() = 0
+    fun undoTurn() {}
 }

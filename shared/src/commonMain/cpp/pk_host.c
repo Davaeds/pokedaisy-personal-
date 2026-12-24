@@ -1,5 +1,6 @@
 // Around a core's save and clock, for every host: pk_host.h. GPL-3.0 (see NOTICE).
 #include "pk_host.h"
+#include "pk_rom_touch.h"
 
 #include <stdbool.h>
 #include <string.h>
@@ -45,6 +46,7 @@ int pk_finish_save(struct mCore* core, int maxFrames, void (*afterFrame)(void)) 
 static bool renamedPokemonHack(const struct GBA* gba) {
     const char* rom = (const char*) gba->memory.rom;
     if (!rom || gba->memory.romSize < 0x120) return false;
+    pk_rom_touch(rom, 0x120);
     const char* code = rom + 0xAC;
     if (strncmp(code, "BPR", 3) && strncmp(code, "BPG", 3) && strncmp(code, "BPE", 3)) return false;
     const char* title = rom + 0x108;
@@ -55,7 +57,16 @@ static bool renamedPokemonHack(const struct GBA* gba) {
     return true;
 }
 
+int64_t pk_clock_offset_seconds = 0;
+
+void pk_apply_clock_offset(struct mCore* core) {
+    if (!core) return;
+    core->rtc.override = pk_clock_offset_seconds ? RTC_WALLCLOCK_OFFSET : RTC_NO_OVERRIDE;
+    core->rtc.value = pk_clock_offset_seconds * 1000;
+}
+
 void pk_heal_rtc(struct mCore* core) {
+    pk_apply_clock_offset(core);
     if (!core || core->platform(core) != mPLATFORM_GBA) return;
     struct GBA* gba = (struct GBA*) core->board;
     // The clock mGBA gives a hack that kept its title (GBAOverrideApplyDefaults' Pokemon rule), read from the save's

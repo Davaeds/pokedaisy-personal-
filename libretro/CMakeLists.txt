@@ -24,24 +24,57 @@ get_directory_property(MGBA_DIR_DEFS DIRECTORY ${MGBA} COMPILE_DEFINITIONS)
 list(REMOVE_ITEM MGBA_DIR_DEFS USE_PTHREADS) # threading is off; pk_rewind.c is not built
 get_target_property(MGBA_INC mgba_libretro INCLUDE_DIRECTORIES)
 list(FILTER MGBA_SRC EXCLUDE REGEX "platform/libretro/libretro\\.c$") # pd_libretro.c includes it, renamed
+# mGBA adds its file-descriptor VFile only for Windows and Unix, which devkitPro's Switch toolchain is neither of, yet
+# its vfs.c calls it: the Switch build of the core takes it as every other one does (newlib has the calls it makes).
+if(NINTENDO_SWITCH AND NOT MGBA_SRC MATCHES "vfs-fd\\.c")
+  list(APPEND MGBA_SRC ${MGBA}/src/util/vfs/vfs-fd.c)
+endif()
 set(APP ${CMAKE_CURRENT_SOURCE_DIR}/../shared/src/commonMain/cpp)
 file(GLOB PD_CORE CONFIGURE_DEPENDS ../3ds/core/*.c)
-add_library(pokedaisy_gbc_libretro SHARED ${MGBA_SRC} pd_libretro.c pd_lr_mem.c ${PD_CORE}
+# PD_CORE_OBJECT: the core for a host that links it in (the Switch's .nro: linux/static_cores.cmake), as an archive
+# that pokedaisy_gbc_core below turns into one object.
+option(PD_CORE_OBJECT "Build the core as one object to link into a host" OFF)
+if(PD_CORE_OBJECT)
+  set(PD_CORE_KIND STATIC)
+else()
+  set(PD_CORE_KIND SHARED)
+endif()
+add_library(pokedaisy_gbc_libretro ${PD_CORE_KIND} ${MGBA_SRC} pd_libretro.c pd_lr_mem.c ${PD_CORE}
   ../linux/hud.c ../linux/quick_menu.c ../linux/fly.c ../linux/flight.c ../linux/flash.c ../linux/field_items.c ../linux/wild.c ../linux/gb_field.c
   ../linux/polished_field.c ../3ds/host/pd_rom_options.c ../3ds/host/pd_items.c
-  pd_flight_area.c ${APP}/pk_call.c ${APP}/pk_flight.c ${APP}/pk_wide.c ${APP}/pk_wide_gb.c ${APP}/pk_gb_field.c)
+  ../linux/side_bars.c ../linux/kit_files.c ../linux/cover_png.c ../third_party/zlib/contrib/puff/puff.c
+  pd_flight_area.c pd_ffmusic.c pd_ffmusic_common.c ${APP}/pk_call.c ${APP}/pk_cheats.c ${APP}/pk_flight.c ${APP}/pk_wide.c ${APP}/pk_wide_gb.c ${APP}/pk_gb_field.c ${APP}/pk_gb_follow.c ${APP}/pk_gb_audio.c)
 set_source_files_properties(${APP}/pk_wide.c ${APP}/pk_wide_gb.c PROPERTIES COMPILE_OPTIONS -Wno-unused-parameter)
+# SIDE BARS' pictures (linux/side_bars.c): zlib's puff, as the host's covers, without its warnings.
+set_source_files_properties(../third_party/zlib/contrib/puff/puff.c PROPERTIES COMPILE_OPTIONS -w)
 # The launcher core draws a Game Boy game's margins off the field as a glow; the app keeps plain bars (pk_wide_gb.c).
 set_source_files_properties(${APP}/pk_wide_gb.c PROPERTIES COMPILE_DEFINITIONS PK_WIDE_GB_GLOW=1)
+# The Switch (libnx) has no POSIX signals or sigsetjmp: EXPAND's fault guard is left out there, as on the 3DS
+# (3ds/ctr/CMakeLists.txt's PK_WIDE_NO_GUARD).
+if(NINTENDO_SWITCH)
+  set_property(SOURCE ${APP}/pk_wide.c APPEND PROPERTY COMPILE_DEFINITIONS PK_WIDE_NO_GUARD)
+endif()
 set_target_properties(pokedaisy_gbc_libretro PROPERTIES PREFIX "" COMPILE_DEFINITIONS "${MGBA_DEFS};${MGBA_DIR_DEFS};_GNU_SOURCE")
-target_include_directories(pokedaisy_gbc_libretro PRIVATE ${MGBA_INC} ${MGBA}/include ${CMAKE_CURRENT_BINARY_DIR}/mgba/include ${MGBA}/src/platform/libretro ${MGBA}/src ../3ds/core ../linux ${APP})
-target_link_libraries(pokedaisy_gbc_libretro PRIVATE m)
+target_include_directories(pokedaisy_gbc_libretro PRIVATE ${MGBA_INC} ${MGBA}/include ${CMAKE_CURRENT_BINARY_DIR}/mgba/include ${MGBA}/src/platform/libretro ${MGBA}/src ../3ds/core ../linux ../third_party/zlib/contrib/puff ${APP})
+find_package(Threads REQUIRED) # FF MUSIC STEADY's recorder thread (pd_ffmusic.c)
+target_link_libraries(pokedaisy_gbc_libretro PRIVATE m Threads::Threads)
 # Only retro_* leaves the object: a second mGBA is resident beside the stock core (ADR-0006).
 # An ELF version script is Linux's: a Windows .dll exports the retro_* entry points by itself, and a macOS build (for
 # looking at the companion on a Mac: linux/README.md's previews) links without one.
-if(NOT WIN32 AND NOT APPLE)
+if(NOT WIN32 AND NOT APPLE AND NOT PD_CORE_OBJECT)
   target_link_options(pokedaisy_gbc_libretro PRIVATE -Wl,--exclude-libs,ALL -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/retro.map)
 endif()
+# The static twin of that version script (core_object.cmake): pokedaisy_gbc_core.o, its entry points pd_gbc_retro_*.
+if(PD_CORE_OBJECT)
+  include(core_object.cmake)
+  pd_core_object(pokedaisy_gbc_core pd_gbc_ pokedaisy_gbc_libretro)
+endif()
+
+# FF MUSIC STEADY's recorder over a real ROM: ffmusic_test ROM DIR SONG_ID... (each song's clip into DIR).
+add_executable(ffmusic_test EXCLUDE_FROM_ALL test/ffmusic_test.c pd_ffmusic.c pd_ffmusic_common.c ${APP}/pk_call.c ${APP}/pk_gb_audio.c ${MGBA_SRC})
+set_target_properties(ffmusic_test PROPERTIES COMPILE_DEFINITIONS "${MGBA_DEFS};${MGBA_DIR_DEFS};_GNU_SOURCE")
+target_include_directories(ffmusic_test PRIVATE ${MGBA_INC} ${MGBA}/include ${CMAKE_CURRENT_BINARY_DIR}/mgba/include ${MGBA}/src . ${APP})
+target_link_libraries(ffmusic_test PRIVATE m Threads::Threads)
 
 # gb_field_find over real carts (each matches only its own config, like the app's GbFieldTest): gb_field_test ROM NAME ...
 add_executable(gb_field_test EXCLUDE_FROM_ALL test/gb_field_test.c)

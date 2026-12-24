@@ -31,12 +31,12 @@ PokeDaisyはニンテンドー3DSでも自作アプリ（homebrew）として動
 `sdmc:/` は3DSでのSDカードのいちばん上の呼び名です。パソコンから見ると、`sdmc:/3ds/` はカードの `3ds` フォルダのことです。
 
 > [!TIP]
-> HOMEメニューから起動したい場合は、各リリースにある `pokedaisy.cia` を使えます。3DSでFBIを開き（カスタムファームウェアといっしょに入っています）、**Remote Install**、**Scan QR Code** の順に選んで、リリースページのQRコードを読み取ってください。または `pokedaisy.cia` をSDカードにコピーして、FBIの **SD** の一覧からインストールします。このあとの手順は同じで、PokeDaisyはHOMEメニューのアイコンから起動します。
+> HOMEメニューから起動したい場合は、各リリースにある `pokedaisy.cia` を使えます。3DSでFBIを開き（カスタムファームウェアといっしょに入っています）、**Remote Install**、**Scan QR Code** の順に選んで、[リリースページ](https://pokedaisy.com/releases/latest#3ds)のQRコードを読み取ってください。または `pokedaisy.cia` をSDカードにコピーして、FBIの **SD** の一覧からインストールします。このあとの手順は同じで、PokeDaisyはHOMEメニューのアイコンから起動します。
 
 ## ステップ3：ゲームとセーブデータを入れる
 
 1. カードのいちばん上に `pokedaisy` フォルダを作り、その中に `roms` フォルダを作ります：`sdmc:/pokedaisy/roms/`。（先に一度PokeDaisyを起動すれば、どちらも自動で作られます。）
-2. ゲームを `roms` にコピーします。ゲームごとのフォルダには分けず、フォルダの中に直接置いてください。zipは先に展開しておきます。3DS版のPokeDaisyが読めるのは、そのままの `.gba`、`.gb`、`.gbc` ファイルだけです。
+2. ゲームを `roms` にコピーします。中にフォルダを作って分けてもかまいません（`roms/gba/` など）。zipは先に展開しておきます。3DS版のPokeDaisyが読めるのは、そのままの `.gba`、`.gb`、`.gbc` ファイルだけです。DSのゲームは別の場所に置きます。あとの「DSのゲーム」を見てください。
 3. ほかのエミュレーターのセーブデータを使うときは、ゲームと同じ名前で、最後を `.sav` にして `roms` の中のゲームの隣に置きます：`Pokemon Emerald.gba` なら `Pokemon Emerald.sav` を読みます。RetroArchのセーブデータは `.srm` で終わるので、`.sav` に名前を変えてください。念のため、パソコンにもセーブデータのコピーを残しておきましょう。
 
 セーブデータがなければゲームは最初から始まり、ゲームの中で初めてセーブしたときに、PokeDaisyが同じフォルダに `.sav` を作ります。
@@ -67,7 +67,7 @@ PokeDaisyはニンテンドー3DSでも自作アプリ（homebrew）として動
 | ボタン | すること |
 | --- | --- |
 | **A** | カーソルのゲームを遊ぶ |
-| **L** / **R** | ライブラリの表示を切り替える：`ALL`、`RECENT`、`GBA`、`GB`、`HACKS` |
+| **L** / **R** | ライブラリの表示を切り替える：`ALL`、`RECENT`、`GBA`、`GB`、`HACKS`、`DS` |
 | **SELECT** | 次のページ：ゲーム、`SAVE EDITOR`、`TRADE SAVES`、`SETTINGS` |
 | **START** | PokeDaisyを閉じてHomebrew Launcherに戻る |
 
@@ -84,13 +84,38 @@ PokeDaisyはニンテンドー3DSでも自作アプリ（homebrew）として動
 
 ゲームをやめるときは、コンパニオンの `SETTINGS` のいちばん下にある `CLOSE GAME` を使います。**HOME** ボタンや本体を閉じるのも使えます。
 
-メニューは英語、フランス語、ドイツ語、イタリア語、スペイン語、ポルトガル語で表示できます。ライブラリの `SETTINGS`(とコンパニオンの `SETTINGS` のいちばん下)にある `LANGUAGE` で選び、`AUTO` ならゲームの言語に、それがなければ 3DS の言語に合わせます。
+メニューは英語、フランス語、ドイツ語、イタリア語、スペイン語、ポルトガル語、日本語、韓国語、中国語で表示できます。ライブラリの `SETTINGS`(とコンパニオンの `SETTINGS` のいちばん下)にある `LANGUAGE` で選び、`AUTO` ならゲームの言語に、それがなければ 3DS の言語に合わせます。
 
 ![3DSのライブラリのSETTINGSページ：VIEW、SORT、THEME、DARK MODE、SCREEN、ASPECTと音の設定](shots/3ds-settings.png "ライブラリのSETTINGS：すべてのゲームに共通の見た目と画面の設定")
 
+## ゲームの横
+
+`VIEW` の大きさによっては、ゲームの横があきます。`SETTINGS` > `SIDE BARS` で、そこに出すものを選べます。`DEFAULT`（ゲームボーイのゲームはしろ、GBAのゲームはくろ）、`BLACK`、`WHITE`、`GRAY`、`THEME`（テーマの色）、`FLOWERS`（ライブラリのページの絵）、`GAME, BLURRED`（ゲームの画面をぼかしたもの）です。
+
+その場所を使うには、`HUD` > `LAYOUT` を `WINGS` にします。手持ち、地図、その場所の野生のポケモン、バトル中は相性が、ゲームのまわりに出ます。くわしくは [Wings](hud.md#wings) を見てください。
+
 ## 遊べるゲーム
 
-ゲームボーイ、ゲームボーイカラー、ゲームボーイアドバンスのゲームならどれでも動きます。コンパニオンが読めるのは、Android版のPokeDaisyが知っているゲームです：FireRed、LeafGreen、Ruby、Sapphire、Emerald、Red、Blue、Yellow、Gold、Silver、Crystal、そしてたくさんのROMハック（一覧は [対応ゲーム](supported-games.md) にあります）。3DS版ではDSのゲームは動きません。
+ゲームボーイ、ゲームボーイカラー、ゲームボーイアドバンスのゲームならどれでも動きます。コンパニオンが読めるのは、Android版のPokeDaisyが知っているゲームです：FireRed、LeafGreen、Ruby、Sapphire、Emerald、Red、Blue、Yellow、Gold、Silver、Crystal、そしてたくさんのROMハック（一覧は [対応ゲーム](supported-games.md) にあります）。DSのゲームはPokeDaisyの中では動きませんが、いくつかはライブラリに表示され、別のアプリを通して起動します。あとの「DSのゲーム」を見てください。
+
+## DSのゲーム
+
+Diamond、Pearl、Platinum、HeartGold、SoulSilver、Black、White、Black 2、White 2は、ライブラリの `DS` に専用のページつきで表示されます。ページが読めるのは、英語、フランス語、ドイツ語、イタリア語、スペイン語のゲームです。日本語や韓国語のゲームも表示され、`PLAY` で始められますが、ページはセーブデータを読めません。PokeDaisyはDSのゲームを自分では動かしません。`PLAY` を押すと、ゲームをTWiLight Menu++に渡します。TWiLight Menu++は先に3DSに入れておく必要があります。ゲームは間にメニューをはさまず、すぐに始まります。
+
+1. TWiLight Menu++をまだ入れていなければ入れます。[公式の手順](https://wiki.ds-homebrew.com/twilightmenu/)に、すべての本体の分があります。
+2. ゲームの `.nds` ファイルを `sdmc:/roms/nds/` にコピーします。TWiLight Menu++が探すフォルダです。次にPokeDaisyを開いたとき、ライブラリに出ます。
+3. ゲームを選んで **A** を押します。ページが4つのタブで開きます（**SELECT** かタッチスクリーンのタブで切り替えます）：
+
+| タブ | 表示するもの |
+| --- | --- |
+| `PLAY` | ゲーム、あなたのトレーナー、TWiLight Menu++で始める `PLAY` ボタン |
+| `PARTY` | 手持ちのポケモン：アイコン、レベル、HP、持ち物。**A** でポケモンのわざを開きます |
+| `TRAINER` | 名前、ID、おこづかい、プレイ時間、バッジ |
+| `BOXES` | PCのボックスすべて。**L** と **R** でボックスを切り替え、**A** でポケモンを開きます |
+
+ページは、ゲームの中で最後にセーブしたときのセーブデータを読みます。そのため、あとで捕まえたポケモンは、セーブするまで出ません。読むのはTWiLight Menu++が持っているセーブデータで、ゲームと同じ名前の `.sav` です。ゲームの隣の `saves` フォルダ（またはすぐ隣）にあります。PokeDaisyは読むだけで、書きかえることはありません。名前、わざ、道具、アイコンは、あなた自身のゲームファイルから取り、ボックスのポケモンのレベルは経験値から計算します。
+
+セーブデータがまだなければページがそう表示し、`PLAY` でゲームは始められます。ゲームを始めるために、PokeDaisyはTWiLight Menu++の設定を、このゲームがひとりでに始まるように変え、次にPokeDaisyを開いたときに、変えた設定をすべて元に戻します。最初に変える前に、TWiLight Menu++の元の設定のコピーを `sdmc:/_nds/TWiLightMenu/` の `settings.ini.pokedaisy-backup` に残します。ゲームが始まらないときは、上画面に理由が出ます。多くは、TWiLight Menu++が入っていないことです。PokeDaisyには、起動したときと同じように、HOMEメニューかHomebrew Launcherから戻ってください。
 
 ## SDカードのどこに何があるか
 
@@ -99,6 +124,8 @@ PokeDaisyはニンテンドー3DSでも自作アプリ（homebrew）として動
 | `sdmc:/3ds/pokedaisy.3dsx` | アプリ |
 | `sdmc:/3ds/dspfirm.cdc` | サウンド用ファームウェア（ステップ4） |
 | `sdmc:/pokedaisy/roms/` | あなたのゲームと、その隣に各ゲームの `.sav` |
+| `sdmc:/roms/nds/` | TWiLight Menu++用のDSのゲーム（と、`saves` の中のそのセーブデータ） |
+| `sdmc:/_nds/TWiLightMenu/settings.ini.pokedaisy-backup` | PokeDaisyが最初にDSのゲームを始める前の、TWiLight Menu++の設定 |
 | `sdmc:/pokedaisy/roms/pokedaisy-backups/` | 起動のたびにとるセーブデータのコピー。ゲームごとに新しい10個 |
 | `sdmc:/pokedaisy/states/` | ステート |
 | `sdmc:/pokedaisy/cheats/` | チート。ゲームごとに1ファイル |
@@ -113,10 +140,10 @@ PokeDaisyはニンテンドー3DSでも自作アプリ（homebrew）として動
 
 - **音が出ない：** `sdmc:/3ds/dspfirm.cdc` がありません。ステップ4をやってください。
 - **Homebrew LauncherにPokeDaisyがない：** ファイルが `sdmc:/3ds/` にあり、名前が `.3dsx` で終わっている必要があります。
-- **ゲームが一覧に出ない：** `sdmc:/pokedaisy/roms/` の中に直接置き、中のフォルダには入れず、zipのままにしないでください。
+- **ゲームが一覧に出ない：** `sdmc:/pokedaisy/roms/` か、その中のフォルダに置き、zipのままにしないでください。別々のフォルダに同じ名前のファイルがあるときは、1つだけ出ます。
 - **セーブデータが読まれない：** セーブデータはゲームとまったく同じ名前で、最後が `.sav` である必要があります。起動のたびにセーブデータは `sdmc:/pokedaisy/roms/pokedaisy-backups/` にコピーされるので、古いコピーが必要ならそこにあります。
-- **動きが遅い：** ニンテンドー3DSや2DSは、Newの本体より遅くなります。ライブラリの `SETTINGS` で `VIEW` を `SHARP 1.5x` のままにしてください。いちばん軽い表示です。`EXPAND` の表示はマップを広く描くぶん、本体に負担がかかります。GBAのゲームでは、CIAをインストールしていれば、`GBA CORE` の `AUTO` がこの本体で `GPSP` を使います。より速い、まだテスト中のコアです。ゲームの調子が悪いときは、ライブラリで `X` を押して `ARMGBA` など別のコアを選べます。
-- **CIAをインストールするように出る：** Homebrew Launcherから起動すると、ニンテンドー3DSや2DSでは16MBまでのゲームしか入らず、`GPSP` も使えません。`pokedaisy.cia` をインストールして（上を参照）HOMEメニューから起動すれば、大きなゲームも `GPSP` も使えます。
+- **動きが遅い：** ニンテンドー3DSや2DSは、Newの本体より遅くなります。ライブラリの `SETTINGS` で `VIEW` を `SHARP 1.5x` のままにしてください。いちばん軽い表示です。`EXPAND` の表示はマップを広く描くぶん、本体に負担がかかります。GBAのゲームでは、`GBA CORE` の `AUTO` がこの本体で `GPSP` を使います。より速い、まだテスト中のコアです。
+- **gpSPでしか遊べないと出る：** ニンテンドー3DSや2DSには大きなゲームが丸ごと入らないので、PokeDaisyは遊びながらSDカードから読みこみます。これができるのは `GPSP` だけです。ほかのコアは、この本体では16MBまでのゲームで使えます。ライブラリでゲームを選んで `X` を押し、`GBA CORE` を `AUTO` にしてください。ゲーム内のセーブはそのまま使えます。ほかのコアで作ったステートセーブはSDカードに残りますが、`GPSP` では読みこめません。
 - **ゲームが始まらない：** 上画面に理由と、3DSのメモリの情報が出ます。報告するときは、メッセージ全体の写真か `sdmc:/pokedaisy/log.txt` を送ってください。
 
 それでも困ったら、`sdmc:/pokedaisy/log.txt` を添えて [お知らせください](https://pokedaisy.com/ja/feedback/#bug)。

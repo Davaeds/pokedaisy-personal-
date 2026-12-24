@@ -246,11 +246,16 @@ bool pd_zip_close(struct pd_zip *z) {
 #define PD_PLATFORM "windows"
 #else
 #include <execinfo.h>
+#include <poll.h>
 #include <spawn.h>
 #include <sys/utsname.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#ifdef __APPLE__
+#define PD_PLATFORM "macos"
+#else
 #define PD_PLATFORM "linux"
+#endif
 extern char **environ;
 #endif
 
@@ -480,8 +485,11 @@ static void crash_handler(int sig, siginfo_t *info, void *ctx) {
     }
     close(fd);
   }
-  // Then the signal does what it did before: the handler was set SA_RESETHAND, so a fault returns into its own default
-  // action; an abort is raised again.
+  poll(NULL, 0, 150); // the log's thread still has the last lines to write
+  // Then the signal does what it did before: a fault returns into its default action, an abort is raised again. Set it
+  // here and not only by SA_RESETHAND: a core's own handler (the 3DS core's recompiler, for its fast memory) may be the
+  // one installed and pass an unhandled fault on to this one, and it would then fault again forever.
+  signal(sig, SIG_DFL);
   if (sig == SIGABRT) {
     signal(SIGABRT, SIG_DFL);
     raise(SIGABRT);
@@ -521,6 +529,32 @@ static void w_module(HANDLE f, void *addr) {
   WriteFile(f, line, (DWORD)strlen(line), &wrote, NULL);
 }
 
+/* The crashed thread's own callers: what's on its stack that points into code (a core's recompiled code has no module:
+ * "?"). The filter's own stack, below, ends in Windows' dispatcher, so a call to address 0 named nobody (PD-M93LV3). */
+static void w_callers(HANDLE f, const CONTEXT *c) {
+#if defined(__x86_64__) || defined(_M_X64)
+  const char *head = "\n== the crashed code's callers (newest first, some may be old)\n";
+  DWORD wrote;
+  MEMORY_BASIC_INFORMATION m;
+  if (!c || !VirtualQuery((const void *)(uintptr_t)c->Rsp, &m, sizeof m) || m.State != MEM_COMMIT)
+    return;
+  const DWORD64 *sp = (const DWORD64 *)(uintptr_t)(c->Rsp & ~(DWORD64)7);
+  const DWORD64 *end = (const DWORD64 *)((char *)m.BaseAddress + m.RegionSize);
+  WriteFile(f, head, (DWORD)strlen(head), &wrote, NULL);
+  const DWORD code = PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+  for (int words = 0, found = 0; sp < end && words < 2048 && found < 40; sp++, words++) {
+    if (*sp < 0x10000 || !VirtualQuery((const void *)(uintptr_t)*sp, &m, sizeof m) || m.State != MEM_COMMIT ||
+        !(m.Protect & code))
+      continue;
+    w_module(f, (void *)(uintptr_t)*sp);
+    found++;
+  }
+#else
+  (void)f;
+  (void)c;
+#endif
+}
+
 static LONG WINAPI crash_filter(EXCEPTION_POINTERS *ep) {
   HANDLE f = CreateFileA(crashPath, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
   if (f != INVALID_HANDLE_VALUE) {
@@ -537,8 +571,10 @@ static LONG WINAPI crash_filter(EXCEPTION_POINTERS *ep) {
     USHORT n = RtlCaptureStackBackTrace(0, 64, frames, NULL);
     for (USHORT i = 0; i < n; i++)
       w_module(f, frames[i]);
+    w_callers(f, ep ? ep->ContextRecord : NULL);
     CloseHandle(f);
   }
+  Sleep(150); // the log's thread still has the last lines to write
   return EXCEPTION_CONTINUE_SEARCH;
 }
 
@@ -590,6 +626,13 @@ void pd_bug_init(const char *dir, const char *saves, const char *version, int bu
   fprintf(stderr, "PokeDaisy %s (build %d, %s), started %s\n", appVersion, appBuild, PD_PLATFORM, when);
   if (crashPending)
     fprintf(stderr, "[bug] the last session crashed (%s/crash.txt)\n", prevSession);
+}
+
+void pd_bug_before_exec(void) {
+#ifndef _WIN32
+  if (consoleFd >= 0)
+    dup2(consoleFd, 2);
+#endif
 }
 
 bool pd_bug_available(void) { return started; }

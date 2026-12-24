@@ -88,11 +88,13 @@ def app_title(sha1: str) -> str:
 
 
 def short_name(title: str) -> str:
-    return re.sub(r"^(Pok[eé]mon|Moemon)\s+", "", title).strip()
+    # "Pokémon Heart and Soul Legends (M8.1b)": the books name the game and list its versions apart
+    name = re.sub(r"^(Pok[eé]mon|Moemon)\s+", "", title)
+    return re.sub(r"\s*\([^)]*[0-9][^)]*\)$", "", name).strip()
 
 
 def version_of(file_name: str) -> str:
-    m = re.search(r"\(v?([0-9][0-9.]*[0-9a-z-]*)", file_name)
+    m = re.search(r"\((?:v|M)?([0-9][0-9.]*[0-9a-z-]*)", file_name)
     return m.group(1) if m else ""
 
 
@@ -195,7 +197,8 @@ def main() -> int:
         elif hits:
             r.add("CHECK", what, f"names {name} but not version {ver}: {hits[0]}")
         else:
-            r.add("MISSING", what, f"{file.relative_to(REPO)} doesn't name {name!r}")
+            how = "" if what == "development" else " (its [[game]] in support/games/, then python3 scripts/gen_support.py)"
+            r.add("MISSING", what, f"{file.relative_to(REPO)} doesn't name {name!r}{how}")
 
     # Fixtures
     rows = [x for x in host_roms() if Path(os.path.expanduser(x["rom"])).name == rom["file_name"]]

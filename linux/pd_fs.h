@@ -32,6 +32,25 @@ __declspec(dllimport) int __stdcall MoveFileExA(const char *from, const char *to
 static inline int pd_rename(const char *from, const char *to) {
   return MoveFileExA(from, to, 0x1ul /* REPLACE_EXISTING */ | 0x8ul /* WRITE_THROUGH */) ? 0 : -1;
 }
+#elif defined(PD_SWITCH)
+#include <unistd.h>
+static inline int pd_mkdir(const char *path) {
+  return mkdir(path, 0755);
+}
+/* The Switch's SD card (libnx's fsdev) refuses to rename onto a file that is already there. rename() itself is wrapped
+ * for the whole .nro (switch/rename.c, -Wl,--wrap=rename): the file in place steps aside as <to>.old and goes only once
+ * the new one is in. Stepping aside here too would undo that: when both of the wrapper's renames failed it returns -1
+ * with the only copy back at <to> (or at <to>.old), and a second step aside here removed <to>.old first. Cut off between
+ * the two (the console switched off), the save is <to>.old, which pd_rename_recover brings back before it's next read. */
+static inline int pd_rename(const char *from, const char *to) {
+  return rename(from, to);
+}
+static inline void pd_rename_recover(const char *path) {
+  char old[4200];
+  snprintf(old, sizeof old, "%s.old", path);
+  if (access(path, F_OK) && !access(old, F_OK))
+    rename(old, path);
+}
 #else
 static inline int pd_mkdir(const char *path) {
   return mkdir(path, 0755);
@@ -82,6 +101,72 @@ static inline const char *pd_base_name(const char *path) {
   return slash ? slash + 1 : path;
 }
 
+/* SAVE FOLDER (a game's menu, Android's Prefs.romSaveDir): a game whose saves are kept in a folder of its own, listed in
+ * <saves>/pokedaisy/save-folders.txt as "<ROM file name><tab><folder>" lines, by the name its saves go by (the ROM's
+ * file name; a zipped ROM's own, rom_save_name). Every save path
+ * goes through pd_save_path_named, which looks there first. false = the game's saves are in [savesDir]. */
+static inline bool pd_game_save_folder(const char *savesDir, const char *romFile, char *out, size_t size) {
+  char list[4200];
+  snprintf(list, sizeof list, "%s/pokedaisy/save-folders.txt", savesDir);
+  FILE *f = fopen(list, "r");
+  if (!f)
+    return false;
+  char line[8400];
+  const size_t n = strlen(romFile);
+  bool found = false;
+  while (!found && fgets(line, sizeof line, f)) {
+    line[strcspn(line, "\r\n")] = 0;
+    if (n && !strncmp(line, romFile, n) && line[n] == '\t' && line[n + 1]) {
+      snprintf(out, size, "%s", line + n + 1);
+      found = true;
+    }
+  }
+  fclose(f);
+  return found;
+}
+/* SAVE FOLDER set ([folder]) or back to the save folder (NULL) for the ROM file [romFile]. false = not written. */
+static inline bool pd_set_game_save_folder(const char *savesDir, const char *romFile, const char *folder) {
+  char list[4200], tmp[4210];
+  snprintf(list, sizeof list, "%s/pokedaisy", savesDir);
+  pd_mkdir(list);
+  snprintf(list, sizeof list, "%s/pokedaisy/save-folders.txt", savesDir);
+  snprintf(tmp, sizeof tmp, "%s.tmp", list);
+  FILE *in = fopen(list, "r"), *out = fopen(tmp, "w");
+  if (!out) {
+    if (in)
+      fclose(in);
+    return false;
+  }
+  char line[8400];
+  const size_t n = strlen(romFile);
+  int kept = 0;
+  bool ok = true;
+  while (in && fgets(line, sizeof line, in)) {
+    line[strcspn(line, "\r\n")] = 0;
+    if (!line[0] || (!strncmp(line, romFile, n) && line[n] == '\t'))
+      continue; // the game's old line (or a blank one)
+    ok = fprintf(out, "%s\n", line) > 0 && ok;
+    kept++;
+  }
+  if (in)
+    fclose(in);
+  if (folder && *folder) {
+    ok = fprintf(out, "%s\t%s\n", romFile, folder) > 0 && ok;
+    kept++;
+  }
+  ok = fclose(out) == 0 && ok;
+  if (!ok) {
+    remove(tmp);
+    return false;
+  }
+  if (!kept) {
+    remove(tmp);
+    remove(list);
+    return true;
+  }
+  return pd_rename(tmp, list) == 0;
+}
+
 /* The battery save in DIR for the ROM at romPath, named the way Android's PokeDaisy, the 3DS port and other emulators
  * name it: DIR/<base>.sav, the ROM's name without its extension (FireRed.gba -> FireRed.sav), so one save syncs between
  * them unrenamed. Up to 1.6.2 this host wrote DIR/<name>.sav (FireRed.gba.sav), which is still read: when only that one
@@ -90,7 +175,13 @@ static inline const char *pd_base_name(const char *path) {
  * whole name: <base>.sav could be either's. [out] may name a file that doesn't exist yet: the name this host writes.
  * romName: romPath's own, or the name a zipped ROM's saves go by (rom_save_name in rom_zip.h). */
 static inline void pd_save_path_named(const char *dir, const char *romPath, const char *romName, char *out, size_t size) {
+  char own[4096];
+  if (pd_game_save_folder(dir, romName, own, sizeof own))
+    dir = own; // SAVE FOLDER: the game's own folder
   snprintf(out, size, "%s/%s.sav", dir, romName);
+#ifdef PD_SWITCH
+  pd_rename_recover(out); // a write the console's power cut between its two renames
+#endif
   const char *dot = strrchr(romName, '.');
   if (!dot || dot == romName || pd_stem_shared_named(romPath, romName))
     return;
@@ -98,6 +189,9 @@ static inline void pd_save_path_named(const char *dir, const char *romPath, cons
   int n = snprintf(base, sizeof base, "%s/%.*s.sav", dir, (int)(dot - romName), romName);
   if (n < 0 || (size_t)n >= sizeof base || (size_t)n >= size)
     return; // too long to name: keep <romName>.sav
+#ifdef PD_SWITCH
+  pd_rename_recover(base);
+#endif
   struct stat whole, plain;
   bool haveWhole = !stat(out, &whole), havePlain = !stat(base, &plain);
   if (haveWhole && (!havePlain || whole.st_mtime > plain.st_mtime))

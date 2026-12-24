@@ -5,6 +5,7 @@
 
 #include "pd_dex.h"
 #include "pd_gb.h"
+#include "pd_modern_emerald.h"
 #include "pd_romart.h"
 #include "pd_tables.h"
 
@@ -292,7 +293,7 @@ bool pd_decode_party_mon_c(const uint8_t* raw, const struct pd_party_layout* l, 
     int species = u16(growth) & speciesMask & (sum == stored && stored != 0 ? 0xFFFF : l->plainSpeciesMask);
     if (species == 0 || species > 4000) return false;
     m->species = (uint16_t) species;
-    m->heldItem = u16(growth + 2) & (sum == stored && stored != 0 ? 0xFFFF : l->plainItemMask);
+    m->heldItem = u16(growth + 2) & (sum == stored && stored != 0 ? (cfg && cfg->heldItemMask ? (unsigned) cfg->heldItemMask : 0xFFFFu) : l->plainItemMask);
     m->hasHeldItem = true;
     if (l->hasStats) {
         int nature = l->monomythKey ? PD_MONOMYTH_NATURE_BASE + monomyth_nature(personality) : (int) (personality % 25);
@@ -300,6 +301,7 @@ bool pd_decode_party_mon_c(const uint8_t* raw, const struct pd_party_layout* l, 
             int n = nature ^ (raw[0x12] >> 3);
             if (n < 25) nature = n;
         }
+        if (l->natureInSheen && evs[11] >= 1 && evs[11] < 25) nature = evs[11];
         for (int i = 0; i < 6; i++) {
             m->stats.ivs[i] = (ivWord >> (5 * i)) & 31;
             m->stats.evs[i] = evs[i];
@@ -340,7 +342,16 @@ bool pd_decode_party_mon_c(const uint8_t* raw, const struct pd_party_layout* l, 
     // The flags byte (isBadEgg, hasSpecies, isEgg): an egg shows as SPECIES_EGG, like the party menu.
     m->egg = l->eggInIvWord ? (ivWord >> 30) & 1 : (raw[l->flags] & l->eggMask) != 0;
     if (m->egg) m->species = PD_SPECIES_EGG;
-    decode_name(raw + l->nicknameOff, l->nicknameLen, m->nickname, sizeof(m->nickname));
+    if (cfg && cfg->longNicknames && sum == stored && stored != 0) {
+        // Expansion 1.17's 12-letter nicknames: the last two letters in the growth substruct's spare bits (Gen3Mon.kt's
+        // nicknameTail: experience's top byte, and the byte above the friendship word's low 22 bits).
+        uint8_t name[12];
+        memcpy(name, raw + l->nicknameOff, 10);
+        name[10] = (uint8_t) (u32(growth + 4) >> 21);
+        name[11] = (uint8_t) (u32(growth + 8) >> 22);
+        decode_name(name, sizeof name, m->nickname, sizeof(m->nickname));
+    } else
+        decode_name(raw + l->nicknameOff, l->nicknameLen, m->nickname, sizeof(m->nickname));
     m->gender = gender_of(cfg, m, personality);
     m->shiny = mon_shiny(raw, l);
     return true;
@@ -352,6 +363,12 @@ bool pd_decode_party_mon_for(const struct pd_config* cfg, const uint8_t* raw, st
 }
 
 static int battleShinyBelow; // the app's pidShiny, for the pd_snapshot_read in progress
+
+static bool plausible_ivs(const uint8_t* ivs) {
+    for (int i = 0; i < 6; i++)
+        if (ivs[i] > 31) return false;
+    return true;
+}
 
 static void decode_battle_mon(const uint8_t* raw, const struct pd_battle_layout* l, struct pd_battle_mon* b) {
     memset(b, 0, sizeof(*b));
@@ -479,6 +496,24 @@ enum pd_battle_state pd_battle_state_read(const struct pd_config* cfg, pd_read_f
     return PD_BATTLE_BUSY;
 }
 
+bool pd_party_fits(const struct pd_config* cfg, pd_read_fn read, void* ctx) {
+    if (!cfg || cfg->gb || !cfg->playerParty || !cfg->playerPartyCount) return false;
+    uint8_t count = 0;
+    if (!read(ctx, cfg->playerPartyCount, &count, 1) || count < 1 || count > PD_PARTY_SIZE) return false;
+    const struct pd_party_layout* lay = cfg->partyLayout ? cfg->partyLayout : &pd_party_layout_vanilla;
+    if (lay->size > MON_SIZE_MAX) return false;
+    uint8_t raw[PD_PARTY_SIZE * MON_SIZE_MAX];
+    if (!read(ctx, cfg->playerParty, raw, (size_t) count * lay->size)) return false;
+    for (int i = 0; i < count; i++) {
+        struct pd_mon m;
+        if (!pd_decode_party_mon_c(raw + i * lay->size, lay, cfg, &m)) return false;
+        if (m.egg || m.species == PD_SPECIES_EGG) continue;
+        if (m.species < 1 || m.species > 4095) return false; // above every species id the configs know (BestEffort.MAX_SPECIES)
+        if (lay->hasStats && (m.level < 1 || m.level > 100 || m.maxHp < 1 || m.maxHp > 999 || m.hp > m.maxHp)) return false;
+    }
+    return true;
+}
+
 void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn read, void* ctx) {
     memset(s, 0, sizeof(*s));
     s->cfg = g->cfg;
@@ -497,6 +532,12 @@ void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn
         return;
     }
     s->valid = true;
+    if (cfg->modernTypeList) { // Modern Emerald: its types, chart and shiny odds are the save's choices
+        uint32_t m1 = 0, m2 = 0;
+        save_block(cfg, read, ctx, cfg->saveBlock1Ptr, &m1);
+        save_block(cfg, read, ctx, cfg->saveBlock2Ptr, &m2);
+        gameShinyBelow = battleShinyBelow = pd_modern_emerald_read(g, m1, m2, read, ctx);
+    }
     read_u32(read, ctx, cfg->gMain + (cfg->frameCounterOff ? cfg->frameCounterOff : 0x24), &s->frame);
 
     // --- party ---
@@ -536,7 +577,18 @@ void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn
                 if (p == PD_POS_OPPONENT_LEFT) foeBattler = b;
             }
         }
-        if (s->isTrainer && cfg->enemyParty) read_foes(s, cfg, read, ctx, foeBattler);
+        if (s->isTrainer && cfg->enemyParty) {
+            read_foes(s, cfg, read, ctx, foeBattler);
+        } else if (cfg->enemyParty && !s->isTrainer) {
+            // A wild battle's one foe is gEnemyParty[0]; its party record carries the IVs the battler does not.
+            uint8_t wildRaw[MON_SIZE_MAX];
+            struct pd_mon wild;
+            if (read(ctx, cfg->enemyParty, wildRaw, lay->size) && pd_decode_party_mon_c(wildRaw, lay, cfg, &wild) &&
+                wild.stats.hasIvs && plausible_ivs(wild.stats.ivs)) {
+                for (int i = 0; i < 6; i++) s->battlers[PD_POS_OPPONENT_LEFT].ivs[i] = wild.stats.ivs[i];
+                s->battlers[PD_POS_OPPONENT_LEFT].hasIvs = true;
+            }
+        }
     }
 
     // --- location ---
@@ -547,7 +599,7 @@ void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn
     // --- money: SaveBlock1.money XOR SaveBlock2.encryptionKey ---
     uint32_t sb1 = 0, sb2 = 0, money = 0, key = 0;
     bool haveKey = save_block(cfg, read, ctx, cfg->saveBlock2Ptr, &sb2) && save_key(cfg, read, ctx, sb2, &key);
-    if (haveKey && save_block(cfg, read, ctx, cfg->saveBlock1Ptr, &sb1) &&
+    if (haveKey && save_block(cfg, read, ctx, cfg->saveBlock1Ptr, &sb1) && !cfg->moneyUnknown &&
         read_u32(read, ctx, sb1 + cfg->moneyOff, &money)) {
         uint32_t v = money ^ key;
         if (v <= (cfg->maxMoney ? cfg->maxMoney : MAX_MONEY)) s->money = (long) v;
@@ -556,21 +608,33 @@ void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn
     // --- bag: quantities XOR the key's low half (readNativeBag); Quetzal's / Elite Redux's bags of their own ---
     if (in_ram(sb1) && cfg->itemFlagsOff) read_item_flags(s, cfg, read, ctx, sb1);
     if (in_ram(sb1) && in_ram(sb2) && cfg->bag3Off) read_bag3(s, cfg, read, ctx, sb1, sb2);
-    uint8_t pockets[PD_BAG_POCKETS_MAX * 8];
+    const struct pd_packed_bag* packed = cfg->packedBag;
+    const int stride = packed ? packed->stride : cfg->bagStride == 12 ? 12 : 8;
+    uint8_t pockets[PD_BAG_POCKETS_MAX * 12];
     int nPockets = cfg->bagCount > PD_BAG_POCKETS_MAX ? PD_BAG_POCKETS_MAX : cfg->bagCount;
-    if (haveKey && nPockets > 0 && read(ctx, cfg->bagPockets, pockets, (size_t) nPockets * 8)) {
+    if (haveKey && nPockets > 0 && read(ctx, cfg->bagPockets, pockets, (size_t) (nPockets * stride))) {
         s->bagOk = true;
         for (int p = 0; p < nPockets; p++) {
-            uint32_t slots = u32(pockets + p * 8);
-            int capacity = pockets[p * 8 + 4];
+            uint32_t slots = u32(pockets + p * stride);
+            int capacity = packed ? u16(pockets + p * stride + 4) : stride == 8 ? pockets[p * 8 + 4] : u16(pockets + p * 12 + 8) & 0x3FF;
             if (!in_ram(slots) || capacity == 0) continue;
+            if (packed && p == packed->flagPocket) { // a bit per machine, no counts
+                uint8_t bits[PD_POCKET_SLOTS / 8];
+                int n = capacity < packed->flagCount ? capacity : packed->flagCount;
+                if (n > PD_POCKET_SLOTS) n = PD_POCKET_SLOTS;
+                if (!read(ctx, slots, bits, (size_t) (n + 7) / 8)) continue;
+                struct pd_pocket_items* tms = &s->bag[cfg->bagOrder[p]];
+                for (int i = 0; i < n && tms->count < PD_POCKET_SLOTS; i++)
+                    if (bits[i / 8] >> (i % 8) & 1) tms->items[tms->count++] = (struct pd_item){ packed->flagItems[i], 1 };
+                continue;
+            }
             if (capacity > PD_POCKET_SLOTS) capacity = PD_POCKET_SLOTS;
             uint8_t items[PD_POCKET_SLOTS * 4];
             if (!read(ctx, slots, items, (size_t) capacity * 4)) continue;
             struct pd_pocket_items* out = &s->bag[cfg->bagOrder[p]];
             for (int i = 0; i < capacity && out->count < PD_POCKET_SLOTS; i++) {
                 uint16_t id = u16(items + i * 4);
-                if (!id) continue;
+                if (!id || (packed && (id >= packed->itemPocketCount || packed->itemPockets[id] != cfg->bagOrder[p]))) continue;
                 out->items[out->count].id = id;
                 out->items[out->count].quantity = (uint16_t) (u16(items + i * 4 + 2) ^ (key & 0xFFFF));
                 out->count++;
@@ -581,6 +645,7 @@ void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn
     bool saveOk = haveKey && in_ram(sb1);
     s->gender = -1;
     if (saveOk) read_save_fields(s, g, read, ctx, sb1, sb2);
+    if (cfg->altMapSecFirst && s->posOk && s->mapGroup >= cfg->altMapSecFirst && s->mapGroup <= cfg->altMapSecLast) s->mapsec += 0x100;
 
     // --- the map: gMapHeader's layout size and type ---
     uint32_t layout = 0, w = 0, h = 0;
@@ -650,7 +715,7 @@ static void read_save_fields(struct pd_snapshot* s, const struct pd_game* g, pd_
                              uint32_t sb1, uint32_t sb2) {
     const struct pd_config* cfg = g->cfg;
     uint8_t pos[6];
-    if (read(ctx, sb1, pos, sizeof(pos))) {
+    if (read(ctx, sb1 + cfg->saveBlock1PosOff, pos, sizeof(pos))) { // (a few games keep something before it)
         s->posOk = true;
         s->x = u16(pos);
         s->y = u16(pos + 2);
@@ -658,7 +723,7 @@ static void read_save_fields(struct pd_snapshot* s, const struct pd_game* g, pd_
         s->mapNum = pos[5];
     }
     uint8_t gender = 0xFF;
-    if (read(ctx, sb2 + SAVEBLOCK2_GENDER_OFF, &gender, 1)) s->gender = gender <= 1 ? gender : -1;
+    if (read(ctx, sb2 + (cfg->playerGenderOff ? cfg->playerGenderOff : SAVEBLOCK2_GENDER_OFF), &gender, 1)) s->gender = gender <= 1 ? gender : -1;
 
     // The seen / caught bit arrays (the app's readPokedexState): where there are anti-cheat copies of
     // seen, a bit only counts if every copy agrees, and caught needs seen too. Kept by national number.
@@ -790,6 +855,8 @@ static const char* item_entry(const char* const* t, int n, int item) {
 }
 
 const char* pd_item_name(const struct pd_game* g, int item) {
+    const char* own = !g->cfg && pd_own_types && pd_own_types->itemName ? pd_own_types->itemName(item) : NULL;
+    if (own && *own) return own;
     if (g->cfg && g->cfg->text && g->cfg->text->items) return item_entry(g->cfg->text->items, g->cfg->text->itemsCount, item);
     if (g->kind == PD_GAME_EMERALD) return item_entry(pd_item_names_emerald, pd_item_names_emerald_count, item);
     return item_entry(pd_item_names_firered, pd_item_names_firered_count, item);
@@ -965,5 +1032,9 @@ static void read_foes(struct pd_snapshot* s, const struct pd_config* cfg, pd_rea
         read(ctx, bs + cfg->monToSwitchIntoOff + (uint32_t) foeBattler, &next, 1) && next < s->foeCount &&
         next != s->foeActive && s->foes[next].hp > 0 && s->foes[s->foeActive].hp == 0) {
         s->foeNext = next;
+    }
+    if (s->foeActive >= 0 && s->foes[s->foeActive].stats.hasIvs && plausible_ivs(s->foes[s->foeActive].stats.ivs)) {
+        for (int i = 0; i < 6; i++) s->battlers[PD_POS_OPPONENT_LEFT].ivs[i] = s->foes[s->foeActive].stats.ivs[i];
+        s->battlers[PD_POS_OPPONENT_LEFT].hasIvs = true;
     }
 }

@@ -18,13 +18,17 @@ export MON_ICONS
 .DEFAULT_GOAL := help
 
 .PHONY: help docs-shots docs-check submodules apk install run test clean shots preview menu-shots capture-image \
-        check gamedata stress test-roms test-quick version bump release-apk symbols release release-local \
+        check gamedata stress test-roms test-quick version bump release-apk symbols release release-local switch vita device-check \
         rom-support rom-identify rom-checklist
 
 # versionName / versionCode, read from app/build.gradle.kts.
 VERSION      := $(shell sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
 VERSION_CODE := $(shell sed -n 's/^ *versionCode = \([0-9]*\)/\1/p' app/build.gradle.kts)
 RELEASE_APK  := dist/PokeDaisy-$(VERSION).apk
+# devkitPro's devkitA64, by digest: the image .gitlab-ci.yml's switch job builds the .nro in.
+SWITCH_IMAGE := devkitpro/devkita64@sha256:1fc388c3a0d34bd2045a6dadcb1020e069d5f876a187fd705de14b4440c00282
+# `make release SWITCH=0`: the tag's pipeline leaves the Switch's .nro out of the release.
+SWITCH       ?= 1
 ROM_AGENT_VENV := $(HOME)/.cache/pokedaisy-rom-agent/venv
 
 help: ## Show this help
@@ -34,8 +38,8 @@ help: ## Show this help
 
 ##@ App
 
-submodules: ## Fetch the mGBA, rcheevos and melonDS submodules, and BananaDS's two (first build only)
-	git submodule update --init third_party/mgba third_party/rcheevos third_party/melonds
+submodules: ## Fetch the mGBA, rcheevos, melonDS and zstd submodules, and BananaDS's two (first build only)
+	git submodule update --init third_party/mgba third_party/rcheevos third_party/melonds third_party/zstd
 	git submodule update --init third_party/bananads third_party/melonds-bananads
 
 apk: ## Build the debug APK
@@ -57,31 +61,48 @@ run-dev: install-dev ## Build + install + launch the dev app's library screen
 gamedata: ## Regenerate the per-game code from gamedata/ (NativeConfigsGen.kt, the DS ports' tables; see gamedata/README.md)
 	python3 scripts/gen_gamedata.py
 	python3 scripts/gen_nds_ports.py
+	python3 scripts/gen_boundless.py
 	python3 scripts/gen_area_maps.py
 
 # Unfiltered runs cover all three modules; focused filters discover their owning modules.
 MODULE ?= $(if $(strip $(T)),$(shell python3 scripts/test_module.py '$(T)'))
 UNIT_TESTS = $(if $(strip $(T)),$(foreach m,$(MODULE),:$(m):testDebugUnitTest --tests '$(T)'),:app:testDebugUnitTest :shared:testDebugUnitTest :shared-ui:testDebugUnitTest)
 
-test-quick: gen-check ## Everyday unit tests: no Paparazzi renders or BestEffortTest, forks in parallel (MODULE=shared T='*FooTest' to pick)
+# Named tests (T=) go straight to Gradle: gen-check's ~10 s belong to the whole suite, run once at a merge.
+test-quick: $(if $(strip $(T)),,gen-check) ## Quick unit tests, whole at a merge: no Paparazzi or BestEffortTest (T='*FooTest' to pick, MODULE=shared)
 	./gradlew $(UNIT_TESTS) -Pquick
 
 # Generated files that went stale where nothing local looked: 1.6.2-beta.2's 3DS translation table and experience
 # stamp showed only on main's Linux run, an extra commit and CI wait each on release day. A second or two; CI's
 # "Generated files" job runs it on every PR. gen_gamedata.py (~20 s) stays in `check` and CI's unit test job.
 gen-check: ## The generators' --check, all but gen_gamedata.py (fast; test-quick and CI run it)
+	@test $$(wc -c < CLAUDE.md) -le 30000 || { echo "CLAUDE.md is over 30 KB: every session loads it, so move notes to docs/notes/"; exit 1; }
+	python3 scripts/desktop_version.py --check
 	python3 scripts/gen_nds_ports.py --check
+	python3 scripts/gen_boundless.py --check
+	python3 scripts/gen_dp_pc_script.py --check
+	python3 scripts/kits_catalog.py --check
+	python3 scripts/test_kit_update.py
+	python3 scripts/gen_support.py --check
+	python3 scripts/test_gen_support.py
+	python3 scripts/test_support_changes.py
 	python3 scripts/gen_area_maps.py --check
 	python3 scripts/gen_invented_art.py --check
+	python3 scripts/gen_nunito_medium.py --check
+	python3 3ds/tools/gen_area_maps.py --check
 	python3 3ds/tools/gen_tr.py --check
 	python3 3ds/tools/gen_stats.py --check
 	python3 3ds/tools/gen_experience.py --check
 	python3 3ds/tools/gen_save_tables.py --check
+	python3 3ds/tools/gen_engine_sites.py --check
 	python3 libretro/gen_flight.py --check
 	python3 linux/dsperate/gen_data.py --check
+	python3 linux/n3ds/gen_icon_tables.py --check
 	python3 scripts/check_melonds_patch.py
 	python3 scripts/check_azahar_patch.py
 	python3 scripts/check_dolphin_patch.py
+	python3 scripts/check_vita_copies.py
+	python3 vita/tools/gen_flight_ports.py --check
 
 test: ## All JVM unit tests, Paparazzi renders included (CLAUDE.md: agents ask first)
 	./gradlew $(UNIT_TESTS)
@@ -97,7 +118,7 @@ check: ## Everything a PR must pass: unit tests, translations, game data, ui-pre
 	python3 scripts/gen_gamedata.py --check
 	$(MAKE) --no-print-directory gen-check
 	@if python3 -c 'import PIL' 2>/dev/null; then python3 scripts/gen_small_font.py --check; else echo "gen_small_font.py --check skipped: this python3 has no Pillow (pip install pillow)"; fi
-	$(MAKE) -C 3ds test-configs-gen
+	$(MAKE) -C 3ds test-configs-gen test-blocked
 	./gradlew $(UNIT_TESTS) :app:assembleDebug :shared:compileKotlinIosArm64
 	./gradlew -p ui-preview stress
 	./gradlew -p ui-preview docsSearchCheck
@@ -124,11 +145,12 @@ test-roms: ## Unit tests with real ROMs too: ROM_DIR=<folder of your own dumps> 
 version: ## Print the app's versionName / versionCode
 	@echo "$(VERSION) (code $(VERSION_CODE))"
 
-bump: ## Set versionName to V=<x.y.z> and versionCode + 1
+bump: ## Set versionName to V=<x.y.z> (the desktop builds' too) and versionCode + 1
 	@test -n "$(V)" || { echo "usage: make bump V=1.2.0"; exit 1; }
 	sed -i.bak -e 's/^\( *versionName = \)".*"/\1"$(V)"/' \
 	    -e 's/^\( *versionCode = \)[0-9]*/\1$(shell echo $$(($(VERSION_CODE) + 1)))/' app/build.gradle.kts
 	rm -f app/build.gradle.kts.bak
+	python3 scripts/desktop_version.py
 	@$(MAKE) --no-print-directory version
 
 release-apk: ## Signed release APK (arm64 + 32-bit ARM) -> dist/PokeDaisy-<version>.apk (needs keystore.properties)
@@ -139,19 +161,39 @@ release-apk: ## Signed release APK (arm64 + 32-bit ARM) -> dist/PokeDaisy-<versi
 	cp app/build/outputs/apk/release/app-release.apk $(RELEASE_APK)
 	@echo ">> $(RELEASE_APK)"
 
+device-check: ## The rc's device check on APK=<file> (default the benchmark build): SERIAL=<your device>, else a Google DDP device is rented (docs/RELEASING.md)
+	@APK="$${APK:-app/build/outputs/apk/benchmark/app-benchmark.apk}"; \
+	 test -f "$$APK" || { echo "no $$APK: ./gradlew :app:assembleBenchmark first, or APK=<file>"; exit 1; }; \
+	 python3 scripts/device_check.py smoke --apk "$$APK" $${SERIAL:+--serial $$SERIAL} $(ARGS)
+
 symbols: ## Upload the release build's native symbols to Crashlytics (after release-apk)
 	@test -f app/google-services.json || { echo "needs app/google-services.json"; exit 1; }
 	./gradlew :app:uploadCrashlyticsSymbolFileRelease
 
-release: ## Tag v<version> on an up-to-date main and push it: the tag's GitLab pipeline tests and builds it, PUBLISH puts it out
+switch: ## The Switch homebrew build -> build/switch/pokedaisy.nro, in devkitPro's image (Docker), with the legal rules' link check
+	git -c protocol.file.allow=always submodule update --init --recursive third_party/mgba third_party/zlib \
+	    third_party/melonds third_party/armgba third_party/dsperate-lr
+	@# At its own path, with the main checkout's .git beside it: a worktree's submodules point there by relative paths,
+	@# and the melonDS patch is applied with git.
+	g="$$(git rev-parse --path-format=absolute --git-common-dir)"; \
+	docker run --rm --platform linux/arm64 -v "$(CURDIR)":"$(CURDIR)" -v "$$g":"$$g" -w "$(CURDIR)" $(SWITCH_IMAGE) \
+	    sh -c 'git config --global --add safe.directory "*" && scripts/ci/switch.sh'
+
+vita: ## The PS Vita homebrew build -> build/vita/pokedaisy.vpk, with the pinned VitaSDK in an amd64 Ubuntu (Docker)
+	git -c protocol.file.allow=always submodule update --init third_party/mgba third_party/libvita2d
+	g="$$(git rev-parse --path-format=absolute --git-common-dir)"; \
+	docker run --rm --platform linux/amd64 -v "$(CURDIR)":"$(CURDIR)" -v "$$g":"$$g" -w "$(CURDIR)" ubuntu:24.04 \
+	    sh -c 'apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates cmake make git python3 curl bzip2 xz-utils unzip >/dev/null && git config --global --add safe.directory "*" && scripts/ci/vita.sh'
+
+release: ## Tag v<version> on an up-to-date main and push it: the tag's GitLab pipeline tests and builds it, PUBLISH puts it out (SWITCH=0: no Switch .nro)
 	@test "$$(git rev-parse --abbrev-ref HEAD)" = main || { echo "release from main"; exit 1; }
 	@test -z "$$(git status --porcelain)" || { echo "the working tree isn't clean"; exit 1; }
 	git fetch origin main --tags
 	@test "$$(git rev-parse HEAD)" = "$$(git rev-parse origin/main)" || { echo "main isn't the same as origin/main"; exit 1; }
 	@! git rev-parse -q --verify "refs/tags/v$(VERSION)" >/dev/null || { echo "v$(VERSION) is already tagged: make bump V=... first"; exit 1; }
 	git tag -a "v$(VERSION)" -m "PokeDaisy $(VERSION)"
-	git push origin "v$(VERSION)"
-	@echo ">> pushed v$(VERSION): follow its pipeline on GitLab (Build > Pipelines); when it's green, check the stage-files job's artifacts and run PUBLISH"
+	git push $(if $(filter 0 no false off,$(SWITCH)),-o ci.variable="SHIP_SWITCH=false") origin "v$(VERSION)"
+	@echo ">> pushed v$(VERSION)$(if $(filter 0 no false off,$(SWITCH)), without the Switch build): follow its pipeline on GitLab (Build > Pipelines); when it's green, check the stage-files job's artifacts and run PUBLISH"
 
 release-local: release-apk symbols ## (GitHub, suspended) Without CI: build, upload symbols, tag and put up a draft release with the gh CLI
 	@command -v gh >/dev/null || { echo "needs the GitHub CLI (gh)"; exit 1; }

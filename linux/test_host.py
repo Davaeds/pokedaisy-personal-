@@ -29,7 +29,9 @@ def png_pixels(path):
         rows.append(bytes(line));prev=line
     return w,h,bpp,rows
 
-env=dict(os.environ,POCKET_CORE_DIR=str(cores),SDL_AUDIODRIVER='dummy')
+# POCKET_NO_SEASONAL / POCKET_NO_SETUP: a seasonal theme's window (December's, say) or a new install's first-time setup
+# would take the game list's scripted keys.
+env=dict(os.environ,POCKET_CORE_DIR=str(cores),SDL_AUDIODRIVER='dummy',POCKET_NO_SEASONAL='1',POCKET_NO_SETUP='1')
 env.setdefault('SDL_VIDEODRIVER','dummy');env.setdefault('SDL_RENDER_DRIVER','software')
 def run(data,*args):
     r=subprocess.run([str(binary),'--data',str(data),*args],env=env,capture_output=True,text=True,timeout=60)
@@ -46,6 +48,10 @@ with tempfile.TemporaryDirectory(prefix='pd-host-') as d:
     # Run again: the save is backed up first.
     run(d,str(d/'roms/diagnostic.gb'),'--frames','10')
     backups=list((d/'saves/pokedaisy-backups').glob('diagnostic.gb.backup-*.sav'));assert len(backups)==1,backups
+    # Hotkeys start with no modifier (FAST FORWARD is R2 alone); the checks below hold SELECT for them, so pick it.
+    ini=(d/'host.ini').read_text() if (d/'host.ini').exists() else ''
+    assert 'hk_modifier=select' not in ini,ini
+    (d/'host.ini').write_text(ini.replace('hk_modifier=off\n','')+'hk_modifier=select\nhk_modifier_set=1\n')
     # A save named after the ROM without its extension (another emulator's: pokeblack2.nds -> pokeblack2.sav) is used as it is,
     # for a ROM no other ROM beside it shares the name of.
     shutil.copy(diag/'diagnostic.gb',d/'roms'/'solo.gb')
@@ -135,14 +141,29 @@ with tempfile.TemporaryDirectory(prefix='pd-host-') as d:
     w,h,bpp,rows=png_pixels(d/'gba.png')
     row=rows[h//2];seen={tuple(row[i:i+3]) for i in range(0,w*bpp,bpp)}
     assert any(r>120 and g>120 and b>120 for r,g,b in seen) and any(r>120 and g>120 and b<60 for r,g,b in seen),(seen,log[-500:])
+    # EXPAND under the status bar: the game's 240x160 whole, at a whole scale, in the room the bar leaves. Sized for the
+    # whole window, its last rows were past the bottom edge (a Steam Deck's 1280x800, a Switch's 1280x720).
+    bar=d/'bar';(bar/'saves/pokedaisy').mkdir(parents=True);(bar/'saves/pokedaisy/settings.ini').write_text('aspect=1\n')
+    window=env.get('POCKET_WINDOW')
+    for size in ('1280x800','1280x720'):
+        env['POCKET_WINDOW']=size
+        run(bar,str(d/'roms/diagnostic.gba'),'--frames','120','--shot',str(bar/'bar.png'))
+        w,h,bpp,rows=png_pixels(bar/'bar.png');assert f'{w}x{h}'==size,(w,h,size)
+        lit=[y for y in range(64,h) if max(rows[y][(w//2)*bpp:(w//2)*bpp+3])>40]
+        assert len(lit)==640 and lit[-1]<h-1,(size,len(lit),lit[:1],lit[-1:])
+        assert max(rows[8][(w//2)*bpp:(w//2)*bpp+3])>200,'no status bar over the game'
+    if window is None:del env['POCKET_WINDOW']
+    else:env['POCKET_WINDOW']=window
     # DS maps the ROM from its path, so it also works above the host's 64 MiB buffer limit.
     with (d/'roms/diagnostic.nds').open('r+b') as nds:nds.truncate(65 << 20)
     # Select DS from the sorted list, save a state through the host menu, and return (QUIT asks: CANCEL, then QUIT). In a
     # DATA folder of its own: the library writes the cores' settings (EXPAND) on its first start, which the runs here
     # mustn't get. Its list view (library.txt), not the grid, whose columns follow the window: the three games are its
-    # rows, sorted by file name, so two DOWNs reach the DS one.
-    lib=d/'library';(lib/'roms').mkdir(parents=True)
-    for rom in ('diagnostic.gb','diagnostic.gba','diagnostic.nds'):os.link(d/'roms'/rom,lib/'roms'/rom)
+    # rows, sorted by file name, so two DOWNs reach the DS one. The DS game sits in a folder of its own (roms/nds), which
+    # the list must open (a Switch report on 1.7.1-beta.1: DS games kept in such a folder were never listed).
+    lib=d/'library';(lib/'roms'/'nds').mkdir(parents=True)
+    for rom in ('diagnostic.gb','diagnostic.gba'):os.link(d/'roms'/rom,lib/'roms'/rom)
+    os.link(d/'roms'/'diagnostic.nds',lib/'roms'/'nds'/'diagnostic.nds')
     (lib/'library.txt').write_text('view=0\nsort=0\ngrid=0\n')
     env['POCKET_KEYS']='10:down,20:down,40:a,70:menu,80:down,90:a,100:menu,110:up,120:a,130:down,140:a'
     run(lib,'--frames','65')
@@ -173,6 +194,30 @@ with tempfile.TemporaryDirectory(prefix='pd-host-') as d:
         # The host can overlay a rewind-disabled notice. The DS game remains on its top screen.
         r,g,b=chord_rows[3*h//8][(w//2)*bpp:(w//2)*bpp+3]
         assert r<60 and g>100 and b<60,chord
+    # A package can carry a second DS core beside the default one (the handheld's melonDS with real EXPAND): DS CORE in
+    # the menu picks it, the choice stays in host.ini for the next start, and each core's save states are its own file.
+    melon=cores/'pokedaisy_ds_melonds_libretro.so'
+    shutil.copy(cores/'pokedaisy_ds_libretro.so',melon)
+    if (d/'states').is_dir():
+        for ss in (d/'states').glob('diagnostic.nds*.ss'):ss.unlink()
+    # The DS core has the host's rows in its SETTINGS (PD_ENV_FRONT_ROWS), so its menu is the short one: RESUME, SAVE
+    # STATE, LOAD STATE, SETTINGS, CONTROLLER, then DS CORE: A opens its pick-list, one DOWN picks MELONDS and A applies it.
+    env['POCKET_KEYS']='20:menu,'+','.join(f'{30+10*i}:down' for i in range(5))+',90:a,100:down,110:a'
+    run(d,str(d/'roms/diagnostic.nds'),'--frames','130')
+    del env['POCKET_KEYS']
+    assert 'ds_core=melon' in (d/'host.ini').read_text(),(d/'host.ini').read_text()
+    env['POCKET_KEYS']='20:menu,30:down,40:a'
+    run(d,str(d/'roms/diagnostic.nds'),'--frames','60')
+    del env['POCKET_KEYS']
+    assert (d/'states/diagnostic.nds.melon.ss').exists(),'the second core did not run (or kept the plain state name)'
+    # A second DS core this firmware can't load (a melonDS built for a newer system library): the game still opens, on the
+    # default core and its own states.
+    melon.write_bytes(b'not a library')
+    env['POCKET_KEYS']='20:menu,30:down,40:a'
+    run(d,str(d/'roms/diagnostic.nds'),'--frames','60')
+    del env['POCKET_KEYS']
+    assert (d/'states/diagnostic.nds.ss').exists(),'the game did not fall back to the default DS core'
+    melon.unlink()
     # The host menu (Escape) with the keys scripted: DOWN to SAVE STATE, A writes the state file.
     env['POCKET_KEYS']='20:menu,30:down,40:a'
     run(d,str(d/'roms/diagnostic.gb'),'--frames','80')
@@ -185,6 +230,14 @@ with tempfile.TemporaryDirectory(prefix='pd-host-') as d:
     run(d,str(d/'roms/diagnostic.gb'),'--frames','150')
     del env['POCKET_KEYS']
     assert 'swap_ab=1' in (d/'host.ini').read_text(),(d/'host.ini').read_text()
+    # CLOSE GAME at the end of the companion's SETTINGS: the D-pad reaches it past the last row, and CLOSE (left of CANCEL)
+    # ends the game long before its frames are up, so no picture of the last one is written.
+    for pick,closes in (('left',True),('right',False)):
+        shot=d/'closed.png';shot.unlink(missing_ok=True)
+        env['POCKET_KEYS']=f'20:menu,30:down,40:down,50:down,60:a,80:down:400,500:up,510:a,520:{pick},530:a'
+        run(d,str(d/'roms/diagnostic.gb'),'--frames','900','--shot',str(shot))
+        assert shot.exists() != closes,(pick,'CLOSE GAME left the game open' if closes else 'CANCEL closed the game')
+    del env['POCKET_KEYS']
     # F11 toggles fullscreen: the setting flips, and F11 again puts it back. Only on a desktop's display: the host takes
     # F11 for a window (x11, wayland, windows, cocoa), never on SDL's dummy driver, which CI runs on. (A run started
     # fullscreen by POCKET_FULLSCREEN or gamescope goes the other way first.)

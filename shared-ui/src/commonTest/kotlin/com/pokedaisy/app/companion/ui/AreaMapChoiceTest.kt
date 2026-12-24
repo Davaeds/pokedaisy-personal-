@@ -14,8 +14,32 @@ class AreaMapChoiceTest {
     private val town = AreaMap.Area(id(5), 5, listOf(AreaMap.Floor(id(5), 20, 18, null, "", 10, 9)), outdoor = true)
     private val route = AreaMap.Area(id(6), 6, listOf(AreaMap.Floor(id(6), 20, 36, null, "", 10, 9)), outdoor = true)
 
-    @BeforeTest fun clean() { AreaMapChoice.reset(); AreaMapChoice.load(MapOpensOn.AUTO) }
-    @AfterTest fun done() { AreaMapChoice.reset(); AreaMapChoice.load(MapOpensOn.AUTO) }
+    @BeforeTest fun clean() { AreaMapChoice.reset(); AreaMapChoice.load(MapOpensOn.AUTO); AreaMapChoice.loadItems(false); AreaMapChoice.onItemsChange = null }
+    @AfterTest fun done() { AreaMapChoice.reset(); AreaMapChoice.load(MapOpensOn.AUTO); AreaMapChoice.loadItems(false); AreaMapChoice.onItemsChange = null }
+
+    @Test fun mapItemsIsOffUntilSetAndOnlySetKeepsIt() {
+        assertFalse(AreaMapChoice.items)
+        val kept = mutableListOf<Boolean>()
+        AreaMapChoice.onItemsChange = { kept += it }
+        AreaMapChoice.loadItems(true)
+        assertTrue(AreaMapChoice.items)
+        assertTrue(kept.isEmpty())
+        AreaMapChoice.pickItems(false)
+        assertFalse(AreaMapChoice.items)
+        assertEquals(listOf(false), kept)
+        AreaMapChoice.pickItems(true)
+        assertEquals(listOf(false, true), kept)
+    }
+
+    /** A crash report from Unbound: fitted, a small map was already past a pinch's largest zoom (13.275 of 12). */
+    @Test fun aPinchOnASmallMapOnABigScreenDoesNothing() {
+        assertFalse(areaCanZoom(fit = 13.275f, gbaPx = 3f))
+        assertFalse(areaCanZoom(fit = 12f, gbaPx = 3f))
+        assertTrue(areaCanZoom(fit = 11.9f, gbaPx = 3f))
+        assertEquals(12f, areaPinch(wanted = 40f, fit = 11.9f, gbaPx = 3f))   // as far in as it goes
+        assertEquals(6f, areaPinch(wanted = 6f, fit = 2f, gbaPx = 3f))
+        assertNull(areaPinch(wanted = 1.5f, fit = 2f, gbaPx = 3f))             // pinched out: fitted again
+    }
 
     @Test fun autoFollowsEachPlace() {
         assertTrue(AreaMapChoice.showsArea(cave, id(1)))
@@ -50,5 +74,22 @@ class AreaMapChoiceTest {
         assertEquals(MapOpensOn.AREA, MapOpensOn.of(1))
         assertEquals(MapOpensOn.REGION, MapOpensOn.of(2))
         assertEquals(MapOpensOn.AUTO, MapOpensOn.of(9))
+    }
+
+    @Test fun aSmallRoomOpensOnItsAreaMapWhileAnItemIsLeft() {
+        // A house: one room of a screen (10 x 9).
+        val house = AreaMap.Area(id(7), 7, listOf(AreaMap.Floor(id(7), 10, 9, 1, "1F", 10, 9)))
+        assertFalse(AreaMapChoice.showsArea(house, id(7)))
+        assertTrue(AreaMapChoice.showsArea(house, id(7), itemsLeft = true))
+        // Outdoors the items change nothing: a town keeps the region map.
+        assertFalse(AreaMapChoice.showsArea(town, id(5), itemsLeft = true))
+        // A map outside the area (its floors not read yet) isn't opened on.
+        assertFalse(AreaMapChoice.showsArea(house, id(8), itemsLeft = true))
+        // REGION MAP, the setting or the player's pick, wins over the items.
+        AreaMapChoice.load(MapOpensOn.REGION)
+        assertFalse(AreaMapChoice.showsArea(house, id(7), itemsLeft = true))
+        AreaMapChoice.load(MapOpensOn.AUTO)
+        AreaMapChoice.showRegion(house)
+        assertFalse(AreaMapChoice.showsArea(house, id(7), itemsLeft = true))
     }
 }

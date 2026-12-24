@@ -110,6 +110,13 @@ kotlin = 'Boolean'
 type = 'bool'
 default = true
 
+# QUICK HATCH: the daycare's step counter is a u32 that hatches past 255 (pokeemerald-expansion's struct DayCare,
+# P_EGG_CYCLE_LENGTH GEN_3: Heart and Soul), not retail's byte that hatches at 255.
+[field.daycareCounterU32]
+kotlin = 'Boolean'
+type = 'bool'
+default = false
+
 # The Repels' item ids (REPEL, SUPER, MAX: [REPEL_ITEMS] in every Gen 3 game; SoulGold's own 114..116).
 [field.repelItems]
 kotlin = 'Set<Int>'
@@ -134,6 +141,33 @@ default = 'none'
 # Offset in struct ItemInfo of the expansion's packed byte (importance:2 | notConsumed:1 | pocket:5, Heart and Soul:
 # +0x1E); null = separate importance and pocket bytes at itemImportanceOff / itemPocketOff.
 [field.itemPackedPocketOff]
+kotlin = 'Int?'
+type = 'int'
+default = 'none'
+
+# A game kit's own game: the TM screen's calls (TmTeach.kt), FLASH's (Flash.kt) and TRADE EVOS' (TradeEvolution.kt);
+# null = the app's tables for the game it reads as. The built-in configs leave them out: theirs are picked by kind.
+[field.tm]
+kotlin = 'TmFns?'
+type = 'ref'
+record = 'gen3_tm'
+default = 'none'
+
+[field.flash]
+kotlin = 'FlashFns?'
+type = 'ref'
+record = 'gen3_flash'
+default = 'none'
+
+[field.tradeEvo]
+kotlin = 'TradeEvoFns?'
+type = 'ref'
+record = 'gen3_trade_evo'
+default = 'none'
+
+# struct Item's size where a build changed it off itemNameLen + 30, its fields up to fieldUseFunc where retail has them
+# (Epsilon Emerald's 36-byte records); null = the usual size.
+[field.itemStride]
 kotlin = 'Int?'
 type = 'int'
 default = 'none'

@@ -303,7 +303,7 @@ val FLIGHT_EMERALD: FlightFns by lazy {
         drawMetatileAt = 0x08089EA0L,
         // MB_NORMAL, TALL_GRASS, LONG_GRASS, DEEP_SAND, SHORT_GRASS, CAVE, NO_RUNNING, MOUNTAIN_TOP, PUDDLE, SAND, ASHGRASS,
         // FOOTPRINTS, HOT_SPRINGS
-        landOk = setOf(0x00, 0x02, 0x03, 0x06, 0x07, 0x08, 0x0A, 0x0C, 0x16, 0x21, 0x24, 0x25, 0x28),
+        landOk = setOf(0x00, 0x02, 0x03, 0x06, 0x07, 0x08, 0x0A, 0x0C, 0x16, 0x17, 0x21, 0x24, 0x25, 0x28),
         mapGroups = 0x08486578L,
         mapGroupSizes = listOf(57, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1),
         healLocations = 0x0859F53CL,
@@ -318,6 +318,19 @@ val FLIGHT_EMERALD: FlightFns by lazy {
         riderAnim = 22, // ANIM_GET_ON_OFF_POKEMON_WEST
         // EWRAM's last symbol (sRayScene) ends at 0x0203CF64; PARTY_ITEMS_EMERALD's scratch word sits at 0x0203FFF0.
         scratch = 0x0203FFC0L,
+        // Water (pret's pokeemerald symbols, CRCs off the retail ROM): SetPlayerAvatarTransitionFlags, FlagGet,
+        // PartyHasMonWithSurf, Overworld_ChangeMusicTo, Overworld_ChangeMusicToDefault. FLAG_BADGE05_GET, MUS_SURF; still water:
+        // MB_POND_WATER, INTERIOR_DEEP_WATER, DEEP_WATER, SOOTOPOLIS_DEEP_WATER, OCEAN_WATER (MetatileBehavior_IsSurfableFishableWater's
+        // but the currents).
+        setAvatarTransition = 0x0808B3CCL,
+        flagGet = 0x0809D790L,
+        surfBadgeFlag = 0x86B,
+        partyHasSurf = 0x0808BE00L,
+        musicChangeTo = 0x080858C4L,
+        musicDefault = 0x08085898L,
+        musSurf = 365,
+        waterOk = setOf(0x10, 0x11, 0x12, 0x14, 0x15),
+        surfCrcs = listOf(0x4EF10CFBL, 0xBCF97BF3L, 0xD04B906BL, 0xF29BED4EL, 0x354A572EL),
     )
 }
 
@@ -358,7 +371,7 @@ val FLIGHT_GLAZED: FlightFns by lazy {
         drawMetatileAt = 0x08089EA0L,
         // MB_NORMAL, TALL_GRASS, LONG_GRASS, DEEP_SAND, SHORT_GRASS, CAVE, NO_RUNNING, MOUNTAIN_TOP, PUDDLE, SAND, ASHGRASS,
         // FOOTPRINTS, HOT_SPRINGS
-        landOk = setOf(0x00, 0x02, 0x03, 0x06, 0x07, 0x08, 0x0A, 0x0C, 0x16, 0x21, 0x24, 0x25, 0x28),
+        landOk = setOf(0x00, 0x02, 0x03, 0x06, 0x07, 0x08, 0x0A, 0x0C, 0x16, 0x17, 0x21, 0x24, 0x25, 0x28),
         mapGroups = 0x08486578L,
         mapGroupSizes = listOf(57, 5, 5, 6, 9, 8, 9, 9, 8, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 110, 61, 89, 2, 1, 13, 1, 1, 3, 1),
         healLocations = 0x0859F53CL,
@@ -380,7 +393,18 @@ val FLIGHT_GLAZED: FlightFns by lazy {
 // heal locations too). A record of its own so flightAllowed can let it in by identity. Flown headless on retail's save
 // booted in it (free flight, two scenic routes with EXPAND matched every frame). Its classic FLY stays off (classicFly).
 val FLIGHT_EMERALD_KAIZO: FlightFns by lazy {
-    FLIGHT_EMERALD.copy()
+    FLIGHT_EMERALD.copy(
+        // FREE FLIGHT for Royal Sapphire v1.7: retail Sapphire rev 1 edited in place, every address the flight uses retail's (its
+        // map groups, bird template and code; its heal locations sit at retail's address with some Pokemon Center doors moved, and
+        // its map headers changed weather / music / a few types: all read from the ROM as it runs). A record of its own so
+        // flightAllowed can let it in by identity. Flown headless on the user's save.
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
+    )
+}
+
+val FLIGHT_ROYAL_SAPPHIRE: FlightFns by lazy {
+    FLIGHT_SAPPHIRE.copy()
 }
 
 // Emerald Legacy 1.1.4: pokeemerald rebuilt from its own source, so every address moved: FLIGHT_EMERALD's mapped into it by
@@ -422,15 +446,17 @@ val FLIGHT_EMERALD_LEGACY: FlightFns by lazy {
         riderGfx = 0x0808CE60L,
         spriteDummy = 0x08007445L,
         codeCrcs = listOf(0xB9FB85A7L, 0xB037C8AFL, 0x4585C55FL, 0xC22D4D5FL, 0xC1C72DBEL, 0x461CFB4CL, 0x5FFF32BFL, 0x5FFF32BFL, 0x44A073D8L, 0x4AD66684L, 0xF7A78E5CL, 0xBBFDA236L, 0x02CDF403L, 0xCA5315E7L),
+        // FREE FLIGHT on the pokeemerald-expansion hacks: Emerald's constants (the same movement actions, songs, metatile behaviours
+        // and rider animation in expansion 1.10 / 1.13), their own addresses mapped from a plain build of the expansion's tag
+        // (functions by code, masked, else by shape: MapGridGetCollisionAt / ElevationAt by the bits they return,
+        // GetPlayerAvatarGraphicsIdByStateId by its gPlayerAvatar + 7 read), RAM and tables through the literal pools; checked
+        // against their FLY records (the lock functions, gSaveBlock2Ptr, the field-lock byte). ObjectEvent.spriteId at +0x23.
+        // Emerald Imperium 1.3.1, from expansion 1.10.0.
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
-// FREE FLIGHT on the pokeemerald-expansion hacks: Emerald's constants (the same movement actions, songs, metatile behaviours
-// and rider animation in expansion 1.10 / 1.13), their own addresses mapped from a plain build of the expansion's tag
-// (functions by code, masked, else by shape: MapGridGetCollisionAt / ElevationAt by the bits they return,
-// GetPlayerAvatarGraphicsIdByStateId by its gPlayerAvatar + 7 read), RAM and tables through the literal pools; checked
-// against their FLY records (the lock functions, gSaveBlock2Ptr, the field-lock byte). ObjectEvent.spriteId at +0x23.
-// Emerald Imperium 1.3.1, from expansion 1.10.0.
 val FLIGHT_IMPERIUM: FlightFns by lazy {
     FLIGHT_EMERALD.copy(
         objectEvents = 0x0200A6C4L,
@@ -473,12 +499,14 @@ val FLIGHT_IMPERIUM: FlightFns by lazy {
         followerRemove = 0x08118DC4L,
         followerUpdate = 0x08118B48L,
         codeCrcs = listOf(0x4522C4C5L, 0xFAD9A57BL, 0x78B809B4L, 0xED199C78L, 0xC10D31ABL, 0x5386DEDAL, 0x6CDE81D7L, 0x400F293AL, 0x340A500AL, 0xADDEACACL, 0xB064262AL, 0x03666D93L, 0x4E0E4989L, 0x0DB7E95BL, 0xCAB1D13AL, 0x0E21B16DL, 0x108BFF1CL),
+        // Lazarus 2.0, from expansion 1.10.0 too: its own build of it (registers and order apart), so the lock functions come from
+        // FLY_LAZARUS's record, MapGridGetMetatileBehaviorAt as the function after MapGridGetMetatileIdAt that calls it first,
+        // CB2_Overworld off gMain on its field. No rider template found: the player's own sprite rides the bird (flSeatOnBird).
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
-// Lazarus 2.0, from expansion 1.10.0 too: its own build of it (registers and order apart), so the lock functions come from
-// FLY_LAZARUS's record, MapGridGetMetatileBehaviorAt as the function after MapGridGetMetatileIdAt that calls it first,
-// CB2_Overworld off gMain on its field. No rider template found: the player's own sprite rides the bird (flSeatOnBird).
 val FLIGHT_LAZARUS: FlightFns by lazy {
     FLIGHT_EMERALD.copy(
         objectEvents = 0x0200566CL,
@@ -521,11 +549,13 @@ val FLIGHT_LAZARUS: FlightFns by lazy {
         followerRemove = 0x08116964L,
         followerUpdate = 0x08116704L,
         codeCrcs = listOf(0x824C20A1L, 0x3DB7411FL, 0x78B809B4L, 0xED199C78L, 0xC10D31ABL, 0x18BD2406L, 0x2C6258ACL, 0xCBEF23E4L, 0x340A500AL, 0xC4390A7BL, 0xB064262AL, 0x0DB7E95BL, 0xB5045B1FL, 0xA08F73F4L, 0x8599F5EEL),
+        // FREE FLIGHT for Emerald Seaglass v3.0: Lazarus's record ported (masked code, callers, pool words), its field's callback2
+        // live; seated on the bird, its following Pokemon taken and brought back. Flown headless on its save from Littleroot.
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
-// FREE FLIGHT for Emerald Seaglass v3.0: Lazarus's record ported (masked code, callers, pool words), its field's callback2
-// live; seated on the bird, its following Pokemon taken and brought back. Flown headless on its save from Littleroot.
 val FLIGHT_SEAGLASS: FlightFns by lazy {
     FLIGHT_EMERALD.copy(
         objectEvents = 0x0200564CL,
@@ -568,11 +598,13 @@ val FLIGHT_SEAGLASS: FlightFns by lazy {
         followerRemove = 0x0810F3B8L,
         followerUpdate = 0x0810F20CL,
         codeCrcs = listOf(0xB89FF331L, 0x0764928FL, 0x78B809B4L, 0xED199C78L, 0xC10D31ABL, 0x5386DEDAL, 0x6CDE81D7L, 0x400F293AL, 0x340A500AL, 0x39CF2A5EL, 0xB064262AL, 0x0DB7E95BL, 0xCAB1D13AL, 0x0E21B16DL, 0xC97AC7C7L),
+        // FREE FLIGHT for Too Many Types 2 v1.5.2: mapped against pokeemerald-expansion 1.12.3's build (FieldItems.kt's
+        // FIELD_ITEMS_TMT2 says how); seated on the bird, no following Pokemon. Flown headless on its save from Lilycove.
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
-// FREE FLIGHT for Too Many Types 2 v1.5.2: mapped against pokeemerald-expansion 1.12.3's build (FieldItems.kt's
-// FIELD_ITEMS_TMT2 says how); seated on the bird, no following Pokemon. Flown headless on its save from Lilycove.
 val FLIGHT_TMT2: FlightFns by lazy {
     FLIGHT_EMERALD.copy(
         objectEvents = 0x020016ACL,
@@ -613,12 +645,14 @@ val FLIGHT_TMT2: FlightFns by lazy {
         noFly = emptyList(),
         objSpriteId = 0x23,
         codeCrcs = listOf(0xCC1230F1L, 0x42EC4B88L, 0x5533ED97L, 0x6436920EL, 0xC10D31ABL, 0xE671CC98L, 0x555D3BFEL, 0x2A8EC1F1L, 0x5CA746C4L, 0x2ACF7733L, 0x9A7F1FE6L, 0x4C242A41L, 0x0365E5A0L),
+        // FREE FLIGHT for R.O.W.E. v2.1.9.1: retail Emerald's record ported (its RAM checked against the ROM's symbol table); the
+        // sprite id at +0x23 (16-bit graphics ids); seated on the bird. Its CreateFlyBirdSprite loads the bird's palette first (by
+        // index 0x1A), so the loader runs before CreateSprite and the slot it gives is kept (birdPaletteTag bit 16).
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
-// FREE FLIGHT for R.O.W.E. v2.1.9.1: retail Emerald's record ported (its RAM checked against the ROM's symbol table); the
-// sprite id at +0x23 (16-bit graphics ids); seated on the bird. Its CreateFlyBirdSprite loads the bird's palette first (by
-// index 0x1A), so the loader runs before CreateSprite and the slot it gives is kept (birdPaletteTag bit 16).
 val FLIGHT_ROWE: FlightFns by lazy {
     FLIGHT_EMERALD.copy(
         objectEvents = 0x02037C2CL,
@@ -659,11 +693,13 @@ val FLIGHT_ROWE: FlightFns by lazy {
         noFly = emptyList(),
         objSpriteId = 0x23,
         codeCrcs = listOf(0xDD6560B2L, 0xD4A92DBAL, 0x4585C55FL, 0xC22D4D5FL, 0xC1C72DBEL, 0x461CFB4CL, 0x5FFF32BFL, 0x5FFF32BFL, 0x44A073D8L, 0x4C4FF396L, 0xF7A78E5CL, 0xCA5315E7L, 0x720F965EL),
+        // FREE FLIGHT for Super Mariomon v1.5.1 / v1.5.2: retail Emerald's record ported; seated on the bird, the bird's palette
+        // loaded first (index 0x1A, birdPaletteTag bit 16) like R.O.W.E.'s. Flown headless on its save.
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
-// FREE FLIGHT for Super Mariomon v1.5.1 / v1.5.2: retail Emerald's record ported; seated on the bird, the bird's palette
-// loaded first (index 0x1A, birdPaletteTag bit 16) like R.O.W.E.'s. Flown headless on its save.
 val FLIGHT_MARIOMON_V1_5: FlightFns by lazy {
     FLIGHT_EMERALD.copy(
         objectEvents = 0x02038DD4L,
@@ -704,6 +740,8 @@ val FLIGHT_MARIOMON_V1_5: FlightFns by lazy {
         noFly = emptyList(),
         objSpriteId = 0x0,
         codeCrcs = listOf(0xF387E86EL, 0xFA4BA566L, 0x4585C55FL, 0xC22D4D5FL, 0xC1C72DBEL, 0x461CFB4CL, 0x5FFF32BFL, 0x5FFF32BFL, 0x44A073D8L, 0xD90903A8L, 0xF7A78E5CL, 0xCA5315E7L, 0xB39D34E0L),
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
@@ -747,11 +785,13 @@ val FLIGHT_MARIOMON_V1_5_2: FlightFns by lazy {
         noFly = emptyList(),
         objSpriteId = 0x0,
         codeCrcs = listOf(0xF387E86EL, 0xFA4BA566L, 0x4585C55FL, 0xC22D4D5FL, 0xC1C72DBEL, 0x461CFB4CL, 0x5FFF32BFL, 0x5FFF32BFL, 0x44A073D8L, 0xF29C9C1DL, 0xF7A78E5CL, 0xCA5315E7L, 0xB39D34E0L),
+        // FREE FLIGHT for Quetzal Alpha 9.0 (English): retail Emerald's record ported; its SaveBlock1 position at +0x470; seated on
+        // the bird, its palette loaded first (index 0x1A). Flown headless on the Spanish save (Jagged Pass).
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
-// FREE FLIGHT for Quetzal Alpha 9.0 (English): retail Emerald's record ported; its SaveBlock1 position at +0x470; seated on
-// the bird, its palette loaded first (index 0x1A). Flown headless on the Spanish save (Jagged Pass).
 val FLIGHT_QUETZAL: FlightFns by lazy {
     FLIGHT_EMERALD.copy(
         objectEvents = 0x02038D10L,
@@ -793,10 +833,12 @@ val FLIGHT_QUETZAL: FlightFns by lazy {
         objSpriteId = 0x23,
         saveBlock1PosOff = 0x470,
         codeCrcs = listOf(0x17AEE52BL, 0x1E62A823L, 0xE06046D4L, 0x5FF57BF2L, 0xC1C72DBEL, 0x43ED8429L, 0x8BB04EAFL, 0x8BB04EAFL, 0x44A073D8L, 0x7F5AB1B2L, 0x1D44D1D4L, 0x90BD8427L, 0xDBF8DC1FL),
+        // Quetzal Alpha 9.0 Spanish and Alpha 9v1 English / Spanish: Alpha 9.0 English's record ported.
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
-// Quetzal Alpha 9.0 Spanish and Alpha 9v1 English / Spanish: Alpha 9.0 English's record ported.
 val FLIGHT_QUETZAL_ES: FlightFns by lazy {
     FLIGHT_EMERALD.copy(
         objectEvents = 0x02038D10L,
@@ -838,6 +880,8 @@ val FLIGHT_QUETZAL_ES: FlightFns by lazy {
         objSpriteId = 0x23,
         saveBlock1PosOff = 0x470,
         codeCrcs = listOf(0x17AEE52BL, 0x1E62A823L, 0xE06046D4L, 0x5FF57BF2L, 0xC1C72DBEL, 0x43ED8429L, 0x8BB04EAFL, 0x8BB04EAFL, 0x44A073D8L, 0x4112261BL, 0x1D44D1D4L, 0x90BD8427L, 0xDBF8DC1FL),
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
@@ -882,6 +926,8 @@ val FLIGHT_QUETZAL_V1: FlightFns by lazy {
         objSpriteId = 0x23,
         saveBlock1PosOff = 0x470,
         codeCrcs = listOf(0x17AEE52BL, 0x1E62A823L, 0xE06046D4L, 0x5FF57BF2L, 0xC1C72DBEL, 0x43ED8429L, 0x8BB04EAFL, 0x8BB04EAFL, 0x44A073D8L, 0x79C1BCFEL, 0x1D44D1D4L, 0x90BD8427L, 0xB08D826BL),
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
@@ -926,16 +972,18 @@ val FLIGHT_QUETZAL_ES_V1: FlightFns by lazy {
         objSpriteId = 0x23,
         saveBlock1PosOff = 0x470,
         codeCrcs = listOf(0x17AEE52BL, 0x1E62A823L, 0xE06046D4L, 0x5FF57BF2L, 0xC1C72DBEL, 0x43ED8429L, 0x8BB04EAFL, 0x8BB04EAFL, 0x44A073D8L, 0xFE28AF7FL, 0x1D44D1D4L, 0x90BD8427L, 0xB08D826BL),
+        // FREE FLIGHT for Heart and Soul v2.0.6 (pokeemerald-expansion, its own gcc build): mapped from expansion 1.13's build
+        // by masked code and checked live headless (lock / unlock, CreateSprite / PlaySE by their callers, the field's callback2).
+        // Its SaveBlock1 keeps the player's position at +4 (saveBlock1PosOff). gMapGroups' groups 31 on are empty lists (NULLs),
+        // so only the first 31 are read. Its bird template has no callback: SpriteCallbackDummy is written after CreateSprite.
+        // No rider graphics: the player's own sprite is seated on the bird. Its following Pokemon goes at take-off and comes back
+        // once down (RemoveFollowingPokemon / UpdateFollowingPokemon: the calls round its return-to-field code's FieldCallback_UseFly check).
+        // Its MapGridGetMetatileBehaviorAt starts with the two lsls that sign-extend x / y (0x08151370, not the push after them).
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
-// FREE FLIGHT for Heart and Soul v2.0.6 (pokeemerald-expansion, its own gcc build): mapped from expansion 1.13's build
-// by masked code and checked live headless (lock / unlock, CreateSprite / PlaySE by their callers, the field's callback2).
-// Its SaveBlock1 keeps the player's position at +4 (saveBlock1PosOff). gMapGroups' groups 31 on are empty lists (NULLs),
-// so only the first 31 are read. Its bird template has no callback: SpriteCallbackDummy is written after CreateSprite.
-// No rider graphics: the player's own sprite is seated on the bird. Its following Pokemon goes at take-off and comes back
-// once down (RemoveFollowingPokemon / UpdateFollowingPokemon: the calls round its return-to-field code's FieldCallback_UseFly check).
-// Its MapGridGetMetatileBehaviorAt starts with the two lsls that sign-extend x / y (0x08151370, not the push after them).
 val FLIGHT_HEART_AND_SOUL: FlightFns by lazy {
     FLIGHT_EMERALD.copy(
         objectEvents = 0x020017F4L,
@@ -979,18 +1027,20 @@ val FLIGHT_HEART_AND_SOUL: FlightFns by lazy {
         noFly = emptyList(),
         objSpriteId = 0x23,
         codeCrcs = listOf(0x3A5DE8F0L, 0xD7D52C9EL, 0xF1F342DEL, 0xA6906BB8L, 0xC10D31ABL, 0x1FDA72D5L, 0xBC7A69FCL, 0x81028CC3L, 0x340A500AL, 0x9545301FL, 0x71C69350L, 0xC22F487BL, 0x56E6647AL, 0x0E21B16DL, 0x9DA84837L),
+        // FREE FLIGHT for SoulGold (pokeemerald-expansion, no source), v1.1.4 and the v1.2 builds (FIELD_ITEMS_SOULGOLD*'s twins; the
+        // two v1.2.1 builds share their code). v1.1.4 mapped from expansion 1.13's build and by shape: CreateSprite from
+        // CreateFlyBirdSprite (0xFF, 0xB4, 1), its bird template behind gFieldEffectObjectTemplatePointers +0x68 (no callback:
+        // SpriteCallbackDummy written after), the palette loader after it (the player's gender), DestroySprite the body gcc split
+        // off (its callers test inUse), the map grid's reads by shape - SoulGold's metatile ids are 11 bits, collision one bit
+        // (bit 11), undefined 0x7FF (mapGridUndefined) - the field's callback2 live, gMapConnectionFlags right after gMapHeader.
+        // The v1.2 builds from v1.1.4 by masked code and the pool words of the matched functions (port_sg-style), checked live.
+        // Seated on the bird (no rider graphics); its following Pokemon goes at take-off and comes back once down. gMapGroups'
+        // last group stops where the table starts (the list ran on into it).
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
-// FREE FLIGHT for SoulGold (pokeemerald-expansion, no source), v1.1.4 and the v1.2 builds (FIELD_ITEMS_SOULGOLD*'s twins; the
-// two v1.2.1 builds share their code). v1.1.4 mapped from expansion 1.13's build and by shape: CreateSprite from
-// CreateFlyBirdSprite (0xFF, 0xB4, 1), its bird template behind gFieldEffectObjectTemplatePointers +0x68 (no callback:
-// SpriteCallbackDummy written after), the palette loader after it (the player's gender), DestroySprite the body gcc split
-// off (its callers test inUse), the map grid's reads by shape - SoulGold's metatile ids are 11 bits, collision one bit
-// (bit 11), undefined 0x7FF (mapGridUndefined) - the field's callback2 live, gMapConnectionFlags right after gMapHeader.
-// The v1.2 builds from v1.1.4 by masked code and the pool words of the matched functions (port_sg-style), checked live.
-// Seated on the bird (no rider graphics); its following Pokemon goes at take-off and comes back once down. gMapGroups'
-// last group stops where the table starts (the list ran on into it).
 val FLIGHT_SOULGOLD: FlightFns by lazy {
     FLIGHT_EMERALD.copy(
         objectEvents = 0x02003314L,
@@ -1034,6 +1084,8 @@ val FLIGHT_SOULGOLD: FlightFns by lazy {
         followerUpdate = 0x08143498L,
         mapGridUndefined = 0x7FF,
         codeCrcs = listOf(0x49C48542L, 0x10E7E49AL, 0xF03D67BAL, 0xF2F3BD3EL, 0xC10D31ABL, 0xE5E9143EL, 0x6CDE81D7L, 0x400F293AL, 0x340A500AL, 0xA821E2BBL, 0x27FB3703L, 0x15183F83L, 0xF7F99E53L, 0x0E21B16DL, 0x808FB25BL),
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
@@ -1080,6 +1132,8 @@ val FLIGHT_SOULGOLD_V1_2: FlightFns by lazy {
         followerUpdate = 0x08143B7CL,
         mapGridUndefined = 0x7FF,
         codeCrcs = listOf(0xCCA8CCA7L, 0x10E7E49AL, 0xF03D67BAL, 0xF2F3BD3EL, 0xC10D31ABL, 0xE5E9143EL, 0x6CDE81D7L, 0x400F293AL, 0x340A500AL, 0xA69AF11AL, 0x27FB3703L, 0x15183F83L, 0xFBE173AFL, 0x0E21B16DL, 0x15033492L),
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
@@ -1126,6 +1180,8 @@ val FLIGHT_SOULGOLD_V1_2B: FlightFns by lazy {
         followerUpdate = 0x08143B6CL,
         mapGridUndefined = 0x7FF,
         codeCrcs = listOf(0x5A477C60L, 0x10E7E49AL, 0xF03D67BAL, 0xF2F3BD3EL, 0xC10D31ABL, 0xE5E9143EL, 0x6CDE81D7L, 0x400F293AL, 0x340A500AL, 0x2608F792L, 0x27FB3703L, 0x15183F83L, 0xFBE173AFL, 0x0E21B16DL, 0x15033492L),
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
@@ -1172,6 +1228,8 @@ val FLIGHT_SOULGOLD_V1_2C: FlightFns by lazy {
         followerUpdate = 0x08143BD8L,
         mapGridUndefined = 0x7FF,
         codeCrcs = listOf(0xE2F80527L, 0x10E7E49AL, 0xF03D67BAL, 0xF2F3BD3EL, 0xC10D31ABL, 0xE5E9143EL, 0x6CDE81D7L, 0x400F293AL, 0x340A500AL, 0x19185C81L, 0x27FB3703L, 0x15183F83L, 0xFBE173AFL, 0x0E21B16DL, 0x15033492L),
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
@@ -1218,14 +1276,16 @@ val FLIGHT_SOULGOLD_V1_2_1: FlightFns by lazy {
         followerUpdate = 0x081460A4L,
         mapGridUndefined = 0x7FF,
         codeCrcs = listOf(0x6FE2BF05L, 0x10E7E49AL, 0xF03D67BAL, 0xF2F3BD3EL, 0xC10D31ABL, 0xE5E9143EL, 0x6CDE81D7L, 0x400F293AL, 0x340A500AL, 0x9CB48D9BL, 0x27FB3703L, 0x15183F83L, 0xFBE173AFL, 0x0E21B16DL, 0x15033492L),
+        // FREE FLIGHT for Ruby and Sapphire rev 1 / rev 2 (the same addresses in both revisions of each, like FIELD_ITEMS_RUBY /
+        // _SAPPHIRE, which name these): pret's pokeruby symbols (its `symbols` branch: pokeruby_rev1 / _rev2, pokesapphire_rev1 /
+        // _rev2.sym), the bird template's callback checked to be SpriteCallbackDummy in all four ROMs. Emerald's way: the bird
+        // alone, the rider the player's surfing graphics (MakeObjectTemplateFromObjectEventGraphicsInfo, R/S's name for
+        // CopyObjectGraphicsInfoToSpriteTemplate). Its save blocks sit in place (saveBlockStatic: gSaveBlock1 / gSaveBlock2).
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
-// FREE FLIGHT for Ruby and Sapphire rev 1 / rev 2 (the same addresses in both revisions of each, like FIELD_ITEMS_RUBY /
-// _SAPPHIRE, which name these): pret's pokeruby symbols (its `symbols` branch: pokeruby_rev1 / _rev2, pokesapphire_rev1 /
-// _rev2.sym), the bird template's callback checked to be SpriteCallbackDummy in all four ROMs. Emerald's way: the bird
-// alone, the rider the player's surfing graphics (MakeObjectTemplateFromObjectEventGraphicsInfo, R/S's name for
-// CopyObjectGraphicsInfoToSpriteTemplate). Its save blocks sit in place (saveBlockStatic: gSaveBlock1 / gSaveBlock2).
 val FLIGHT_RUBY: FlightFns by lazy {
     FlightFns(
         objectEvents = 0x030048A0L,
@@ -1260,7 +1320,7 @@ val FLIGHT_RUBY: FlightFns by lazy {
         mapHeader = 0x0202E828L,
         drawMetatileAt = 0x08057DD0L,
         // MB_NORMAL, TALL_GRASS, LONG_GRASS, SHORT_GRASS, NO_RUNNING, MOUNTAIN_TOP, PUDDLE, SAND, ASHGRASS, FOOTPRINTS, HOT_SPRINGS
-        landOk = setOf(0x00, 0x02, 0x03, 0x07, 0x0A, 0x0C, 0x16, 0x21, 0x24, 0x25, 0x28),
+        landOk = setOf(0x00, 0x02, 0x03, 0x07, 0x0A, 0x0C, 0x16, 0x17, 0x21, 0x24, 0x25, 0x28),
         mapGroups = 0x083085A0L,
         mapGroupSizes = listOf(54, 5, 5, 6, 7, 7, 8, 7, 7, 13, 8, 17, 10, 24, 13, 13, 14, 2, 2, 2, 3, 1, 1, 1, 86, 44, 12, 2, 1, 13, 1, 1, 3, 1),
         healLocations = 0x083E5A3CL,
@@ -1277,6 +1337,18 @@ val FLIGHT_RUBY: FlightFns by lazy {
         drawView = 0x08057B60L, // DrawWholeMapView
         saveBlockStatic = true,
         spriteOffsetY = 0x030027E0L,
+        // Water (pret's symbols for rev 1 / rev 2, the same addresses; CRCs off the rev 2 ROM): SetPlayerAvatarTransitionFlags,
+        // FlagGet, PartyHasMonWithSurf, Overworld_ChangeMusicTo, Overworld_ChangeMusicToDefault. FLAG_BADGE05_GET, MUS_SURF; still
+        // water as Sapphire's.
+        setAvatarTransition = 0x08059078L,
+        flagGet = 0x08069360L,
+        surfBadgeFlag = 0x80B,
+        partyHasSurf = 0x08059900L,
+        musicChangeTo = 0x08053FD0L,
+        musicDefault = 0x08053FA4L,
+        musSurf = 365,
+        waterOk = setOf(0x10, 0x11, 0x12, 0x14, 0x15),
+        surfCrcs = listOf(0xA2F19420L, 0xAC4D17B2L, 0x8E87CFC0L, 0x6F2F047BL, 0xB2390F80L),
     )
 }
 
@@ -1314,7 +1386,7 @@ val FLIGHT_SAPPHIRE: FlightFns by lazy {
         mapHeader = 0x0202E828L,
         drawMetatileAt = 0x08057DD4L,
         // MB_NORMAL, TALL_GRASS, LONG_GRASS, SHORT_GRASS, NO_RUNNING, MOUNTAIN_TOP, PUDDLE, SAND, ASHGRASS, FOOTPRINTS, HOT_SPRINGS
-        landOk = setOf(0x00, 0x02, 0x03, 0x07, 0x0A, 0x0C, 0x16, 0x21, 0x24, 0x25, 0x28),
+        landOk = setOf(0x00, 0x02, 0x03, 0x07, 0x0A, 0x0C, 0x16, 0x17, 0x21, 0x24, 0x25, 0x28),
         mapGroups = 0x08308530L,
         mapGroupSizes = listOf(54, 5, 5, 6, 7, 7, 8, 7, 7, 13, 8, 17, 10, 24, 13, 13, 14, 2, 2, 2, 3, 1, 1, 1, 86, 44, 12, 2, 1, 13, 1, 1, 3, 1),
         healLocations = 0x083E5A98L,
@@ -1331,6 +1403,118 @@ val FLIGHT_SAPPHIRE: FlightFns by lazy {
         drawView = 0x08057B64L, // DrawWholeMapView
         saveBlockStatic = true,
         spriteOffsetY = 0x030027E0L,
+        // Water (pret's pokeruby symbols, the same in rev 1 / rev 2; CRCs off the rev 1 ROM): SetPlayerAvatarTransitionFlags,
+        // FlagGet, PartyHasMonWithSurf, Overworld_ChangeMusicTo, Overworld_ChangeMusicToDefault. FLAG_BADGE05_GET, MUS_SURF; still
+        // water: MB_POND_WATER, SEMI_DEEP_WATER, UNUSED_DEEP_WATER, SOOTOPOLIS_DEEP_WATER, OCEAN_WATER (MetatileBehavior_IsSurfableFishableWater's
+        // but the currents).
+        setAvatarTransition = 0x0805907CL,
+        flagGet = 0x08069364L,
+        surfBadgeFlag = 0x80B,
+        partyHasSurf = 0x08059904L,
+        musicChangeTo = 0x08053FD0L,
+        musicDefault = 0x08053FA4L,
+        musSurf = 365,
+        waterOk = setOf(0x10, 0x11, 0x12, 0x14, 0x15),
+        surfCrcs = listOf(0xA2F19420L, 0xAC4D17B2L, 0x8E87CFC0L, 0x80944D00L, 0xB152F5BAL),
+    )
+}
+
+// The TM screen (TmTeach.kt) and FLASH (Flash.kt) in Modern Emerald v3.6: its tag's build (Release3.6) is the map, the
+// release's RAM equal to the build's; functions found in the release by their bytes (ItemUseCB_TMHM by its first 16, CB2_InitPartyMenu
+// as the one InitPartyMenu's pool names, SetUpFieldMove_Flash and its two callbacks by FieldCallback_Flash's place and the
+// function's own pool). FLASH's badge is retail's (FLAG_BADGE02_GET), FLAG_SYS_USE_FLASH 0x888, gMapHeader.cave +0x15;
+// MON_DATA_MOVE1 / IS_EGG one later than retail's (FIELD_ITEMS_MODERN_EMERALD).
+val TM_MODERN_EMERALD: TmFns by lazy {
+    TmFns(
+        specialVarItemId = 0x0200C2F0L,
+        itemUseCb = 0x03003788L,
+        itemUseCbTmhm = 0x0816E880L,
+        showPartyMenuForItemUse = 0x0816D92CL,
+        partyMenu = 0x0201D7BCL,
+        partyMenuSlotOff = 9,
+        initPartyMenu = 0x08166918L,
+        mainCallback2 = 0x03001578L,
+        setMainCallback2 = 0x080005A8L,
+        returnToField = 0x08161C30L,
+        cleanupOverworld = 0x08161374L,
+        fadeScreen = 0x0811B06CL,
+        lockControls = 0x081D9358L,
+        unlockControls = 0x081D9364L,
+        codeCrcs = listOf(0x4D29227FL, 0x08D14DBDL, 0xE9CBB80AL, 0x39434944L, 0x3E50E636L, 0xD12A94F2L, 0x082D8068L, 0x94F36DE4L, 0x2B080C5AL),
+    )
+}
+
+val FLASH_MODERN_EMERALD: FlashFns by lazy {
+    FlashFns(
+        flagGet = 0x080EE244L,
+        badgeFlag = 0x868, // FLAG_BADGE02_GET
+        litFlag = 0x888, // FLAG_SYS_USE_FLASH
+        setUpFieldMoveFlash = 0x081207ACL,
+        menuFieldCallback = 0x03003778L,
+        postMenuFieldCallback = 0x0201D7E0L,
+        fieldCallbacks = listOf(0x08120818L, 0x080B9470L), // FieldCallback_Flash, SetUpPuzzleEffectRegisteel
+        partyMenuSlotId = 0x0201D7C5L,
+        mapHeader = 0x0200C22CL,
+        codeCrcs = listOf(0xF7861D9EL, 0x292B6EB2L, 0xDF95532DL, 0x9F8B8CDBL),
+        monMoveField = 14,
+        monEggField = 46,
+    )
+}
+
+// FREE FLIGHT for Modern Emerald v3.6 (resetes12's pokeemerald fork, a gcc `make modern` build): retail Emerald's flight
+// with its own addresses. RAM from a build of its tag (Release3.6; the release's RAM is the build's), functions found in
+// the release by their bytes (calls and literals masked) or beside their neighbours, the bird's template through the
+// game's own gFieldEffectObjectTemplatePointers (entry 26), map groups by their callers' pools. It keeps
+// pokeemerald-expansion's ObjectEvent (spriteId +0x23), loads object palettes on the fly (CreateFlyBirdSprite's
+// LoadObjectEventPalette: Brendan's tag, the bird's colours in both heroes' palettes) and has following Pokemon
+// (RemoveFollowingPokemon / UpdateFollowingPokemon). MUS_SURF is 337 in its song table. Flown headless on a new game.
+val FLIGHT_MODERN_EMERALD: FlightFns by lazy {
+    FLIGHT_EMERALD.copy(
+        objectEvents = 0x0200682CL,
+        playerAvatar = 0x02006A6CL,
+        sprites = 0x0203D86CL,
+        vmap = 0x030024F4L,
+        connectionFlags = 0x0200C254L,
+        saveBlock1Ptr = 0x030036F0L,
+        saveBlock2Ptr = 0x030036F4L,
+        main = 0x03001574L,
+        cb2Overworld = 0x08161908L,
+        lockByte = 0x03003B78L,
+        paletteFade = 0x0201D398L,
+        lockControls = 0x081D9358L,
+        unlockControls = 0x081D9364L,
+        createSprite = 0x080038D4L,
+        destroySprite = 0x08003C9CL,
+        startSpriteAnim = 0x08004F20L,
+        birdTemplate = 0x08814E1CL,
+        behaviorAt = 0x0811EB9CL,
+        collisionAt = 0x0811EAA8L,
+        elevationAt = 0x0811EA3CL,
+        objectAt = 0x080EE808L,
+        playSe = 0x081E8B64L,
+        spriteOffset = 0x0203EDF8L,
+        mapHeader = 0x0200C22CL,
+        drawMetatileAt = 0x08104F80L,
+        mapGroups = 0x08CDEC28L,
+        mapGroupSizes = listOf(57, 5, 6, 7, 8, 9, 10, 8, 8, 15, 9, 18, 11, 24, 14, 16, 17, 2, 2, 2, 3, 1, 1, 1, 126, 61, 94, 2, 1, 13, 1, 1, 3, 1),
+        healLocations = 0x088981E8L,
+        drawView = 0x08104D04L,
+        riderTemplate = 0x080EF4D8L,
+        riderGfx = 0x08110C74L,
+        spriteDummy = 0x0800400DL,
+        birdPalette = 0x080F1C88L,
+        birdPaletteTag = 0x1100,
+        objSpriteId = 0x23,
+        followerRemove = 0x080F045CL,
+        followerUpdate = 0x080F015CL,
+        codeCrcs = listOf(0x94F36DE4L, 0x2B080C5AL, 0x01285591L, 0xED199C78L, 0xC10D31ABL, 0x5386DEDAL, 0xD7BF0F8CL, 0xA18755F9L, 0x340A500AL, 0xB18C40C2L, 0xB064262AL, 0x202CFFFBL, 0x6D1B668AL, 0x0DB7E95BL, 0x0FD6C822L, 0x0E21B16DL, 0xD4576DF2L),
+        setAvatarTransition = 0x0810FCE4L,
+        flagGet = 0x080EE244L,
+        partyHasSurf = 0x08110CFCL,
+        musicChangeTo = 0x08160E18L,
+        musicDefault = 0x08160DF8L,
+        musSurf = 337,
+        surfCrcs = listOf(0x9B635AFCL, 0xF7861D9EL, 0x4F5DD672L, 0xF5F5DD93L, 0xD222688BL),
     )
 }
 
@@ -1716,7 +1900,7 @@ val FLIGHT_FIRERED_REV1: FlightFns by lazy {
         walkSlide = 0x39,
         mapHeader = 0x02036DFCL,
         drawMetatileAt = 0x0805A8FCL,
-        landOk = setOf(0x00, 0x02, 0x08, 0x0A, 0x0C, 0x16, 0x21, 0x28, 0x2A, 0x2B),
+        landOk = setOf(0x00, 0x02, 0x08, 0x0A, 0x0C, 0x16, 0x17, 0x21, 0x28, 0x2A, 0x2B),
         mapGroups = 0x08352718L,
         mapGroupSizes = listOf(5, 123, 60, 66, 4, 6, 8, 10, 6, 8, 20, 10, 8, 2, 10, 4, 2, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 1, 1, 7, 5, 5, 8, 8, 5, 5, 1, 1, 1, 2, 1),
         healLocations = 0x083EEC68L,
@@ -1725,12 +1909,26 @@ val FLIGHT_FIRERED_REV1: FlightFns by lazy {
         noFly = listOf(0x030B),
         codeCrcs = listOf(0x0111A86EL, 0xBAB654BAL, 0x4585C55FL, 0xC22D4D5FL, 0xC1C72DBEL, 0x9EDE7CCCL, 0x4963D7D2L, 0x4963D7D2L, 0x44A073D8L, 0xCBD4DA8FL, 0x11B905BAL, 0x20389A3EL),
         drawView = 0x0805A698L, // DrawWholeMapView
+        // USE / GIVE / TAKE, the Repels, FLY and PC anywhere (FieldItems.kt's FieldItemFns): retail FireRed rev 1 (BPRE).
+        // Every address from the pret pokefirered build at the pinned commit, built as firered_rev1 (byte for byte the
+        // retail ROM, SHA1 dd5945db...) and its ELF.
+        // Water (pret's symbols for this build, CRCs off its ROM): SetPlayerAvatarTransitionFlags, FlagGet, PartyHasMonWithSurf,
+        // Overworld_ChangeMusicTo, Overworld_ChangeMusicToDefault, Overworld_MusicCanOverrideMapMusic. FLAG_BADGE05_GET, MUS_SURF;
+        // still water: MB_POND_WATER, DEEP_WATER, OCEAN_WATER, CYCLING_ROAD_WATER (MetatileBehavior_IsSurfable's but the fast
+        // water, waterfalls and currents).
+        setAvatarTransition = 0x0805BE00L,
+        flagGet = 0x0806E6E4L,
+        surfBadgeFlag = 0x824,
+        partyHasSurf = 0x0805C850L,
+        musicChangeTo = 0x08055F5CL,
+        musicDefault = 0x08055F30L,
+        musicCanOverride = 0x08056138L,
+        musSurf = 305,
+        waterOk = setOf(0x10, 0x12, 0x15, 0x1B),
+        surfCrcs = listOf(0x4CFC1D88L, 0x07BEBC3AL, 0xAC1FCDB7L, 0x61F48CC5L, 0x372B3FF7L, 0x3618D37FL),
     )
 }
 
-// USE / GIVE / TAKE, the Repels, FLY and PC anywhere (FieldItems.kt's FieldItemFns): retail FireRed rev 1 (BPRE).
-// Every address from the pret pokefirered build at the pinned commit, built as firered_rev1 (byte for byte the
-// retail ROM, SHA1 dd5945db...) and its ELF.
 val FIELD_ITEMS_FIRERED_REV1: FieldItemFns by lazy {
     FieldItemFns(
         varGet = 0x0806E57CL,
@@ -2083,13 +2281,27 @@ val FLIGHT_FIRERED_REV0: FlightFns by lazy {
         drawMetatileAt = 0x0805A8E8L,
         mapGroups = 0x083526A8L,
         healLocations = 0x083EEBF8L,
-        landOk = setOf(0x00, 0x02, 0x08, 0x0A, 0x0C, 0x16, 0x21, 0x28, 0x2A, 0x2B),
+        landOk = setOf(0x00, 0x02, 0x08, 0x0A, 0x0C, 0x16, 0x17, 0x21, 0x28, 0x2A, 0x2B),
         mapGroupSizes = listOf(5, 123, 60, 66, 4, 6, 8, 10, 6, 8, 20, 10, 8, 2, 10, 4, 2, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 1, 1, 7, 5, 5, 8, 8, 5, 5, 1, 1, 1, 2, 1),
         healLocationSize = 8,
         healLocationCount = 20,
         noFly = listOf(0x030B),
         codeCrcs = listOf(0x0111A86EL, 0xBAB654BAL, 0x4585C55FL, 0xC22D4D5FL, 0xC1C72DBEL, 0x9EDE7CCCL, 0x4963D7D2L, 0x4963D7D2L, 0x44A073D8L, 0x82667C29L, 0x11B905BAL, 0x20389A3EL),
         drawView = 0x0805A684L, // DrawWholeMapView
+        // Water (pret's symbols for this build, CRCs off its ROM): SetPlayerAvatarTransitionFlags, FlagGet, PartyHasMonWithSurf,
+        // Overworld_ChangeMusicTo, Overworld_ChangeMusicToDefault, Overworld_MusicCanOverrideMapMusic. FLAG_BADGE05_GET, MUS_SURF;
+        // still water: MB_POND_WATER, DEEP_WATER, OCEAN_WATER, CYCLING_ROAD_WATER (MetatileBehavior_IsSurfable's but the fast
+        // water, waterfalls and currents).
+        setAvatarTransition = 0x0805BDECL,
+        flagGet = 0x0806E6D0L,
+        surfBadgeFlag = 0x824,
+        partyHasSurf = 0x0805C83CL,
+        musicChangeTo = 0x08055F48L,
+        musicDefault = 0x08055F1CL,
+        musicCanOverride = 0x08056124L,
+        musSurf = 305,
+        waterOk = setOf(0x10, 0x12, 0x15, 0x1B),
+        surfCrcs = listOf(0x4CFC1D88L, 0x07BEBC3AL, 0xBB1C390CL, 0x61F48CC5L, 0x372B3FF7L, 0x3618D37FL),
     )
 }
 
@@ -2130,7 +2342,7 @@ val FLIGHT_RADICAL_RED: FlightFns by lazy {
         drawMetatileAt = 0x0805A8E8L,
         mapGroups = 0x083526A8L,
         healLocations = 0x083EEBF8L,
-        landOk = setOf(0x00, 0x02, 0x08, 0x0A, 0x0C, 0x16, 0x21, 0x28, 0x2A, 0x2B),
+        landOk = setOf(0x00, 0x02, 0x08, 0x0A, 0x0C, 0x16, 0x17, 0x21, 0x28, 0x2A, 0x2B),
         mapGroupSizes = listOf(5, 130, 65, 66, 4, 6, 8, 10, 6, 8, 20, 10, 8, 2, 10, 4, 2, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 1, 1, 7, 5, 5, 8, 8, 5, 5, 1, 1, 1, 2, 44),
         healLocationSize = 8,
         healLocationCount = 20,
@@ -2181,7 +2393,7 @@ val FLIGHT_UNBOUND: FlightFns by lazy {
         mapGroups = 0x08B70498L,
         mapGroupsXor = 0x00B749DEL,
         healLocations = 0x0881DC78L,
-        landOk = setOf(0x00, 0x02, 0x08, 0x0A, 0x0C, 0x16, 0x21, 0x28, 0x2A, 0x2B),
+        landOk = setOf(0x00, 0x02, 0x08, 0x0A, 0x0C, 0x16, 0x17, 0x21, 0x28, 0x2A, 0x2B),
         mapGroupSizes = listOf(6, 123, 60, 109, 13, 7, 13, 12, 6, 8, 26, 12, 9, 2, 16, 4, 1, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 1, 1, 7, 7, 20, 10, 7, 13, 5, 1, 1, 1, 2, 1, 8, 6, 7, 10, 4, 4, 16, 2, 2, 3, 12, 23, 9, 13),
         healLocationSize = 8,
         healLocationCount = 17,
@@ -2207,12 +2419,16 @@ val FLIGHT_ULTRA_VIOLET: FlightFns by lazy {
         healLocationCount = 21,
         noFly = listOf(0x030B),
         codeCrcs = listOf(0x0111A86EL, 0xBAB654BAL, 0x4585C55FL, 0xC22D4D5FL, 0xC1C72DBEL, 0x9EDE7CCCL, 0x4963D7D2L, 0x4963D7D2L, 0x44A073D8L, 0x82667C29L, 0x11B905BAL, 0x20389A3EL),
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
 val FLIGHT_ROCKET_EDITION: FlightFns by lazy {
     FLIGHT_FIRERED_REV0.copy(
         codeCrcs = listOf(0x0111A86EL, 0xBAB654BAL, 0x4585C55FL, 0x2845A4EBL, 0xC1C72DBEL, 0x9EDE7CCCL, 0x4963D7D2L, 0x4963D7D2L, 0x44A073D8L, 0x82667C29L, 0x11B905BAL, 0x20389A3EL),
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
@@ -2220,6 +2436,8 @@ val FLIGHT_ASH_GRAY: FlightFns by lazy {
     FLIGHT_FIRERED_REV0.copy(
         mapGroups = 0x0873E2F4L,
         mapGroupSizes = listOf(43, 129, 60, 132, 4, 10, 10, 11, 6, 9, 22, 10, 8, 2, 11, 4, 2, 4, 2, 1, 1, 2, 2, 4, 2, 3, 2, 1, 1, 1, 1, 7, 5, 5, 8, 8, 5, 5, 1, 1, 2, 2, 1),
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
@@ -2231,6 +2449,8 @@ val FLIGHT_ORANGE_ISLANDS: FlightFns by lazy {
         healLocationCount = 20,
         noFly = listOf(0x030B),
         codeCrcs = listOf(0x0111A86EL, 0xBAB654BAL, 0x4585C55FL, 0x2F2C5934L, 0xC1C72DBEL, 0x9EDE7CCCL, 0x4963D7D2L, 0x4963D7D2L, 0x44A073D8L, 0x82667C29L, 0x11B905BAL, 0x20389A3EL),
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
@@ -2242,6 +2462,8 @@ val FLIGHT_GHOST_GREY: FlightFns by lazy {
         healLocationCount = 25,
         noFly = listOf(0x030B),
         codeCrcs = listOf(0x0111A86EL, 0xBAB654BAL, 0x4585C55FL, 0xC22D4D5FL, 0xC1C72DBEL, 0x9EDE7CCCL, 0x4963D7D2L, 0x4963D7D2L, 0x44A073D8L, 0x82667C29L, 0x11B905BAL, 0x20389A3EL),
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
@@ -2253,6 +2475,8 @@ val FLIGHT_LETS_GO: FlightFns by lazy {
         healLocationCount = 20,
         noFly = listOf(0x030B),
         codeCrcs = listOf(0x0111A86EL, 0xBAB654BAL, 0x4585C55FL, 0x2845A4EBL, 0xC1C72DBEL, 0x9EDE7CCCL, 0x4963D7D2L, 0x4963D7D2L, 0x44A073D8L, 0x82667C29L, 0x11B905BAL, 0x20389A3EL),
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
@@ -2264,6 +2488,8 @@ val FLIGHT_ODYSSEY: FlightFns by lazy {
         healLocationCount = 20,
         noFly = listOf(0x030B),
         codeCrcs = listOf(0x0111A86EL, 0xBAB654BAL, 0x4585C55FL, 0x2845A4EBL, 0xC1C72DBEL, 0x9EDE7CCCL, 0x4963D7D2L, 0x4963D7D2L, 0x44A073D8L, 0x82667C29L, 0x11B905BAL, 0x20389A3EL),
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
@@ -2275,6 +2501,8 @@ val FLIGHT_GAIA: FlightFns by lazy {
         healLocationCount = 20,
         noFly = emptyList(),
         codeCrcs = listOf(0x0111A86EL, 0xBAB654BAL, 0x4585C55FL, 0x89AD7851L, 0xC1C72DBEL, 0x9EDE7CCCL, 0x4963D7D2L, 0x4963D7D2L, 0x44A073D8L, 0x82667C29L, 0x11B905BAL, 0x20389A3EL),
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
@@ -2286,6 +2514,8 @@ val FLIGHT_AMETHYST: FlightFns by lazy {
         healLocationCount = 20,
         noFly = emptyList(),
         codeCrcs = listOf(0x0111A86EL, 0xBAB654BAL, 0x4585C55FL, 0xC8514894L, 0xC1C72DBEL, 0x9EDE7CCCL, 0x4963D7D2L, 0x4963D7D2L, 0x44A073D8L, 0x82667C29L, 0x11B905BAL, 0x20389A3EL),
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
@@ -2297,14 +2527,18 @@ val FLIGHT_AMETHYST_V141: FlightFns by lazy {
         healLocationCount = 20,
         noFly = emptyList(),
         codeCrcs = listOf(0x0111A86EL, 0xBAB654BAL, 0x4585C55FL, 0x9F6107A5L, 0xC1C72DBEL, 0x9EDE7CCCL, 0x4963D7D2L, 0x4963D7D2L, 0x44A073D8L, 0x82667C29L, 0x11B905BAL, 0x20389A3EL),
+        // Amethyst v1.4.3: v1.4.1's, but CFRU hooks the function after MapGridGetMetatileBehaviorAt now (not one flight calls),
+        // which falls inside behaviorAt's 32-byte CRC window. Flown headless on the v1.3.0 save (Anthra Town, up and down).
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
-// Amethyst v1.4.3: v1.4.1's, but CFRU hooks the function after MapGridGetMetatileBehaviorAt now (not one flight calls),
-// which falls inside behaviorAt's 32-byte CRC window. Flown headless on the v1.3.0 save (Anthra Town, up and down).
 val FLIGHT_AMETHYST_V143: FlightFns by lazy {
     FLIGHT_AMETHYST_V141.copy(
         codeCrcs = listOf(0x0111A86EL, 0xBAB654BAL, 0x4585C55FL, 0x9F6107A5L, 0xC1C72DBEL, 0x4EAAF898L, 0x4963D7D2L, 0x4963D7D2L, 0x44A073D8L, 0x82667C29L, 0x11B905BAL, 0x20389A3EL),
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
@@ -2316,6 +2550,8 @@ val FLIGHT_SWORD_SHIELD: FlightFns by lazy {
         healLocationCount = 20,
         noFly = listOf(0x030B),
         codeCrcs = listOf(0x0111A86EL, 0xBAB654BAL, 0x4585C55FL, 0x30EA0582L, 0xC1C72DBEL, 0x9EDE7CCCL, 0x4963D7D2L, 0x4963D7D2L, 0x44A073D8L, 0x82667C29L, 0x11B905BAL, 0x20389A3EL),
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
@@ -2327,6 +2563,8 @@ val FLIGHT_GS_CHRONICLES: FlightFns by lazy {
         healLocationCount = 21,
         noFly = emptyList(),
         codeCrcs = listOf(0x0111A86EL, 0xBAB654BAL, 0x4585C55FL, 0x77378C6BL, 0xC1C72DBEL, 0x9EDE7CCCL, 0x4963D7D2L, 0x4963D7D2L, 0x44A073D8L, 0x82667C29L, 0x11B905BAL, 0x20389A3EL),
+        // Water: never played in this game (its surf routines, badge flag, music and water tiles unchecked), so off.
+        surfCrcs = emptyList(),
     )
 }
 
@@ -2365,13 +2603,27 @@ val FLIGHT_LEAFGREEN_REV0: FlightFns by lazy {
         drawMetatileAt = 0x0805A8E8L,
         mapGroups = 0x08352688L,
         healLocations = 0x083EEA34L,
-        landOk = setOf(0x00, 0x02, 0x08, 0x0A, 0x0C, 0x16, 0x21, 0x28, 0x2A, 0x2B),
+        landOk = setOf(0x00, 0x02, 0x08, 0x0A, 0x0C, 0x16, 0x17, 0x21, 0x28, 0x2A, 0x2B),
         mapGroupSizes = listOf(5, 123, 60, 66, 4, 6, 8, 10, 6, 8, 20, 10, 8, 2, 10, 4, 2, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 1, 1, 7, 5, 5, 8, 8, 5, 5, 1, 1, 1, 2, 1),
         healLocationSize = 8,
         healLocationCount = 20,
         noFly = listOf(0x030B),
         codeCrcs = listOf(0x0111A86EL, 0xBAB654BAL, 0x4585C55FL, 0xC22D4D5FL, 0xC1C72DBEL, 0x9EDE7CCCL, 0x4963D7D2L, 0x4963D7D2L, 0x44A073D8L, 0xE75CED8BL, 0x11B905BAL, 0x20389A3EL),
         drawView = 0x0805A684L, // DrawWholeMapView
+        // Water (pret's symbols for this build, CRCs off its ROM): SetPlayerAvatarTransitionFlags, FlagGet, PartyHasMonWithSurf,
+        // Overworld_ChangeMusicTo, Overworld_ChangeMusicToDefault, Overworld_MusicCanOverrideMapMusic. FLAG_BADGE05_GET, MUS_SURF;
+        // still water: MB_POND_WATER, DEEP_WATER, OCEAN_WATER, CYCLING_ROAD_WATER (MetatileBehavior_IsSurfable's but the fast
+        // water, waterfalls and currents).
+        setAvatarTransition = 0x0805BDECL,
+        flagGet = 0x0806E6D0L,
+        surfBadgeFlag = 0x824,
+        partyHasSurf = 0x0805C83CL,
+        musicChangeTo = 0x08055F48L,
+        musicDefault = 0x08055F1CL,
+        musicCanOverride = 0x08056124L,
+        musSurf = 305,
+        waterOk = setOf(0x10, 0x12, 0x15, 0x1B),
+        surfCrcs = listOf(0x4CFC1D88L, 0x07BEBC3AL, 0x43ED06DDL, 0x61F48CC5L, 0x372B3FF7L, 0x3618D37FL),
     )
 }
 
@@ -2410,13 +2662,330 @@ val FLIGHT_LEAFGREEN_REV1: FlightFns by lazy {
         drawMetatileAt = 0x0805A8FCL,
         mapGroups = 0x083526F8L,
         healLocations = 0x083EEAA4L,
-        landOk = setOf(0x00, 0x02, 0x08, 0x0A, 0x0C, 0x16, 0x21, 0x28, 0x2A, 0x2B),
+        landOk = setOf(0x00, 0x02, 0x08, 0x0A, 0x0C, 0x16, 0x17, 0x21, 0x28, 0x2A, 0x2B),
         mapGroupSizes = listOf(5, 123, 60, 66, 4, 6, 8, 10, 6, 8, 20, 10, 8, 2, 10, 4, 2, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 1, 1, 7, 5, 5, 8, 8, 5, 5, 1, 1, 1, 2, 1),
         healLocationSize = 8,
         healLocationCount = 20,
         noFly = listOf(0x030B),
         codeCrcs = listOf(0x0111A86EL, 0xBAB654BAL, 0x4585C55FL, 0xC22D4D5FL, 0xC1C72DBEL, 0x9EDE7CCCL, 0x4963D7D2L, 0x4963D7D2L, 0x44A073D8L, 0x1E5B3B09L, 0x11B905BAL, 0x20389A3EL),
         drawView = 0x0805A698L, // DrawWholeMapView
+        // Water (pret's symbols for this build, CRCs off its ROM): SetPlayerAvatarTransitionFlags, FlagGet, PartyHasMonWithSurf,
+        // Overworld_ChangeMusicTo, Overworld_ChangeMusicToDefault, Overworld_MusicCanOverrideMapMusic. FLAG_BADGE05_GET, MUS_SURF;
+        // still water: MB_POND_WATER, DEEP_WATER, OCEAN_WATER, CYCLING_ROAD_WATER (MetatileBehavior_IsSurfable's but the fast
+        // water, waterfalls and currents).
+        setAvatarTransition = 0x0805BE00L,
+        flagGet = 0x0806E6E4L,
+        surfBadgeFlag = 0x824,
+        partyHasSurf = 0x0805C850L,
+        musicChangeTo = 0x08055F5CL,
+        musicDefault = 0x08055F30L,
+        musicCanOverride = 0x08056138L,
+        musSurf = 305,
+        waterOk = setOf(0x10, 0x12, 0x15, 0x1B),
+        surfCrcs = listOf(0x4CFC1D88L, 0x07BEBC3AL, 0xAD989030L, 0x61F48CC5L, 0x372B3FF7L, 0x3618D37FL),
+    )
+}
+
+// ---- gamedata/gen3/records/gen3_evolved.toml ----
+
+// Gen 3 records (Generation 3 Evolved: pokeemerald-expansion 1.16.3's FireRed build, gcc, no source): PC anywhere and FLY
+// (FieldItems.kt's FieldItemFns), named by its configs' `fieldItems` (gamedata/gen3/hacks/gen3_evolved.toml).
+// The format and the commands: gamedata/README.md.
+//
+// Every function found in v1.0.22 by its first instructions against a plain FireRed build of the 1.16.3 tag (calls and
+// literal-pool words masked), else through its callers: gScriptCmdTable (ScriptContext_SetupScript's pool) gives `special`'s
+// gSpecials ([69] ShowPokemonStorageSystemPC) and `fadescreen`'s FadeScreen; gFieldMoveInfo's FLY entry its
+// IsFieldMoveUnlocked_Fly (Kanto's map sections FLAG_BADGE03_GET 0x822, else 0x314) and SetUpFieldMove_Fly; the Fly map's
+// CB_ExitFlyMap its SetFlyDestination (Emerald's way: the heal location, else the map warp; sections 0 / 15 / 58 / 74 to
+// heal locations 10 / 9 / 19 / 18) and ReturnToFieldFromFlyMapSelect; the field-lock trio over 0x03001788 + 4. Then each
+// one matched code for code into v1.0.17 and v1.0.26 (one place each), and their gSpecials / sMapHealLocations from the
+// same pools.
+//
+// The game's own SetUpFieldMove_Fly isn't called: it also clears 0x0300156C and lets one spot fly whatever the map type,
+// so the gate is the check it makes, Overworld_MapTypeAllowsTeleportAndFly(gMapHeader.mapType) (that spot refused).
+// Its party menu offers Fly by the HM alone: HM02 (683) in the bag and CanLearnTeachableMove(species, MOVE_FLY), never
+// by the move known (0x081A8654: only Flash and the fourteenth field move look at the moves) - `itemOnly`.
+// sMapHealLocations is indexed by map section from 0 to Kanto's last (0xC0); the rows past it aren't a table. The Fly
+// map takes GetMapsecType's 2 and 4 (CB_HandleFlyMapInput). MON_DATA as 1.16: MOVE1 20, IS_EGG 54, SPECIES_OR_EGG 72.
+//
+// Checked headless on all three builds with the user's save (v1.0.22's, which loads in each): the PC's menu over the
+// bedroom, its boxes, and the field free after backing out; FLY's steps called by hand (lock, fade, the slot, the heal
+// location, the return) after the gates answered as the game's own (indoors, no badge, no HM, a species that can't learn
+// it, an unvisited town: each refused), the cut-in with the lead, landed outside Viridian's Pokemon Center with the
+// controls free, saved in game and rebooted from the .srm there.
+val FIELD_ITEMS_GEN3_EVOLVED: FieldItemFns by lazy {
+    FieldItemFns(
+        varGet = 0,
+        varSet = 0,
+        checkBagHasItem = 0,
+        removeBagItem = 0,
+        fieldControlsLocked = 0x0820B0B8L,
+        repelVar = 0,
+        items = 0,
+        codeCrcs = listOf(0x66C47B06L),
+        party = PARTY_ITEMS_GEN3_EVOLVED,
+        fly = FLY_GEN3_EVOLVED,
+        pc = PC_GEN3_EVOLVED,
+        bagActions = false,
+        repelItems = emptySet(),
+    )
+}
+
+val PARTY_ITEMS_GEN3_EVOLVED: PartyItemFns by lazy {
+    PartyItemFns(
+        getMonData = 0x081C5ABCL,
+        setMonData = 0x081C6B08L,
+        itemNoEffect = null,
+        itemEffect = 0,
+        addBagItem = 0,
+        party = 0x02033664L,
+        partyCount = 0x02033654L,
+        scratch = 0x0203FFF0L,
+        itemCount = 0,
+        unholdablePockets = emptySet(),
+        codeCrcs = listOf(0x701E1676L, 0xF9725112L),
+    )
+}
+
+val PC_GEN3_EVOLVED: PcFns by lazy {
+    PcFns(
+        setupScript = 0x0820B154L,
+        special = 69,
+        specials = 0x0828C1A0L,
+        pcFn = 0x081E115DL,
+        codeCrcs = listOf(0xB41D4149L, 0x711C2458L),
+        requireFreeScratch = true,
+    )
+}
+
+val FLY_GEN3_EVOLVED: FlyFns by lazy {
+    FlyFns(
+        // IsFieldMoveUnlocked_Fly: it picks the badge flag itself (badgeFlag 0 isn't read).
+        flagGet = 0x08149744L,
+        badgeFlag = 0,
+        setUpFieldMoveFly = 0x081A28FCL,
+        mapHeader = 0x02001B88L,
+        getMapsecType = 0x081FB374L,
+        fadeScreen = 0x081564A4L,
+        lockControls = 0x0820B098L,
+        unlockControls = 0x0820B0ACL,
+        setFlyWarpDestination = 0,
+        partyMenuSlotId = 0x020335C9L,
+        destinations = 0x08D9050CL,
+        firstMapsec = 0,
+        count = 193,
+        codeCrcs = listOf(0x9F8CFEAFL, 0xE2F42AA9L, 0xBC14B8C4L, 0x5B99A1A3L, 0x25BFBB4AL, 0xD0C96C35L, 0xA7615D66L, 0x88BD5151L, 0x94F81DEAL),
+        flyTypes = setOf(2, 4),
+        monMoveField = 20,
+        monEggField = 54,
+        healWarp = HEAL_WARP_GEN3_EVOLVED,
+        withoutMove = FLY_WITHOUT_MOVE_GEN3_EVOLVED,
+    )
+}
+
+val HEAL_WARP_GEN3_EVOLVED: HealWarp by lazy {
+    HealWarp(
+        toHealLocation = 0x081A1288L,
+        toMapWarp = 0x081A1204L,
+        returnToField = 0x08146024L,
+        saveBlock2Ptr = 0x030052DCL,
+        special = mapOf(0 to 10, 15 to 9, 58 to 19, 74 to 18),
+        genderMapsec = -1,
+        maleHeal = 0,
+        femaleHeal = 0,
+    )
+}
+
+val FLY_WITHOUT_MOVE_GEN3_EVOLVED: FlyWithoutMove by lazy {
+    FlyWithoutMove(
+        flags = emptyList(),
+        hmItem = 683,
+        canLearn = 0x081CCB28L,
+        canLearnCrc = 0x1EE2C95CL,
+        bySpecies = true,
+        speciesField = 72,
+        checkBagHasItem = 0x0816FEB0L,
+        checkBagHasItemCrc = 0x775D4A6AL,
+        itemOnly = true,
+    )
+}
+
+// v1.0.17: the same RAM (gPartyMenu and the party sit below 0x02034900), the functions lower.
+val FIELD_ITEMS_GEN3_EVOLVED_V1_0_17: FieldItemFns by lazy {
+    FIELD_ITEMS_GEN3_EVOLVED.copy(
+        fieldControlsLocked = 0x0820AE08L,
+        party = PARTY_ITEMS_GEN3_EVOLVED_V1_0_17,
+        fly = FLY_GEN3_EVOLVED_V1_0_17,
+        pc = PC_GEN3_EVOLVED_V1_0_17,
+    )
+}
+
+val PARTY_ITEMS_GEN3_EVOLVED_V1_0_17: PartyItemFns by lazy {
+    PARTY_ITEMS_GEN3_EVOLVED.copy(
+        getMonData = 0x081C58DCL,
+        setMonData = 0x081C6928L,
+    )
+}
+
+val PC_GEN3_EVOLVED_V1_0_17: PcFns by lazy {
+    PC_GEN3_EVOLVED.copy(
+        setupScript = 0x0820AEA4L,
+        specials = 0x0828BEF0L,
+        pcFn = 0x081E0F01L,
+        codeCrcs = listOf(0xB41D4149L, 0x8950353AL),
+    )
+}
+
+val FLY_GEN3_EVOLVED_V1_0_17: FlyFns by lazy {
+    FLY_GEN3_EVOLVED.copy(
+        flagGet = 0x0814967CL,
+        setUpFieldMoveFly = 0x081A271CL,
+        getMapsecType = 0x081FB090L,
+        fadeScreen = 0x08156370L,
+        lockControls = 0x0820ADE8L,
+        unlockControls = 0x0820ADFCL,
+        destinations = 0x08D90014L,
+        codeCrcs = listOf(0xCB81B3EAL, 0xE2F42AA9L, 0xE2928CA1L, 0x5B99A1A3L, 0xB2637F27L, 0xD0C96C35L, 0x1C269AAFL, 0x88BD5151L, 0x63661645L),
+        healWarp = HEAL_WARP_GEN3_EVOLVED_V1_0_17,
+        withoutMove = FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_0_17,
+    )
+}
+
+val HEAL_WARP_GEN3_EVOLVED_V1_0_17: HealWarp by lazy {
+    HEAL_WARP_GEN3_EVOLVED.copy(
+        toHealLocation = 0x081A10A8L,
+        toMapWarp = 0x081A1024L,
+        returnToField = 0x08145F5CL,
+    )
+}
+
+val FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_0_17: FlyWithoutMove by lazy {
+    FLY_WITHOUT_MOVE_GEN3_EVOLVED.copy(
+        canLearn = 0x081CC930L,
+        checkBagHasItem = 0x0816FD7CL,
+    )
+}
+
+// v1.0.26: v1.0.22's RAM word for word, the functions higher.
+val FIELD_ITEMS_GEN3_EVOLVED_V1_0_26: FieldItemFns by lazy {
+    FIELD_ITEMS_GEN3_EVOLVED.copy(
+        fieldControlsLocked = 0x0820B4B8L,
+        party = PARTY_ITEMS_GEN3_EVOLVED_V1_0_26,
+        fly = FLY_GEN3_EVOLVED_V1_0_26,
+        pc = PC_GEN3_EVOLVED_V1_0_26,
+    )
+}
+
+val PARTY_ITEMS_GEN3_EVOLVED_V1_0_26: PartyItemFns by lazy {
+    PARTY_ITEMS_GEN3_EVOLVED.copy(
+        getMonData = 0x081C5DFCL,
+        setMonData = 0x081C6E48L,
+    )
+}
+
+val PC_GEN3_EVOLVED_V1_0_26: PcFns by lazy {
+    PC_GEN3_EVOLVED.copy(
+        setupScript = 0x0820B554L,
+        specials = 0x0828C600L,
+        pcFn = 0x081E1495L,
+        codeCrcs = listOf(0xB41D4149L, 0xEA1DC0E5L),
+    )
+}
+
+val FLY_GEN3_EVOLVED_V1_0_26: FlyFns by lazy {
+    FLY_GEN3_EVOLVED.copy(
+        flagGet = 0x08149B40L,
+        setUpFieldMoveFly = 0x081A2CF8L,
+        getMapsecType = 0x081FB6F4L,
+        fadeScreen = 0x081568A0L,
+        lockControls = 0x0820B498L,
+        unlockControls = 0x0820B4ACL,
+        destinations = 0x08D90B74L,
+        codeCrcs = listOf(0x35EB0985L, 0xE2F42AA9L, 0x39D9EBB9L, 0x5B99A1A3L, 0xCF651F48L, 0xD0C96C35L, 0xDAA816E4L, 0x88BD5151L, 0xD51A151DL),
+        healWarp = HEAL_WARP_GEN3_EVOLVED_V1_0_26,
+        withoutMove = FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_0_26,
+    )
+}
+
+val HEAL_WARP_GEN3_EVOLVED_V1_0_26: HealWarp by lazy {
+    HEAL_WARP_GEN3_EVOLVED.copy(
+        toHealLocation = 0x081A1684L,
+        toMapWarp = 0x081A1600L,
+        returnToField = 0x08146420L,
+    )
+}
+
+val FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_0_26: FlyWithoutMove by lazy {
+    FLY_WITHOUT_MOVE_GEN3_EVOLVED.copy(
+        canLearn = 0x081CCE6CL,
+        checkBagHasItem = 0x08170304L,
+    )
+}
+
+// v1.1.7 (a rebuild: its RAM and code moved), every function found again the same ways and checked headless on v1.0.22's
+// save, which loads in it. Its ShowPokemonStorageSystemPC (still special 69) locks the field, fades and opens the boxes
+// without the PC's menu, as the game's own PCs do there. Its SetUpFieldMove_Fly also lets one map fly whatever its type
+// (SaveBlock1's location 0x3418, read by 0x081A8FB0 before the map type): that check is the gate here, taking no argument.
+val FIELD_ITEMS_GEN3_EVOLVED_V1_1_7: FieldItemFns by lazy {
+    FIELD_ITEMS_GEN3_EVOLVED.copy(
+        fieldControlsLocked = 0x08217034L,
+        codeCrcs = listOf(0x9BA38440L),
+        party = PARTY_ITEMS_GEN3_EVOLVED_V1_1_7,
+        fly = FLY_GEN3_EVOLVED_V1_1_7,
+        pc = PC_GEN3_EVOLVED_V1_1_7,
+    )
+}
+
+val PARTY_ITEMS_GEN3_EVOLVED_V1_1_7: PartyItemFns by lazy {
+    PARTY_ITEMS_GEN3_EVOLVED.copy(
+        getMonData = 0x081CE1BCL,
+        setMonData = 0x081CF208L,
+        party = 0x02034AC0L,
+        partyCount = 0x02034AB0L,
+        codeCrcs = listOf(0x8D4EA3CEL, 0xF9725112L),
+    )
+}
+
+val PC_GEN3_EVOLVED_V1_1_7: PcFns by lazy {
+    PC_GEN3_EVOLVED.copy(
+        setupScript = 0x082170D0L,
+        specials = 0x08299D30L,
+        pcFn = 0x081EA80DL,
+        codeCrcs = listOf(0xB41D4149L, 0x9149177FL),
+    )
+}
+
+val FLY_GEN3_EVOLVED_V1_1_7: FlyFns by lazy {
+    FLY_GEN3_EVOLVED.copy(
+        flagGet = 0x0814A350L,
+        setUpFieldMoveFly = 0x081A8FB0L,
+        mapHeader = 0,
+        getMapsecType = 0x08205248L,
+        fadeScreen = 0x0815749CL,
+        lockControls = 0x08217014L,
+        unlockControls = 0x08217028L,
+        partyMenuSlotId = 0x020349D5L,
+        destinations = 0x08D49FF0L,
+        codeCrcs = listOf(0x60330CBCL, 0xF72F8879L, 0x632CA73CL, 0x100A9934L, 0xC853E681L, 0x5509549AL, 0xEBC095A7L, 0xF2569416L, 0xD1FD634AL),
+        healWarp = HEAL_WARP_GEN3_EVOLVED_V1_1_7,
+        withoutMove = FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_1_7,
+    )
+}
+
+val HEAL_WARP_GEN3_EVOLVED_V1_1_7: HealWarp by lazy {
+    HEAL_WARP_GEN3_EVOLVED.copy(
+        toHealLocation = 0x081A7920L,
+        toMapWarp = 0x081A789CL,
+        returnToField = 0x081464D0L,
+        saveBlock2Ptr = 0x03005328L,
+    )
+}
+
+val FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_1_7: FlyWithoutMove by lazy {
+    FLY_WITHOUT_MOVE_GEN3_EVOLVED.copy(
+        canLearn = 0x081D55C0L,
+        canLearnCrc = 0xE2AE5E97L,
+        checkBagHasItem = 0x081720DCL,
     )
 }
 
@@ -2481,6 +3050,27 @@ val MISSIONS_RHYTHM: MissionTable by lazy {
     )
 }
 
+// Pokemon Rhythm (v1.7.1).gba: 86 quests.
+val MISSIONS_RHYTHM_V1_7_1: MissionTable by lazy {
+    MissionTable(
+        table = 0x0875E080L,
+        maxCount = 37,
+        layout = 2,
+        flagsAddr = 0x0203B174L,
+        flagsFirst = 0x900,
+        flagsCount = 0x1000,
+        lowFlagsOff = 0xEE0L,
+        recordStride = 20,
+        nameOff = 8,
+        textOff = 12,
+        unlockOff = 0,
+        doneOff = 2,
+        moreTables = listOf(0x087E8AC0L, 0x08E47F4CL),
+        moreCounts = listOf(37, 12),
+        categoryNames = listOf(0x09E454F6L, 0x0875F340L, 0x087F3780L),
+    )
+}
+
 // ---- gamedata/gen3/records/missions_quest_menu.toml ----
 
 // Pokemon Lazarus (v2.0).gba: 68 quests.
@@ -2519,6 +3109,18 @@ val MISSIONS_MARIOMON_V1_5_1: MissionTable by lazy {
     )
 }
 
+// Super Mariomon (v1.4.2).gba: 30 quests.
+val MISSIONS_MARIOMON_V1_4_2: MissionTable by lazy {
+    MissionTable(
+        table = 0x08E7CF58L,
+        maxCount = 30,
+        layout = 1,
+        rewardText = 0x08E7C979L,
+        questBitsOff = 0xF44L,
+        subBitsOff = 0xF58L,
+    )
+}
+
 // Super Mariomon (v1.3).gba: 30 quests.
 val MISSIONS_MARIOMON_V1_3: MissionTable by lazy {
     MissionTable(
@@ -2552,6 +3154,200 @@ val MISSIONS_MARIOMON_V1_2_1: MissionTable by lazy {
         rewardText = 0x08E74601L,
         questBitsOff = 0xF44L,
         subBitsOff = 0xF58L,
+    )
+}
+
+// ---- gamedata/gen3/records/platinum_emerald.toml ----
+
+val FIELD_ITEMS_PLATINUM_EMERALD: FieldItemFns by lazy {
+    FieldItemFns(
+        varGet = 0,
+        varSet = 0,
+        checkBagHasItem = 0,
+        removeBagItem = 0,
+        fieldControlsLocked = 0x081DD3F0L,
+        repelVar = 0,
+        items = 0,
+        codeCrcs = listOf(0x4BF59B3DL),
+        party = PARTY_ITEMS_PLATINUM_EMERALD,
+        fly = FLY_PLATINUM_EMERALD,
+        pc = PC_PLATINUM_EMERALD,
+        bagActions = false,
+        repelItems = emptySet(),
+    )
+}
+
+val PARTY_ITEMS_PLATINUM_EMERALD: PartyItemFns by lazy {
+    PartyItemFns(
+        getMonData = 0x0819E0C0L,
+        setMonData = 0x0819BDDCL,
+        itemNoEffect = null,
+        itemEffect = 0,
+        addBagItem = 0,
+        party = 0x02039418L,
+        partyCount = 0x02039D78L,
+        scratch = 0x0203FFF0L,
+        itemCount = 0,
+        unholdablePockets = emptySet(),
+        codeCrcs = listOf(0xED3E3DAEL, 0x03E020DFL),
+    )
+}
+
+val PC_PLATINUM_EMERALD: PcFns by lazy {
+    PcFns(
+        setupScript = 0x081DD4D0L,
+        special = 62,
+        specials = 0x0825ACC0L,
+        pcFn = 0x081B3B25L,
+        codeCrcs = listOf(0x734AAA4CL, 0x9C9D2DA7L),
+        requireFreeScratch = true,
+    )
+}
+
+val FLY_PLATINUM_EMERALD: FlyFns by lazy {
+    FlyFns(
+        flagGet = 0x0810F63CL,
+        badgeFlag = 5,
+        setUpFieldMoveFly = 0x08169ED4L,
+        mapHeader = 0,
+        getMapsecType = 0x081CDA7CL,
+        fadeScreen = 0x0811C8D4L,
+        lockControls = 0x081DD3D0L,
+        unlockControls = 0x081DD3E4L,
+        setFlyWarpDestination = 0,
+        partyMenuSlotId = 0x020359A1L,
+        destinations = 0x08BA6E34L,
+        firstMapsec = 0,
+        count = 150,
+        codeCrcs = listOf(0xCAD8C1C1L, 0xD4B054B6L, 0x6BB019CFL, 0x3B964C82L, 0x736693AAL, 0x5F4C0893L, 0x6F9C5514L, 0xC3C8AAD9L, 0x639B0938L, 0xA26647E2L, 0x617BFABBL),
+        flyTypes = setOf(2, 4),
+        extraMapsecs = emptyList(),
+        monMoveField = 20,
+        monEggField = 54,
+        healWarp = HEAL_WARP_PLATINUM_EMERALD,
+        withoutMove = FLY_WITHOUT_MOVE_PLATINUM_EMERALD,
+        regionOf = 0x081CD470L,
+        regionOpen = 0x08181528L,
+    )
+}
+
+val HEAL_WARP_PLATINUM_EMERALD: HealWarp by lazy {
+    HealWarp(
+        toHealLocation = 0x0815F858L,
+        toMapWarp = 0x0815F794L,
+        returnToField = 0x0810BDCCL,
+        saveBlock2Ptr = 0x0300529CL,
+        special = mapOf(15 to 11, 58 to 22, 73 to 21),
+        genderMapsec = 0,
+        maleHeal = 12,
+        femaleHeal = 13,
+    )
+}
+
+val FLY_WITHOUT_MOVE_PLATINUM_EMERALD: FlyWithoutMove by lazy {
+    FlyWithoutMove(
+        flags = emptyList(),
+        hmItem = 683,
+        canLearn = 0x0816E76CL,
+        canLearnCrc = 0x4F53F538L,
+        fieldMove = 5,
+        wholeParty = true,
+    )
+}
+
+val FIELD_ITEMS_PLATINUM_EMERALD_V0_54_8: FieldItemFns by lazy {
+    FieldItemFns(
+        varGet = 0,
+        varSet = 0,
+        checkBagHasItem = 0,
+        removeBagItem = 0,
+        fieldControlsLocked = 0x081E0E58L,
+        repelVar = 0,
+        items = 0,
+        codeCrcs = listOf(0xE867E80BL),
+        party = PARTY_ITEMS_PLATINUM_EMERALD_V0_54_8,
+        fly = FLY_PLATINUM_EMERALD_V0_54_8,
+        pc = PC_PLATINUM_EMERALD_V0_54_8,
+        bagActions = false,
+        repelItems = emptySet(),
+    )
+}
+
+val PARTY_ITEMS_PLATINUM_EMERALD_V0_54_8: PartyItemFns by lazy {
+    PartyItemFns(
+        getMonData = 0x081A19FCL,
+        setMonData = 0x0819F718L,
+        itemNoEffect = null,
+        itemEffect = 0,
+        addBagItem = 0,
+        party = 0x020395C8L,
+        partyCount = 0x02039F28L,
+        scratch = 0x0203FFF0L,
+        itemCount = 0,
+        unholdablePockets = emptySet(),
+        codeCrcs = listOf(0xED3E3DAEL, 0x03E020DFL),
+    )
+}
+
+val PC_PLATINUM_EMERALD_V0_54_8: PcFns by lazy {
+    PcFns(
+        setupScript = 0x081E0F38L,
+        special = 62,
+        specials = 0x0825EB78L,
+        pcFn = 0x081B752DL,
+        codeCrcs = listOf(0x734AAA4CL, 0x445A68E0L),
+        requireFreeScratch = true,
+    )
+}
+
+val FLY_PLATINUM_EMERALD_V0_54_8: FlyFns by lazy {
+    FlyFns(
+        flagGet = 0x08111228L,
+        badgeFlag = 5,
+        setUpFieldMoveFly = 0x0816BE9CL,
+        mapHeader = 0,
+        getMapsecType = 0x081D1490L,
+        fadeScreen = 0x0811E5B4L,
+        lockControls = 0x081E0E38L,
+        unlockControls = 0x081E0E4CL,
+        setFlyWarpDestination = 0,
+        partyMenuSlotId = 0x02035935L,
+        destinations = 0x08B9B908L,
+        firstMapsec = 0,
+        count = 150,
+        codeCrcs = listOf(0xCAD8C1C1L, 0x5CD3F78FL, 0x39FBC2B4L, 0x3B964C82L, 0xA597E309L, 0x21E81F00L, 0x22EA0BFFL, 0x312C0B2BL, 0x5CC8F2AAL, 0xA26647E2L, 0x617BFABBL),
+        flyTypes = setOf(2, 4),
+        extraMapsecs = emptyList(),
+        monMoveField = 20,
+        monEggField = 54,
+        healWarp = HEAL_WARP_PLATINUM_EMERALD_V0_54_8,
+        withoutMove = FLY_WITHOUT_MOVE_PLATINUM_EMERALD_V0_54_8,
+        regionOf = 0x081D0E84L,
+        regionOpen = 0x081843F4L,
+    )
+}
+
+val HEAL_WARP_PLATINUM_EMERALD_V0_54_8: HealWarp by lazy {
+    HealWarp(
+        toHealLocation = 0x08161800L,
+        toMapWarp = 0x08161790L,
+        returnToField = 0x0810D820L,
+        saveBlock2Ptr = 0x03005334L,
+        special = mapOf(15 to 11, 58 to 22, 73 to 21),
+        genderMapsec = 0,
+        maleHeal = 12,
+        femaleHeal = 13,
+    )
+}
+
+val FLY_WITHOUT_MOVE_PLATINUM_EMERALD_V0_54_8: FlyWithoutMove by lazy {
+    FlyWithoutMove(
+        flags = emptyList(),
+        hmItem = 683,
+        canLearn = 0x08170748L,
+        canLearnCrc = 0x4F53F538L,
+        fieldMove = 5,
+        wholeParty = true,
     )
 }
 
@@ -2823,5 +3619,147 @@ val TM_SAPPHIRE_REV0: TmFns by lazy {
         bagReturn = 0x080A5B40L,
         overworld = 0x080543A8L,
         codeCrcs = listOf(0xD38FC57EL, 0x2A0A6EBDL, 0x9F85C0F2L, 0x37AB1053L, 0x88079914L, 0xF9959006L, 0xA003C21AL, 0x9807B468L),
+    )
+}
+
+// TRAINER CARD (TrainerCard.kt / TrainerCardArt.kt's Ruby / Sapphire card): pret's pokeruby (rev 1 = rev 2 = Sapphire) built
+// clean, offsets by its include/global.h. SaveBlock1: flags +0x1220, vars +0x1340, gameStats +0x1540, museumPortraits +0x2EFC;
+// SaveBlock2: the dex's nationalMagic +0x1A, battleTower's totalBattleTowerWins +0x570 (its best streak, over 49 a star, +0x572).
+// FLAG_SYS_POKEDEX_GET 0x801, FLAG_BADGE01_GET 0x807, FLAG_SYS_NATIONAL_DEX 0x836, VAR_NATIONAL_DEX 0x4046.
+val TRAINER_CARD_RUBY: TrainerCardSave by lazy {
+    TrainerCardSave(
+        style = CardStyle.RUBY_SAPPHIRE,
+        gameStatsOff = 0x1540L,
+        flagsOff = 0x1220L,
+        varsOff = 0x1340L,
+        badgeFlag = 0x807,
+        pokedexFlag = 0x801,
+        nationalMagicOff = 0x1AL, // 0x18 + 2
+        nationalMagic = 0xDA,
+        nationalVar = 0x4046,
+        nationalVarValue = 0x302,
+        nationalFlag = 0x836,
+        dexFlags = RUBY_DEX_FLAGS,
+        regionalDex = HOENN_TO_NATIONAL,
+        museumWinnersOff = 0x2EFCL,
+        battleTowerOff = 0x570L,
+    )
+}
+
+// FireRed's struct Pokedex in SaveBlock2; SaveBlock1's copies of seen sit at Ruby / Sapphire's own places.
+val RUBY_DEX_FLAGS: DexFlags by lazy {
+    FIRERED_DEX_FLAGS.copy(
+        seenCopies = listOf(0x938L, 0x3A8CL),
+    )
+}
+
+// English rev 0: the same save, the font before rev 1 redrew six glyphs.
+val TRAINER_CARD_RUBY_REV0: TrainerCardSave by lazy {
+    TRAINER_CARD_RUBY.copy(
+        style = CardStyle.RUBY_SAPPHIRE_REV0,
+    )
+}
+
+// Royal Sapphire: Sapphire rev 1's save and card, its own front pics.
+val TRAINER_CARD_ROYAL_SAPPHIRE: TrainerCardSave by lazy {
+    TRAINER_CARD_RUBY.copy(
+        style = CardStyle.ROYAL_SAPPHIRE,
+    )
+}
+
+// ---- gamedata/gen3/records/super_emerald.toml ----
+
+val FIELD_ITEMS_SUPER_EMERALD: FieldItemFns by lazy {
+    FieldItemFns(
+        varGet = 0,
+        varSet = 0,
+        checkBagHasItem = 0,
+        removeBagItem = 0,
+        fieldControlsLocked = 0x082107B0L,
+        repelVar = 0,
+        items = 0,
+        codeCrcs = listOf(0xA5772B36L),
+        party = PARTY_ITEMS_SUPER_EMERALD,
+        fly = FLY_SUPER_EMERALD,
+        pc = PC_SUPER_EMERALD,
+        bagActions = false,
+        repelItems = emptySet(),
+    )
+}
+
+val PARTY_ITEMS_SUPER_EMERALD: PartyItemFns by lazy {
+    PartyItemFns(
+        getMonData = 0x081C6D28L,
+        setMonData = 0x081C7F48L,
+        itemNoEffect = null,
+        itemEffect = 0,
+        addBagItem = 0,
+        party = 0x020330CCL,
+        partyCount = 0x020330C4L,
+        scratch = 0x0203FFF0L,
+        itemCount = 0,
+        unholdablePockets = emptySet(),
+        codeCrcs = listOf(0x25F5342CL, 0x9EEC202CL),
+    )
+}
+
+val PC_SUPER_EMERALD: PcFns by lazy {
+    PcFns(
+        setupScript = 0x0821084CL,
+        special = 62,
+        specials = 0x0829DF98L,
+        pcFn = 0x081E4AFDL,
+        codeCrcs = listOf(0xB41D4149L, 0x406EF885L),
+        requireFreeScratch = true,
+    )
+}
+
+val FLY_SUPER_EMERALD: FlyFns by lazy {
+    FlyFns(
+        flagGet = 0x081215B8L,
+        badgeFlag = 0x86C,
+        setUpFieldMoveFly = 0x081AD204L,
+        mapHeader = 0,
+        getMapsecType = 0x081FFAF0L,
+        fadeScreen = 0x081512E4L,
+        lockControls = 0x08210790L,
+        unlockControls = 0x082107A4L,
+        setFlyWarpDestination = 0,
+        partyMenuSlotId = 0x02033015L,
+        destinations = 0x08F628C8L,
+        firstMapsec = 0,
+        count = 150,
+        codeCrcs = listOf(0xA3C35205L, 0x0A3F6193L, 0x886A8286L, 0x5D95D75DL, 0xF2EE7440L, 0x7C87F34FL, 0x730494C6L, 0xCFB4EC0CL, 0xB66BEFAAL),
+        flyTypes = setOf(2, 4),
+        extraMapsecs = emptyList(),
+        monMoveField = 20,
+        monEggField = 54,
+        healWarp = HEAL_WARP_SUPER_EMERALD,
+        withoutMove = FLY_WITHOUT_MOVE_SUPER_EMERALD,
+        regionOnly = 0x02034260L,
+    )
+}
+
+val HEAL_WARP_SUPER_EMERALD: HealWarp by lazy {
+    HealWarp(
+        toHealLocation = 0x0819F044L,
+        toMapWarp = 0x0819EFD0L,
+        returnToField = 0x08140890L,
+        saveBlock2Ptr = 0x03005158L,
+        special = mapOf(15 to 11, 58 to 22, 73 to 21),
+        genderMapsec = 0,
+        maleHeal = 12,
+        femaleHeal = 13,
+    )
+}
+
+val FLY_WITHOUT_MOVE_SUPER_EMERALD: FlyWithoutMove by lazy {
+    FlyWithoutMove(
+        flags = emptyList(),
+        hmItem = 683,
+        canLearn = 0x08143C48L,
+        canLearnCrc = 0xE6202136L,
+        itemOnly = true,
+        fieldMove = 5,
     )
 }

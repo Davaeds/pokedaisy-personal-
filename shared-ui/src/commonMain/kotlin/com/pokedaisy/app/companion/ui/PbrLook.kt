@@ -194,11 +194,13 @@ internal fun PbrText(
             if (first.size.width <= max || first.size.width == 0) first
             else measurer.measure(text, style(px * max / first.size.width * 0.98f), maxLines = 1, softWrap = false)
         }
+        val under = remember(layout, e) { layout.ownColor(PbrColors.TextEdge, Stroke(2 * e, join = StrokeJoin.Round)) }
+        val over = remember(layout, fill) { layout.ownColor(fill, androidx.compose.ui.graphics.drawscope.Fill) }
         Spacer(
             Modifier.size(with(density) { (layout.size.width + 2 * e).toDp() }, with(density) { (layout.size.height + 2 * e).toDp() })
                 .drawBehind {
-                    if (e > 0f) drawText(layout, PbrColors.TextEdge, Offset(e, e), drawStyle = Stroke(2 * e, join = StrokeJoin.Round))
-                    drawText(layout, fill, Offset(e, e), drawStyle = androidx.compose.ui.graphics.drawscope.Fill)
+                    if (e > 0f) drawText(under, PbrColors.TextEdge, Offset(e, e), drawStyle = Stroke(2 * e, join = StrokeJoin.Round))
+                    drawText(over, fill, Offset(e, e), drawStyle = androidx.compose.ui.graphics.drawscope.Fill)
                 },
         )
     }
@@ -237,7 +239,7 @@ private fun PbrMessage(text: String, unit: Float, modifier: Modifier = Modifier)
     Box(
         modifier.fillMaxWidth().height(with(d) { (30f * unit).toDp() }).drawBehind { drawRect(PbrColors.Message) },
         contentAlignment = Alignment.Center,
-    ) { PbrText(text, with(d) { (17f * unit).toDp() }, weight = FontWeight.SemiBold, edge = 0.dp) }
+    ) { PbrText(text, with(d) { (17f * unit).toDp() }, weight = FontWeight.Bold, edge = 0.dp) }
 }
 
 /** A type's tag on a move card: a glossy pill in the type's colour, a pale rim, its word white. */
@@ -384,18 +386,18 @@ internal fun PbrBattleControls(
                         PbrPage.PARTY -> {
                             val cancel: () -> Unit = { if (battleInputState == BATTLE_INPUT_PARTY_OPEN) battleInput?.back() else choosingMon = false }
                             CompanionBackHandler(enabled = enabled) { cancel() }
-                            val best = remember(party, foe, active) { recommendedSwitch(party, foe, active) }?.takeIf { showHints }
+                            val best = remember(party, foe, active, showHints) { if (showHints) recommendedSwitch(party, foe, active) else null }
                             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
                                 PbrPartyGrid(
                                     party, Modifier.weight(1f).fillMaxHeight(),
                                     tag = { mon ->
                                         when {
-                                            isOut(mon, active) -> tr("OUT") to Color(0xFF6E7C88)
                                             mon === best -> tr("BEST") to Color(0xFFC9A030)
+                                            isOut(mon, active, party) -> tr("OUT") to Color(0xFF6E7C88)
                                             else -> null
                                         }
                                     },
-                                    enabled = { enabled && canSendIn(it, active) }, pressesGame = true,
+                                    enabled = { enabled && canSendIn(it, active, party) }, pressesGame = true,
                                     onClick = { battleInput?.switchTo(it.personality) },
                                 )
                                 Spacer(Modifier.width(u(10f)))

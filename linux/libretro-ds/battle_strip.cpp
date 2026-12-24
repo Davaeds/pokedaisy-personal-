@@ -2,10 +2,13 @@
 #include "battle_strip.h"
 #include "data_gen.h"
 #include "companion.h"
+#include "battle_moves.h"
+#include "map_art.h"
 extern "C" {
 #include "pd_snapshot.h"
 }
 #include <algorithm>
+#include <cstring>
 
 bool DsBattleView::enabled(int slot) const {
   if(slot<0 || slot>=4)return false;
@@ -16,6 +19,11 @@ bool DsBattleView::enabled(int slot) const {
 namespace {
 using namespace pd_ds_data;
 std::vector<uint8_t> basePp;
+// A hack's own names and types, from its cart (ds_battle_use_cart); empty for a retail one.
+DsCartNames cart;
+std::vector<DsMoveRecord> cartMoves;
+bool known_species(int id,int retail){return id>=1 && id<(cart.species.empty()?retail:int(cart.species.size()));}
+bool known_move(int id,int retail){return id>=0 && id<(cart.moves.empty()?retail:int(cart.moves.size()));}
 // The cards' max PP: base PP and a fifth of it per PP Up (0 to 3), as the games count it; 0 when not known.
 int max_pp(int move,int ups){
   if(move<=0 || size_t(move)>=basePp.size() || ups<0 || ups>3)return 0;
@@ -51,7 +59,7 @@ DsBattleView read_gen4(const PkNdsFieldGame* game,uint32_t (*read32)(uint32_t)) 
   const auto mon=ctx+battle_offBattleMons;
   DsBattleView view;
   view.species=read32(mon)&0xffff;
-  if(view.species<1 || view.species>=int(std::size(species)))return {};
+  if(!known_species(view.species,int(std::size(species))))return {};
   view.personality=read32(mon+0x68);
   view.trainer=type&1;
   view.panel=step<=2?DsBattlePanel::Actions:DsBattlePanel::Moves;
@@ -59,7 +67,7 @@ DsBattleView read_gen4(const PkNdsFieldGame* game,uint32_t (*read32)(uint32_t)) 
   const auto pp=read32(mon+0x2c), ups=read32(mon+0x30);
   for(int slot=0;slot<4;++slot){
     const auto move=(read32(mon+0x0c+4*(slot/2))>>(16*(slot%2)))&0xffff;
-    if(move>=std::size(moves))return {};
+    if(!known_move(int(move),int(std::size(moves))))return {};
     view.moves[slot]=move;
     view.pp[slot]=(pp>>(8*slot))&0xff;
     const int most=max_pp(move,(ups>>(8*slot))&0xff);
@@ -102,7 +110,7 @@ DsBattleView read_gen5(const PkNdsFieldGame* game,uint32_t (*read32)(uint32_t)) 
   result.gen5=true;
   result.trainer=read32(setup)!=0;
   result.species=read32(mon+0x0c)&0xffff;
-  if(result.species<1 || result.species>=int(std::size(unovaSpecies)))return {};
+  if(!known_species(result.species,int(std::size(unovaSpecies))))return {};
   result.panel=panel==1?DsBattlePanel::Actions:DsBattlePanel::Moves;
   // BTL_POKEPARAM's id (Gen5Reader's GEN5_POKE_ID): the place in the party it came from, the player's 0 to 5. A
   // switch reorders the battle's own array, not this.
@@ -111,7 +119,7 @@ DsBattleView read_gen5(const PkNdsFieldGame* game,uint32_t (*read32)(uint32_t)) 
   for(int slot=0;slot<4;++slot){
     const auto offset=0x104+slot*14;
     const auto id=(read32(mon+(offset&~3u))>>((offset&3)*8))&0xffff;
-    if(id>=std::size(unovaMoves))return {};
+    if(!known_move(int(id),int(std::size(unovaMoves))))return {};
     const auto pp=offset+2;
     result.moves[slot]=id;
     result.pp[slot]=(read32(mon+(pp&~3u))>>((pp&3)*8))&0xff;
@@ -124,7 +132,46 @@ DsBattleView read_gen5(const PkNdsFieldGame* game,uint32_t (*read32)(uint32_t)) 
 }
 }
 
+uint32_t ds_gen4_battle(const PkNdsFieldGame* game,uint32_t (*read32)(uint32_t)){return gen4_battle_system(game,read32);}
+uint32_t ds_gen5_battle(const PkNdsFieldGame* game,uint32_t (*read32)(uint32_t)){return gen5_battle_proc(game,read32);}
+
 void ds_battle_set_base_pp(std::vector<uint8_t> table){basePp=std::move(table);}
+
+DsGame ds_battle_base(const PkNdsFieldGame* game,const char* code){
+  // Origin HeartGold's battle engine is its own (battleManagerPtr); Diamond / Pearl have no strip.
+  if(!game || !code || game->battleManagerPtr)return DsGame::Unsupported;
+  if(game->gen==5)return game->battleOverlay==167?DsGame::Black2:DsGame::Black;
+  if(!std::strncmp(code,"CPU",3))return DsGame::Platinum;
+  return !std::strncmp(code,"IPK",3) || !std::strncmp(code,"IPG",3)?DsGame::Johto:DsGame::Unsupported;
+}
+void ds_battle_use_retail(){cart={};cartMoves.clear();}
+const DsBattleStyle* ds_battle_use_cart(const std::vector<uint8_t>& rom,const PkNdsFieldGame* game,const char* code){
+  ds_battle_use_retail();
+  const auto base=ds_battle_base(game,code);
+  if(base==DsGame::Unsupported)return nullptr;
+  auto names=ds_cart_names(rom,base);
+  auto records=ds_move_records(rom,base,true);
+  if(names.moves.empty() || records.size()<names.moves.size()*3/4)return nullptr;
+  // Gen 4's type 9 is the "???" one move of retail's has (CURSE): a hack with more of them made it Fairy.
+  if(!ds_unova(base) && std::count_if(records.begin(),records.end(),[](const DsMoveRecord& r){return r.pp>0 && r.type==9;})>2)
+    for(auto& r:records)if(r.type==9)r.type=18;
+  cart=std::move(names);cartMoves=std::move(records);
+  std::vector<uint8_t> pp(cartMoves.size());
+  std::transform(cartMoves.begin(),cartMoves.end(),pp.begin(),[](const DsMoveRecord& r){return uint8_t(std::clamp(r.pp,0,64));});
+  ds_battle_set_base_pp(std::move(pp));
+  return ds_battle_style(base==DsGame::Platinum?sha1:base==DsGame::Black2?black2Sha1:base==DsGame::Black?blackSha1:
+                         std::strncmp(code,"IPG",3)?heartGoldSha1:soulSilverSha1);
+}
+const char* ds_battle_move(const DsBattleView& view,int slot){
+  const int id=view.moves[slot];
+  if(!cart.moves.empty())return id>0 && size_t(id)<cart.moves.size()?cart.moves[id].c_str():"";
+  return ds_move(id,view.gen5?DsGame::Black:DsGame::Platinum);
+}
+int ds_battle_move_type(const DsBattleView& view,int slot){
+  const int id=view.moves[slot];
+  if(!cart.moves.empty())return id>0 && size_t(id)<cartMoves.size()?cartMoves[id].type:-1;
+  return ds_move_type(id,view.gen5?DsGame::Black:DsGame::Platinum);
+}
 
 DsBattleView ds_read_battle(const PkNdsFieldGame* game,uint32_t (*read32)(uint32_t),int scene) {
   if(!game || game->battleManagerPtr || !(scene&PK_NDS_FIELD_TOUCH_BATTLE_MENU))return {};
@@ -146,8 +193,10 @@ void ds_read_battle_companion(const PkNdsFieldGame* game,uint32_t (*read32)(uint
   };
   auto u16=[](const uint8_t* b){return unsigned(b[0]) | (unsigned(b[1])<<8);};
   const bool gen5=game->gen==5;
+  const auto same_species=[&](int a,int b){return ds_base_species(a,save.game)==ds_base_species(b,save.game);};
   uint32_t foeParty=0,foePersonality=0;
-  std::array<uint32_t,2> identities{},mons{};
+  // Yours left, the foe's left, then a double's right ones; which of yours the game is asking (BATTLE INFO's side).
+  std::array<uint32_t,4> identities{},mons{};
   if(gen5){
     // Gen5Reader.Gen5Battle: setup and the battle module's two client parties.
     const auto proc=gen5_battle_proc(game,read32);
@@ -155,38 +204,47 @@ void ds_read_battle_companion(const PkNdsFieldGame* game,uint32_t (*read32)(uint
     const auto setup=read32(proc+0x10),main=read32(proc+game->offProcWork);
     if(!in_ram(setup,0x28) || !in_ram(main,0xe8))return;
     const auto rule=read32(setup+4);
-    if(rule!=0)return; // Suggestions target one foe at a time.
+    // 1 a double, 2 a triple (its middle ones): a second Pokemon a side; 3 a rotation, one out at a time.
+    out.isDouble=rule!=0;
     out.isTrainer=read32(setup)!=0;
     foeParty=read32(setup+0x28);
-    mons={read32(main+0xcc),read32(main+0xe8)};
+    const bool second=rule==1 || rule==2;
+    mons={read32(main+0xcc),read32(main+0xe8),second?read32(main+0xd0):0,second?read32(main+0xec):0};
+    const auto client=read32(main+game->offClient);
+    out.asksRight=second && in_ram(client,0x54) && mons[2] && read32(client+0x08)==mons[2];
   }else{
     // Gen4Reader.Gen4Battle: BattleSystem.parties and BattleContext.battleMons.
     const auto system=gen4_battle_system(game,read32);
     if(!in_ram(system,std::max<unsigned>(game->offBattleContext,0x6c)))return;
     const auto ctx=read32(system+game->offBattleContext);
-    if(!in_ram(ctx,battle_offBattleMons+2*0xc0))return;
+    if(!in_ram(ctx,battle_offBattleMons+4*0xc0))return;
     const auto type=read32(system+battle_offBattleType);
-    if(type&2)return;
+    out.isDouble=(type&2)!=0;
     out.isTrainer=(type&1)!=0;
+    // BattleContext.curCommandState, a byte a battler: the second is asked once the first has picked.
+    const auto step=read32(ctx);
+    const auto picking=[&](int i){const unsigned n=(step>>(8*i))&0xff;return n>=1 && n<=10;};
+    out.asksRight=out.isDouble && !picking(0) && picking(2);
     foeParty=read32(system+0x6c);
-    for(unsigned i=0;i<mons.size();++i)mons[i]=ctx+battle_offBattleMons+i*0xc0;
+    for(unsigned i=0;i<(out.isDouble?4u:2u);++i)mons[i]=ctx+battle_offBattleMons+i*0xc0;
   }
   for(unsigned i=0;i<mons.size();++i){
-    const auto* b=at(mons[i],gen5?0x140:0xc0);
+    const auto* b=mons[i]?at(mons[i],gen5?0x142:0xc0):nullptr;
     if(!b)continue;
     auto& m=out.battlers[i];
     const int speciesId=u16(b+(gen5?0x0c:0));
-    if(speciesId<1 || speciesId>(gen5?649:493))continue;
+    if(!ds_known_species(speciesId,save.game))continue;
     m.level=b[gen5?0x18:0x34];
     if(m.level<1 || m.level>100)continue;
     m.maxHp=gen5?u16(b+0x0e):int(read32(mons[i]+0x50));
     if(m.maxHp<=0 || m.maxHp>999)continue;
-    m.species=speciesId;
+    // BTL_POKEPARAM's form as it is now (Gen5Reader's GEN5_POKE_FORM).
+    m.species=gen5?ds_form_species(speciesId,b[0x141],save.game):speciesId;
     m.hp=std::clamp(gen5?int(u16(b+0x10)):int(read32(mons[i]+0x4c)),0,m.maxHp);
     const unsigned types=gen5?0xf8:0x24;
     auto battle_type=[&](int type) {
       if(gen5 && type>=9)++type; // The portable chart keeps the Gen 4 gap at 9.
-      return type<=17 && type!=9?type:PD_TYPE_NONE;
+      return type<=(save.game==DsGame::Boundless?18:17) && type!=9?type:PD_TYPE_NONE; // 18: its Fairy
     };
     m.type1=battle_type(b[types]);
     m.type2=battle_type(b[types+1]);
@@ -195,35 +253,96 @@ void ds_read_battle_companion(const PkNdsFieldGame* game,uint32_t (*read32)(uint
       m.moves[k]=u16(b+(gen5?0x104+k*14:0x0c+k*2));
       m.pp[k]=b[gen5?0x106+k*14:0x2c+k];
     }
+    // The battle's own stats and stages (decodeGen4BattleMon / decodeGen5BattleMon), in the shared order: Attack, Defense,
+    // Speed, Sp. Atk, Sp. Def; Gen 5 keeps Speed last.
+    static constexpr int GEN5_ORDER[5]={0,1,4,2,3};
+    for(int k=0;k<5;++k){
+      const int from=gen5?GEN5_ORDER[k]:k;
+      m.stats[k]=u16(b+(gen5?0xee:2)+2*from);
+      m.stages[k+1]=static_cast<signed char>(std::clamp<int>(b[(gen5?0xfc:0x19)+from],0,12)-6);
+    }
+    for(int k=5;k<7;++k)m.stages[k+1]=static_cast<signed char>(std::clamp<int>(b[(gen5?0xfc:0x19)+k],0,12)-6);
+    m.heldItem=u16(b+(gen5?0x12:0x78));
+    m.ability=gen5?int(u16(b+0x16)):int(b[0x27]);
+    m.hasFacts=m.stats[0]>0 && m.stats[1]>0;
     identities[i]=gen5?b[0x19]:read32(mons[i]+0x68);
     if(i==PD_POS_OPPONENT_LEFT){
       if(gen5)out.foeActive=identities[i]%6;
       else foePersonality=identities[i];
     }
   }
-  if(!out.battlers[PD_POS_PLAYER_LEFT].species || !out.battlers[PD_POS_OPPONENT_LEFT].species)return;
+  if(!out.battlers[PD_POS_PLAYER_LEFT].species && !out.battlers[2].species)return;
+  if(!out.battlers[PD_POS_OPPONENT_LEFT].species && !out.battlers[3].species)return;
   out.valid=out.inBattle=true;
   auto copy=[](pd_mon& dst,const DsMon& src){
     dst.species=src.species;dst.level=src.level;dst.hp=src.hp;dst.maxHp=src.maxHp;
-    dst.status=src.status;dst.personality=src.personality;dst.egg=src.egg;
+    dst.status=src.status;dst.personality=src.personality;dst.egg=src.egg;dst.shiny=src.shiny;
     std::copy(src.moves.begin(),src.moves.end(),dst.moves);
     std::copy(src.pp.begin(),src.pp.end(),dst.pp);
+    dst.heldItem=src.heldItem;
+    dst.stats.valid=src.stats[1]>0; // the party fields (pd_bn_from_party)
+    for(int k=0;k<6;++k)dst.stats.values[k]=src.stats[k];
   };
   for(const auto& mon:save.party){
     if(out.partyCount==PD_PARTY_SIZE)break;
     copy(out.party[out.partyCount++],mon);
   }
-  // The active slot's save record can lag HP and PP during a turn.
-  const auto& live=out.battlers[PD_POS_PLAYER_LEFT];
-  for(int i=0;i<out.partyCount;++i){
-    auto& mon=out.party[i];
-    const auto id=identities[PD_POS_PLAYER_LEFT];
-    const bool same=gen5?id==unsigned(i):id==mon.personality;
-    if(!same || live.species!=mon.species)continue;
-    mon.hp=live.hp;mon.maxHp=live.maxHp;mon.status=live.status;
-    std::copy(std::begin(live.moves),std::end(live.moves),mon.moves);
-    std::copy(std::begin(live.pp),std::end(live.pp),mon.pp);
-    break;
+  // The benched ones as the battle has them: the save's party is only written when it ends, so a Pokemon fainted or
+  // levelled up in it read as before until then (Gen5Reader's withBattle). Not where the battle set the level lower (a
+  // facility's level 50).
+  if(gen5){
+    const auto proc=gen5_battle_proc(game,read32);
+    const auto main=proc?read32(proc+game->offProcWork):0;
+    for(int i=0;in_ram(main,0xe4) && i<PD_PARTY_SIZE;++i){
+      const auto addr=read32(main+0xcc+4*i);
+      const auto* b=addr?at(addr,0x142):nullptr;
+      const int slot=b?b[0x19]:PD_PARTY_SIZE;
+      if(slot>=out.partyCount || !same_species(int(u16(b+0x0c)),out.party[slot].species) || b[0x18]<out.party[slot].level)continue;
+      const int most=u16(b+0x0e);
+      if(most<=0 || most>999)continue;
+      auto& mon=out.party[slot];
+      mon.species=ds_form_species(int(u16(b+0x0c)),b[0x141],save.game); // one that changed form in the battle
+      mon.level=b[0x18];mon.maxHp=most;mon.hp=std::min<int>(u16(b+0x10),most);
+    }
+  }else{
+    const auto system=gen4_battle_system(game,read32);
+    const auto party=in_ram(system,0x6c)?read32(system+0x68):0;
+    if(in_ram(party,8) && int(read32(party+4))==out.partyCount)for(int i=0;i<out.partyCount;++i){
+      const auto* record=at(party+8+i*monSize,monSize);
+      DsMon mon;
+      if(!record || !ds_decode_mon(record,monSize,mon,save.game) || mon.personality!=out.party[i].personality ||
+         mon.species!=out.party[i].species || mon.level<out.party[i].level)continue;
+      out.party[i].level=mon.level;out.party[i].hp=mon.hp;out.party[i].maxHp=mon.maxHp;out.party[i].status=mon.status;
+    }
+  }
+  // The active slots' records can lag HP and PP during a turn.
+  for(int pos=0;pos<4;pos+=2){
+    const auto& live=out.battlers[pos];
+    if(!live.species)continue;
+    for(int i=0;i<out.partyCount;++i){
+      auto& mon=out.party[i];
+      const bool same=gen5?identities[pos]==unsigned(i):identities[pos]==mon.personality;
+      if(!same || !same_species(live.species,mon.species))continue;
+      mon.hp=live.hp;mon.maxHp=live.maxHp;if(!gen5)mon.status=live.status;
+      std::copy(std::begin(live.moves),std::end(live.moves),mon.moves);
+      std::copy(std::begin(live.pp),std::end(live.pp),mon.pp);
+      break;
+    }
+  }
+  // The foe's party record names its shininess even in a wild battle (both games keep the wild foe in the same
+  // party structure the trainers' is read from), which SHINY ALERT counts on. The list below is a trainer's team.
+  if(in_ram(foeParty,8)){
+    const unsigned wildCount=read32(foeParty+4), stride=gen5?unova_monSize:monSize;
+    if(wildCount>0 && wildCount<=PD_PARTY_SIZE){
+      const auto* record=at(foeParty+8,stride);
+      DsMon foe;
+      if(record && ds_decode_mon(record,stride,foe,save.game) &&
+         same_species(foe.species,out.battlers[PD_POS_OPPONENT_LEFT].species)){
+        out.battlers[PD_POS_OPPONENT_LEFT].shiny=foe.shiny;
+        out.battlers[PD_POS_OPPONENT_LEFT].hasIvs=true;
+        for(int k=0;k<6;++k)out.battlers[PD_POS_OPPONENT_LEFT].ivs[k]=foe.ivs[k];
+      }
+    }
   }
   if(!out.isTrainer || !in_ram(foeParty,8)){out.foeActive=-1;return;}
   const unsigned count=read32(foeParty+4), stride=gen5?unova_monSize:monSize;
@@ -240,6 +359,24 @@ void ds_read_battle_companion(const PkNdsFieldGame* game,uint32_t (*read32)(uint
   }
   out.foeCount=int(count);
   if(out.foeActive>=out.foeCount)out.foeActive=-1;
+  if(out.foeActive>=0){
+    auto& foe=out.foes[out.foeActive];
+    const int now=out.battlers[PD_POS_OPPONENT_LEFT].species;
+    if(now && same_species(now,foe.species))foe.species=now;
+  }
+}
+
+void ds_battle_party(DsCompanion& save,const pd_snapshot& battle){
+  if(!battle.valid || !battle.inBattle)return;
+  for(int i=0;i<battle.partyCount && size_t(i)<save.party.size();++i){
+    const auto& from=battle.party[i];
+    auto& mon=save.party[i];
+    if(mon.egg || ds_base_species(mon.species,save.game)!=ds_base_species(from.species,save.game) || mon.personality!=from.personality)continue;
+    mon.species=from.species;
+    mon.level=from.level;mon.hp=from.hp;mon.maxHp=from.maxHp;mon.status=from.status;
+    std::copy(std::begin(from.moves),std::end(from.moves),mon.moves.begin());
+    std::copy(std::begin(from.pp),std::end(from.pp),mon.pp.begin());
+  }
 }
 
 // The ball rows are the companion's battle read, a ball to a slot. Gen 4 fights on its own copy of the party
@@ -251,7 +388,7 @@ void ds_read_battle_balls(const PkNdsFieldGame* game,uint32_t (*read32)(uint32_t
   view.partyBalls={};view.foeBalls={};
   pd_snapshot info;
   ds_read_battle_companion(game,read32,ram,ramSize,save,info);
-  if(!info.valid)return;
+  if(!info.valid || info.isDouble)return;
   auto state=[](int species,int hp,uint32_t status)->uint8_t {return !species?0:hp<=0?3:status?2:1;};
   for(int i=0;i<info.partyCount;++i)
     view.partyBalls[i]=state(info.party[i].species,info.party[i].egg?1:info.party[i].hp,info.party[i].status);
@@ -290,7 +427,7 @@ void ds_read_battle_balls(const PkNdsFieldGame* game,uint32_t (*read32)(uint32_t
         const int speciesId=read32(mon+0x0c)&0xffff;
         const int slot=int((read32(mon+0x18)>>8)&0xff)%6;
         const auto& known=client?info.foes[slot]:info.party[slot];
-        if(slot>=(client?info.foeCount:info.partyCount) || !speciesId || known.species!=speciesId || known.egg)continue;
+        if(slot>=(client?info.foeCount:info.partyCount) || !speciesId || ds_base_species(known.species,save.game)!=speciesId || known.egg)continue;
         (client?view.foeBalls:view.partyBalls)[slot]=state(speciesId,int(read32(mon+0x10)&0xffff),known.status);
       }
   }
@@ -298,12 +435,15 @@ void ds_read_battle_balls(const PkNdsFieldGame* game,uint32_t (*read32)(uint32_t
 }
 
 const char* ds_battle_species(const DsBattleView& view){
+  if(!cart.species.empty())return view.species>0 && size_t(view.species)<cart.species.size()?cart.species[view.species].c_str():"";
   return view.gen5?unovaSpecies[view.species]:species[view.species];
 }
 
 void DsBattleStrip::select(const DsBattleView& view,int dx,int dy,bool accept,bool back) {
   if(view.panel!=panel && view.panel==DsBattlePanel::Moves){
-    moveFocus=0;
+    if(!moveKept||moveSpecies!=view.species||movePersonality!=view.personality||movePartySlot!=view.partySlot||
+       !view.moves[moveFocus])moveFocus=0;
+    moveKept=true;moveSpecies=view.species;movePersonality=view.personality;movePartySlot=view.partySlot;
     moveReadyFrames=0;
     while(moveFocus<3 && !view.enabled(moveFocus))++moveFocus;
   }

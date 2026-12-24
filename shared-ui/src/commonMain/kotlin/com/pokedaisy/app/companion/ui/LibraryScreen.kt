@@ -1,5 +1,14 @@
 package com.pokedaisy.app.companion.ui
 
+import androidx.compose.foundation.focusable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import kotlin.math.roundToInt
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.basicMarquee
@@ -39,6 +48,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
@@ -328,7 +338,11 @@ fun LibraryRomTile(
 private fun Modifier.titleMarquee(): Modifier = basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1000)
 
 @Composable
-fun LibraryCover(bitmap: ImageBitmap?, category: RomCategory?, m: GbaTextMetrics, modifier: Modifier = Modifier) {
+fun LibraryCover(
+    bitmap: ImageBitmap?, category: RomCategory?, m: GbaTextMetrics, modifier: Modifier = Modifier,
+    /** A randomized copy (UPR's, the library's RANDOMIZE's): a die on its cover. */
+    randomized: Boolean = false,
+) {
     val u = m.u
     Box(
         modifier = modifier
@@ -339,16 +353,28 @@ fun LibraryCover(bitmap: ImageBitmap?, category: RomCategory?, m: GbaTextMetrics
                 drawContent()
                 val px = u.toPx()
                 drawLayeredFrame(listOf(OptionColors.frameDark to px, OptionColors.frameLight to px), radius = 3 * px)
+                // Over the art and the frame: a randomized copy's die, bottom right.
+                if (randomized) drawRandomBadge()
             },
         contentAlignment = Alignment.Center,
     ) {
         val shown = bitmap
         if (shown != null) {
+            // The whole cover, never cut to the square: one of another shape (a box's art) gets the room beside it
+            // filled by itself, cropped and dimmed.
+            val square = kotlin.math.abs(shown.width.toFloat() / shown.height - 1f) < 0.03f
+            if (!square) Image(
+                bitmap = shown,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize().drawWithContent { drawContent(); drawRect(Color.Black.copy(alpha = 0.55f)) },
+                contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.None,
+            )
             Image(
                 bitmap = shown,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
+                contentScale = if (square) ContentScale.Crop else ContentScale.Fit,
                 filterQuality = FilterQuality.None,
             )
         } else {
@@ -388,21 +414,53 @@ fun LibraryFrame(
     BoxWithConstraints(modifier.fillMaxSize()) {
         // MENU BAR: AUTO = down the left of a wide screen, along the bottom of a tall one; or the side the player picked.
         val place = com.pokedaisy.app.companion.ui.theme.CustomLook.menuBarPlace.on(maxWidth >= maxHeight)
+        val left = place == com.pokedaisy.app.companion.ui.theme.MenuBarPlace.LEFT
+        val right = place == com.pokedaisy.app.companion.ui.theme.MenuBarPlace.RIGHT
+        val topBar = place == com.pokedaisy.app.companion.ui.theme.MenuBarPlace.TOP
+        val bottomBar = place == com.pokedaisy.app.companion.ui.theme.MenuBarPlace.BOTTOM
+        // The screen's own edges (a phone's notch, status bar and home indicator: [LocalEdgeInsets]): the backdrop, the
+        // header band and the menu bar run under them, their contents stay clear.
+        val e = LocalEdgeInsets.current
+        val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
+        val es = e.calculateStartPadding(dir)
+        val ee = e.calculateEndPadding(dir)
+        val et = e.calculateTopPadding()
+        val eb = e.calculateBottomPadding()
         AppBackdrop(logos = true)
         Row(Modifier.fillMaxSize()) {
-            if (place == com.pokedaisy.app.companion.ui.theme.MenuBarPlace.LEFT) LibraryNav(section, vertical = true, m, small, toolsBadge = toolsBadge, top = libraryMargin, onPick = onSection)
+            if (left) LibraryNav(section, vertical = true, m, small, toolsBadge = toolsBadge, top = libraryMargin, onPick = onSection,
+                edge = PaddingValues(start = es, top = et, bottom = eb))
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                if (showHeader) LibraryHeaderBar(if (compactTitle) "" else "POKéDAISY", m, compactActions = compactHeader, actions = header)
-                if (place == com.pokedaisy.app.companion.ui.theme.MenuBarPlace.TOP) LibraryNav(section, vertical = false, m, small, toolsBadge = toolsBadge, far = true, onPick = onSection)
+                val sides = PaddingValues(start = if (left) 0.dp else es, end = if (right) 0.dp else ee)
+                if (showHeader) LibraryHeaderBar(if (compactTitle) "" else "POKEDAISY", m, compactActions = compactHeader, actions = header,
+                    edge = PaddingValues(start = sides.calculateStartPadding(dir), end = sides.calculateEndPadding(dir), top = et))
+                if (topBar) LibraryNav(section, vertical = false, m, small, toolsBadge = toolsBadge, far = true, onPick = onSection,
+                    edge = PaddingValues(start = sides.calculateStartPadding(dir), end = sides.calculateEndPadding(dir), top = if (showHeader) 0.dp else et))
                 if (showHeader) Spacer(Modifier.height(headerGap))
-                content()
-                if (place == com.pokedaisy.app.companion.ui.theme.MenuBarPlace.BOTTOM) LibraryNav(section, vertical = false, m, small, toolsBadge = toolsBadge, onPick = onSection)
+                Column(Modifier.weight(1f).fillMaxWidth().padding(sides)
+                    .padding(top = if (showHeader || topBar) 0.dp else et, bottom = if (bottomBar) 0.dp else eb)) {
+                    CompositionLocalProvider(LocalEdgeBelow provides if (bottomBar) 0.dp else eb) { content() }
+                }
+                if (bottomBar) LibraryNav(section, vertical = false, m, small, toolsBadge = toolsBadge, onPick = onSection,
+                    edge = PaddingValues(start = sides.calculateStartPadding(dir), end = sides.calculateEndPadding(dir), bottom = eb))
             }
-            if (place == com.pokedaisy.app.companion.ui.theme.MenuBarPlace.RIGHT) LibraryNav(section, vertical = true, m, small, toolsBadge = toolsBadge, top = libraryMargin, far = true, onPick = onSection)
+            if (right) LibraryNav(section, vertical = true, m, small, toolsBadge = toolsBadge, top = libraryMargin, far = true, onPick = onSection,
+                edge = PaddingValues(end = ee, top = et, bottom = eb))
         }
         overlays()
     }
 }
+
+/**
+ * How far the screen's own edges reach into the page: a phone's notch / Dynamic Island, status bar and home indicator
+ * (iOS, which draws the library edge to edge) or Android's own bar (the app's EdgeToEdge.kt). The library's backdrop, header band and menu bar run under them and keep
+ * their contents clear. Never the keyboard's: the menu bar stays put while one is up. Zero where the page is already
+ * laid out inside them.
+ */
+val LocalEdgeInsets = staticCompositionLocalOf { PaddingValues(0.dp) }
+
+/** Of those, what's right under the library's games: an immersive view's art goes on down to the screen's edge. */
+internal val LocalEdgeBelow = staticCompositionLocalOf { 0.dp }
 
 /**
  * The library's / TOOLS' / Settings' / the tools' header: a band along the top of the screen, its full width (the user's
@@ -420,6 +478,8 @@ fun LibraryHeaderBar(
     leading: (@Composable () -> Unit)? = null,
     /** [actions] for when they'd cut the title short (the user's call: fewer, narrower buttons, the whole name kept). */
     compactActions: (@Composable RowScope.() -> Unit)? = null,
+    /** The screen's edges the band runs under ([LocalEdgeInsets]): its contents kept that far in. */
+    edge: PaddingValues = PaddingValues(0.dp),
     actions: @Composable RowScope.() -> Unit = {},
 ) { KeepCaps {
     val u = m.u
@@ -458,7 +518,8 @@ fun LibraryHeaderBar(
                     openTop = true, openLeft = true, openRight = true,
                 )
             }
-            .padding(start = sidePad, end = endPad, top = u * (if (short) 3 else 7), bottom = u * (if (short) 3 else 7)),
+            .padding(edge)
+            .padding(start = sidePad, end = endPad, top = u * (if (short) 3 else if (modernView) 5 else 7), bottom = u * (if (short) 3 else if (modernView) 5 else 7)),
     ) {
         if (onBack != null) {
             CompanionBackHandler(onBack = onBack)
@@ -498,7 +559,8 @@ fun LibraryHeaderIcon(icon: ImageVector, label: String, m: GbaTextMetrics, modif
         // A round see-through button on the blue band, the icon white.
         val interaction = remember { MutableInteractionSource() }
         val focused by interaction.collectIsFocusedAsState()
-        val circle = m.rowHeight * if (short) 0.9f else 1.05f
+        // Near a finger's size on a handheld (the user's call on the Retroid Pocket 6, 2026-12-20); narrower where the title needs the room.
+        val circle = m.rowHeight * if (short) 1.05f else if (compact) 1.15f else 1.4f
         Box(
             modifier.size(circle)
                 .gbaFocusRing(cursor || focused, androidx.compose.foundation.shape.CircleShape)
@@ -517,7 +579,7 @@ fun LibraryHeaderIcon(icon: ImageVector, label: String, m: GbaTextMetrics, modif
 /** A host's available game actions, drawn by one shared menu. [opens] lets a launcher retain its cursor for a page. */
 class LibraryMenuItem(
     val label: String, val icon: ImageVector, val danger: Boolean = false, val opens: Boolean = false,
-    val pixel: List<String>? = null, val onClick: () -> Unit,
+    val pixel: List<String>? = null, val badge: String? = null, val onClick: () -> Unit,
 )
 
 private val LibraryMenuBorder get() = if (OptionColors.dark) Color(0xFF4A5262) else Color(0xFFA8A8B0)
@@ -525,13 +587,20 @@ private val LibraryMenuBorder get() = if (OptionColors.dark) Color(0xFF4A5262) e
 @Composable
 fun LibraryGameMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<LibraryMenuItem>, m: GbaTextMetrics, screenSize: DpSize) {
     @Composable
-    fun MenuItem(item: LibraryMenuItem, odd: Boolean = items.indexOf(item) % 2 == 1) {
+    fun MenuItem(item: LibraryMenuItem, odd: Boolean = items.indexOf(item) % 2 == 1, at: Int = items.indexOf(item)) {
         val fg = if (item.danger) OptionColors.value else OptionColors.label
         DropdownMenuItem(
             // A step smaller than the list's text, in roomier rows (the user's call).
-            text = { GbaText(item.label, fg, if (item.danger) OptionColors.valueShadow else OptionColors.labelShadow, rememberGbaTextMetrics(1f)) },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GbaText(item.label, fg, if (item.danger) OptionColors.valueShadow else OptionColors.labelShadow, rememberGbaTextMetrics(1f))
+                    item.badge?.let {
+                        OptionBadge(it, rememberGbaTextMetrics(0.85f), Modifier.padding(start = m.u * 4), fill = OptionColors.newBadge)
+                    }
+                }
+            },
             // Every other row banded, so a long menu is easy to follow across.
-            modifier = Modifier.heightIn(min = 52.dp).widthIn(min = 240.dp)
+            modifier = Modifier.menuIn(delayMs = minOf(at, 8) * 14).heightIn(min = 52.dp).widthIn(min = 240.dp)
                 .then(if (odd) Modifier.background(OptionColors.rowStripe) else Modifier),
             leadingIcon = {
                 val px = item.pixel
@@ -552,13 +621,17 @@ fun LibraryGameMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<Librar
     // CornerBasedShape - no pixel steps possible), and a subtle 1u frame
     // just inside it rather than Material's smooth-rounded edge.
     val u = m.u
-    MaterialTheme(shapes = MaterialTheme.shapes.copy(extraSmall = RoundedCornerShape(0.dp))) {
+    // RETRO's windows: their small cut corners and dark line (CutBoxes.kt).
+    val cut = cutBoxes
+    val corner = if (cut) androidx.compose.foundation.shape.CutCornerShape(u * CUT_CORNER) else RoundedCornerShape(0.dp)
+    MaterialTheme(shapes = MaterialTheme.shapes.copy(extraSmall = corner)) {
         DropdownMenu(
             expanded = expanded, onDismissRequest = onDismiss,
             modifier = Modifier
-                .background(OptionColors.titleFill)
+                .background(if (cut) OptionColors.listFill else OptionColors.titleFill)
                 .drawWithContent {
                     drawContent()
+                    if (cut) { val px = u.toPx(); drawCutLine(CUT_CORNER * px, cutLineWidth(px), cutLine); return@drawWithContent }
                     drawLayeredFrame(listOf(LibraryMenuBorder to u.toPx()), radius = 0f)
                 },
         ) {
@@ -571,9 +644,9 @@ fun LibraryGameMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<Librar
                 Row(rowWidth.height(IntrinsicSize.Min)) {
                     val column = if (upright) Modifier.weight(1f) else Modifier.width(IntrinsicSize.Max)
                     // Banded like a chess board: a row's band flips from one column to the next.
-                    Column(column) { items.take(half).forEachIndexed { i, it -> MenuItem(it, odd = i % 2 == 1) } }
+                    Column(column) { items.take(half).forEachIndexed { i, it -> MenuItem(it, odd = i % 2 == 1, at = i) } }
                     Box(Modifier.fillMaxHeight().padding(vertical = u * 4).width(u).background(LibraryMenuBorder))
-                    Column(column) { items.drop(half).forEachIndexed { i, it -> MenuItem(it, odd = i % 2 == 0) } }
+                    Column(column) { items.drop(half).forEachIndexed { i, it -> MenuItem(it, odd = i % 2 == 0, at = i) } }
                 }
             }
         }
@@ -606,29 +679,56 @@ val LocalListSegment = androidx.compose.runtime.compositionLocalOf<ListSegment?>
 fun <T> LibraryCollection(
     games: List<T>, grid: Boolean, m: GbaTextMetrics, key: (T) -> String,
     modifier: Modifier = Modifier, headerUp: () -> FocusRequester? = { null },
+    focus: LibraryFocus = remember { LibraryFocus() },
     item: @Composable (T, () -> FocusRequester?) -> Unit,
 ) {
     val margin = libraryMargin
+    // [LibraryFocus.games] on game [index] while it's the [target]; the one focused is remembered.
+    val card: @Composable (Int, Int, T, @Composable () -> Unit) -> Unit = { index, target, game, content ->
+        Box(Modifier.then(if (index == target) Modifier.focusRequester(focus.games) else Modifier)
+            .onFocusChanged { if (it.hasFocus) focus.lastGame = key(game) }, propagateMinConstraints = true) { content() }
+    }
+    fun targetOf(visible: List<Pair<Int, Any>>): Int =
+        (visible.firstOrNull { it.second == focus.lastGame } ?: visible.firstOrNull())?.first ?: 0
     val padding = PaddingValues(start = margin, end = margin, bottom = margin)
     val gap = Arrangement.spacedBy(m.u * if (LocalShortScreen.current) 3 else 4)
     if (grid) {
         val state = rememberLazyGridState()
+        val target by remember(state) { androidx.compose.runtime.derivedStateOf {
+            targetOf(state.layoutInfo.visibleItemsInfo.filter { it.offset.y >= 0 }.map { it.index to it.key })
+        } }
+        GamesFocus(focus, true) { top ->
+            if (top) focus.lastGame = null
+            val at = if (top) 0 else games.indexOfFirst { key(it) == focus.lastGame }
+            if (top || at >= 0 && state.layoutInfo.visibleItemsInfo.none { it.index == at }) state.scrollToItem(at)
+        }
         // As many across as LibrarySizes says (R3 cycles it: 5, 6, 7, 4 on the Thor).
         androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
             val across = com.pokedaisy.app.companion.LibrarySizes.across(maxWidth - margin * 2, com.pokedaisy.app.companion.LibraryLayout.GRID)
             LazyVerticalGrid(GridCells.Fixed(across), state = state, modifier = Modifier.fillMaxSize(),
                 contentPadding = padding, horizontalArrangement = gap, verticalArrangement = gap) {
                 gridItemsIndexed(games, key = { _, game -> key(game) }) { index, game ->
-                    item(game) { headerUp()?.takeIf { state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.row == 0 } }
+                    card(index, target, game) {
+                        item(game) { headerUp()?.takeIf { state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.row == 0 } }
+                    }
                 }
             }
         }
     } else {
         // Each game its own card, in both views (the user's call, 2026-11-29: RETRO's one window of rows went).
         val step = com.pokedaisy.app.companion.LibrarySizes.step(com.pokedaisy.app.companion.LibraryLayout.LIST)
-        LazyColumn(modifier.fillMaxWidth(), contentPadding = padding, verticalArrangement = gap) {
+        val state = androidx.compose.foundation.lazy.rememberLazyListState()
+        val target by remember(state) { androidx.compose.runtime.derivedStateOf {
+            targetOf(state.layoutInfo.visibleItemsInfo.filter { it.offset >= 0 }.map { it.index to it.key })
+        } }
+        GamesFocus(focus, false) { top ->
+            if (top) focus.lastGame = null
+            val at = if (top) 0 else games.indexOfFirst { key(it) == focus.lastGame }
+            if (top || at >= 0 && state.layoutInfo.visibleItemsInfo.none { it.index == at }) state.scrollToItem(at)
+        }
+        LazyColumn(modifier.fillMaxWidth(), state = state, contentPadding = padding, verticalArrangement = gap) {
             itemsIndexed(games, key = { _, game -> key(game) }) { index, game ->
-                LibraryRowScale(step) { item(game) { headerUp().takeIf { index == 0 } } }
+                LibraryRowScale(step) { card(index, target, game) { item(game) { headerUp().takeIf { index == 0 } } } }
             }
         }
     }
@@ -672,6 +772,57 @@ class LibraryFocus(val header: FocusRequester = FocusRequester(), val views: Foc
     var headerAttached = false
     var viewsAttached = false
     val up get() = views.takeIf { viewsAttached } ?: header.takeIf { headerAttached }
+
+    /** On one of the games: the last one focused while it's on screen, else the first there (an immersive view's game in
+     * front). Where the D-pad starts as the library opens, and after a new view, order or refresh. */
+    val games = FocusRequester()
+    /** Something in the library has the focus. */
+    var inside = false
+        internal set
+    /** Whether the games are up (not TOOLS, not an empty list). */
+    var gamesAttached = false
+        internal set
+    /** The last game focused in the list / grid, by its key. */
+    internal var lastGame by mutableStateOf<String?>(null)
+    internal var top = false
+    internal var asked by androidx.compose.runtime.mutableIntStateOf(0)
+
+    /** The focus goes to the games once they're drawn; [top]: to the first of them (a new order). Nothing before the host
+     * calls this once: a phone with no buttons shows no focus ring. */
+    fun toGames(top: Boolean = false) { if (top) this.top = true; asked++ }
+
+    /** An unseen place for the focus while a new view's games are put up: the focused game goes away with the old view, and
+     * Android would put the focus on the first thing on the screen (the GAMES tab) for a moment. Only a stop while [parked]. */
+    internal val parking = FocusRequester()
+    internal var parked by mutableStateOf(false)
+    fun park() {
+        if (!inside) return
+        parked = true
+        if (runCatching { parking.requestFocus() }.isFailure) parked = false
+    }
+
+    /** The D-pad was pressed with nothing focused (touch mode drops the focus): onto the games. False = there are none. */
+    fun land(): Boolean = gamesAttached && runCatching { games.requestFocus() }.isSuccess
+}
+
+/** [LibraryFocus.toGames] done: on each ask, and as the games come up another way ([layout], or composed anew).
+ * [prepare] scrolls them (true: to the top). Never under an open window, which has the focus. */
+@Composable
+internal fun GamesFocus(focus: LibraryFocus, layout: Any?, prepare: suspend (Boolean) -> Unit) {
+    val stack = LocalOverlayStack.current
+    DisposableEffect(focus) { focus.gamesAttached = true; onDispose { focus.gamesAttached = false } }
+    LaunchedEffect(focus.asked, layout) {
+        if (focus.asked == 0) return@LaunchedEffect
+        val top = focus.top
+        focus.top = false
+        prepare(top)
+        // Past the pick-list that asked for it, which hands the focus back to its button as it closes.
+        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        if (stack?.isOpen == true) return@LaunchedEffect
+        FocusJump.target = null
+        FocusJump.from = null
+        runCatching { focus.games.requestFocus() }
+    }
 }
 
 /** One library screen on every platform. Hosts supply data, supported actions, native settings and card callbacks. */
@@ -702,36 +853,51 @@ fun <T> LibraryScreen(
     showcase: LibraryShowcase<T>? = null,
     item: @Composable (T, () -> FocusRequester?) -> Unit,
 ) {
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize().onFocusChanged { focus.inside = it.hasFocus }) {
+        var onParking by remember { mutableStateOf(false) }
+        Box(Modifier.align(Alignment.Center).size(1.dp).focusRequester(focus.parking)
+            .onFocusChanged { if (onParking && !it.isFocused) focus.parked = false; onParking = it.isFocused }
+            .focusProperties { canFocus = focus.parked }.focusable())
         val compact = maxWidth < 600.dp
         val short = LocalShortScreen.current
         val margin = libraryMargin
         val toolsOpen = state.section == LibrarySection.TOOLS
+        val headerGap = m.u * if (short) 3 else if (state.hasCatalog || state.section != LibrarySection.GAMES) 8 else 4
         LibraryFrame(state.section, m, small, actions.section,
             toolsBadge = state.tools.any { it.newBadge != null } && !toolsOpen, showHeader = state.section != LibrarySection.SETTINGS,
             compactTitle = compact && !toolsOpen && state.section == LibrarySection.GAMES,
-            headerGap = m.u * if (short) 3 else if (state.hasCatalog || state.section != LibrarySection.GAMES) 8 else 4,
-            // The buttons; [narrow]: narrower and without HELP, where the full ones would cut POKéDAISY short (the user's
+            headerGap = headerGap,
+            // The buttons; [narrow]: narrower and without HELP, where the full ones would cut POKEDAISY short (the user's
             // call, 2026-11-22: HELP is also in Settings).
             header = { LibraryHeaderButtons(state, actions, m, focus, compact, help = true) },
             compactHeader = { LibraryHeaderButtons(state, actions, m, focus, compact = true, help = state.section != LibrarySection.GAMES) },
             overlays = overlays,
         ) {
             when (state.section) {
-                LibrarySection.SETTINGS -> settings()
+                // CLOUD without a native host (iOS has no cloud yet): Settings' page stands in.
+                LibrarySection.SETTINGS, LibrarySection.CLOUD -> settings()
                 LibrarySection.TOOLS -> ToolsPage(state.tools, m, small,
                     PaddingValues(start = margin, end = margin, bottom = margin), Modifier.weight(1f))
                 LibrarySection.GAMES -> {
-                    LibrarySearchStrip(state.query, m, actions.search, actions.query)
+                    // An immersive view's art reaches up behind the search strip and the pills to the header band (the
+                    // user's call, 2026-12-10): where the games' content starts, and where the view does.
+                    val density = LocalDensity.current
+                    var contentTop by remember { mutableFloatStateOf(0f) }
+                    var viewTop by remember { mutableFloatStateOf(0f) }
+                    Spacer(Modifier.onGloballyPositioned { contentTop = it.positionInRoot().y })
+                    LibrarySearchStrip(state.query, m, actions.search, actions.query, Modifier.zIndex(1f))
                     if (state.hasCatalog) {
-                        QuickViewPills(state.views, state.view, state.counts, m, small, actions.view,
+                        // In an immersive view the pills' DOWN goes to the game in front (its row keeps the D-pad: ShowcaseNav).
+                        QuickViewPills(state.views, state.view, state.counts, m, small, actions.view, Modifier.zIndex(1f),
                             contentPadding = PaddingValues(horizontal = margin), focusRequester = focus.views,
-                            onReorder = actions.reorderViews.takeIf { com.pokedaisy.app.companion.FlaggedFeatures.modernLook })
+                            onReorder = actions.reorderViews.takeIf { com.pokedaisy.app.companion.FlaggedFeatures.modernLook },
+                            downTo = focus.games.takeIf { state.layout.immersive && showcase != null && state.games.isNotEmpty() })
                         DisposableEffect(focus) { focus.viewsAttached = true; onDispose { focus.viewsAttached = false } }
                         Spacer(Modifier.height(m.u * if (short) 3 else 8))
                     }
                     if (state.games.isEmpty()) {
                         OptionListWindow(m, Modifier.fillMaxWidth().padding(horizontal = margin)) {
+                            if (state.hasCatalog || state.query.isNotBlank() || !LooksForGames(m, small))
                             GbaText(if (state.hasCatalog) libraryEmptyViewText(state.view)
                                 else if (state.query.isNotBlank()) tr("No games match your search.") else state.emptyText,
                                 OptionColors.label, OptionColors.labelShadow, small, maxLines = Int.MAX_VALUE,
@@ -739,9 +905,12 @@ fun <T> LibraryScreen(
                         }
                     } else androidx.compose.runtime.key(state.view) {
                         if (state.layout.immersive && showcase != null) {
-                            LibraryShowcaseView(state.games, state.layout, showcase, key, m, small, Modifier.weight(1f), headerUp = { focus.up })
+                            val gapPx = with(density) { headerGap.toPx() }
+                            LibraryShowcaseView(state.games, state.layout, showcase, key, m, small,
+                                Modifier.weight(1f).onGloballyPositioned { viewTop = it.positionInRoot().y },
+                                headerUp = { focus.up }, artAbove = { (viewTop - contentTop + gapPx).coerceAtLeast(0f) }, focus = focus)
                         } else {
-                            LibraryCollection(state.games, state.grid || state.layout.immersive, m, key, Modifier.weight(1f), headerUp = { focus.up }, item = item)
+                            LibraryCollection(state.games, state.grid || state.layout.immersive, m, key, Modifier.weight(1f), headerUp = { focus.up }, focus = focus, item = item)
                         }
                     }
                 }
@@ -779,10 +948,10 @@ fun LibrarySearchDialog(query: String, onQuery: (String) -> Unit, m: GbaTextMetr
 
 
 @Composable
-fun LibrarySearchStrip(query: String, m: GbaTextMetrics, onSearch: () -> Unit, onQuery: (String) -> Unit) {
+fun LibrarySearchStrip(query: String, m: GbaTextMetrics, onSearch: () -> Unit, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
     if (query.isBlank()) return
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = libraryMargin).padding(bottom = m.u * 4),
+        modifier.fillMaxWidth().padding(horizontal = libraryMargin).padding(bottom = m.u * 4),
         horizontalArrangement = Arrangement.spacedBy(m.u * 4),
     ) {
         OptionButton(tr("SEARCH") + ": " + query, m, modifier = Modifier.weight(1f, fill = false), onClick = onSearch)

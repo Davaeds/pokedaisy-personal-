@@ -44,10 +44,35 @@ export const PLATFORMS = [
     ],
   },
   {
+    // Our own desktop drawing: no Apple logo or Mac artwork.
+    id: 'macos', name: 'MAC', icon: 'desktop', guide: '/docs/macos-install/',
+    text: msg('macOS 12 or newer, on Apple silicon and Intel Macs.'),
+    files: [
+      { match: (n) => /^PokeDaisy-.+-macos\.zip$/.test(n), icon: 'desktop', label: msg('Macs (one app for Apple silicon and Intel)') },
+    ],
+  },
+  {
     id: 'ios', name: 'iOS', icon: 'iphone', guide: '/docs/ios-install/',
     text: msg('iPhone and iPad on iOS 16 or newer, installed with AltStore or SideStore.'),
     files: [
       { match: 'PokeDaisy.ipa', icon: 'iphone', label: msg('The app (IPA)') },
+    ],
+  },
+  {
+    // docs/plans/switch-port.md's legal rules: plain words for what it runs on, a drawing of our own (no console art),
+    // and nothing on how to set up a console for homebrew.
+    id: 'switch', name: 'NINTENDO SWITCH', icon: 'handheld', guide: '/docs/switch/', preview: true,
+    text: msg('A Nintendo Switch that already runs homebrew, opened from the Homebrew Menu. An early preview.'),
+    files: [
+      { match: 'pokedaisy.nro', icon: 'handheld', label: msg('The app (.nro)') },
+    ],
+  },
+  {
+    // The Switch card's rules: plain words, our own drawing, nothing on how to set up a console for homebrew.
+    id: 'vita', name: 'PS VITA', icon: 'handheld', guide: '/docs/vita/', preview: true,
+    text: msg('A PS Vita that already runs homebrew. An early preview.'),
+    files: [
+      { match: 'pokedaisy.vpk', icon: 'handheld', label: msg('The app (.vpk)') },
     ],
   },
 ];

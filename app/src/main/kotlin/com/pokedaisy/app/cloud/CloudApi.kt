@@ -176,6 +176,46 @@ interface CloudApi {
     /** Names the rules sheet [gameKey]'s save reads with on the website. */
     fun setGameRules(gameKey: String, sheet: String)
 
+    /** The account may read guide sheet [sha256] (users/{uid}/guide/{sha256}: [CloudGuides]). */
+    fun hasGuide(sha256: String): Boolean
+    /** Sends a game's GUIDE sheet (gzipped JSON, GuideWebSheet) for the server to check and keep, as [uploadRules]. */
+    fun uploadGuide(sha256: String, gz: ByteArray)
+    /** Names [gameKey]'s guide sheet on the website, with where the save stands in it ([progress]: GuideWebSheet.Progress). */
+    fun setGameGuide(gameKey: String, sheet: String, progress: Map<String, Any?>)
+    /** [gameKey]'s NUZLOCKE run and SHINY HUNT log for the website ([CloudLogs]); with neither, the document goes. */
+    fun setGameLogs(gameKey: String, nuzlocke: String?, hunts: String?)
+    /** The account may read region map sheet [sha256] (users/{uid}/map/{sha256}: [CloudMaps]). */
+    fun hasMap(sha256: String): Boolean
+    /** Sends a game's region map sheet (gzipped JSON with its picture, RegionWebMap) for the server to check and keep. */
+    fun uploadMap(sha256: String, gz: ByteArray)
+    /** Names [gameKey]'s map sheet on the website, with where the save stands on it ([where]: RegionWebMap.Where, or null). */
+    fun setGameMap(gameKey: String, sheet: String, where: Map<String, Any?>?)
+    /** LIVE VIEW: [gameKey] as it stands ([fields]: LiveWebState's), [ended] once it closed. False: the server said too
+     * soon after the last one (nothing to do: the next change goes). Throws on any other refusal. */
+    fun setLive(gameKey: String, fields: Map<String, Any?>, ended: Boolean): Boolean
+    /** Names [gameKey]'s item icon sheet on the website ([CloudItems]: a sprite sheet, sent with [uploadArt]): item n in
+     * cell n of [count]. */
+    fun setGameItems(gameKey: String, sheet: String, count: Int)
+    /** The account may read card picture [sha256] (users/{uid}/look/{sha256}: [CloudLooks]). */
+    fun hasLook(sha256: String): Boolean
+    /** Sends a game's card picture (a PNG, CardWebLook) for the server to check and keep, as [uploadArt]. */
+    fun uploadLook(sha256: String, png: ByteArray)
+    /** Names [gameKey]'s card picture on the website: where each part is ([parts]: x, y, w, h), its badges (bit i = badge
+     * i + 1) and stars; [badgeSheet]: the badges alone as a sprite sheet ([CardWebLook.Look.badgeStrip], sent with
+     * [uploadArt]), for friends. Null [sheet]: the game has none (the document goes). */
+    fun setGameLook(gameKey: String, sheet: String?, parts: Map<String, List<Int>> = emptyMap(), badges: Int = 0, stars: Int = 0, badgeSheet: String? = null)
+    /** The account may read cover [sha256] (it sent those bytes, from this device or another: users/{uid}/cover/{sha256}). */
+    fun hasCover(sha256: String): Boolean
+    /** Sends a game's cover ([CloudCovers]: PNG, JPEG or WebP as the app got it) for the server to check and keep. */
+    fun uploadCover(sha256: String, bytes: ByteArray, contentType: String)
+    /** Names the cover [gameKey] shows on the website (one the account holds) and where the library got it. */
+    fun setGameCover(gameKey: String, sha256: String, source: String)
+
+    /** [snapshot] as [gameKey]'s RetroAchievements ([CloudAchievements]): its summary and its list, together. */
+    fun putAchievements(gameKey: String, snapshot: RaSnapshot)
+    /** Every game's achievement counts the account has (CLOUD SAVES' rows). */
+    fun achievements(): List<CloudAchievementsInfo>
+
     /** The settings file a device sent ([putSettings]), or null: SETTINGS > USE CLOUD SETTINGS. */
     fun settings(): CloudSettings?
     /** This device's settings file ([com.pokedaisy.app.SettingsBackup]'s text) as the account's, over any before. */

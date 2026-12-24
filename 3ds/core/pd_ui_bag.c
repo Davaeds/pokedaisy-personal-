@@ -48,6 +48,17 @@ static int base_pockets(const struct pd_game* g, int out[PD_POCKET_COUNT]) {
     return n;
 }
 
+int pd_ui_bag_tab_of(const struct pd_game* g, const struct pd_snapshot* s, int pocket) {
+    int order[PD_POCKET_COUNT], tab = 0;
+    const int n = base_pockets(g, order);
+    for (int i = 0; i < n; i++) {
+        if (s->bag[order[i]].count <= 0) continue;
+        tab++;
+        if (order[i] == pocket) return tab;
+    }
+    return 0;
+}
+
 static void add_row(struct bag_view* v, struct pd_item item, const char* name, bool quantity, int pocket) {
     if (v->count >= MAX_ROWS) return;
     v->rows[v->count] = (struct bag_row){item, name, quantity, v->count, pocket};
@@ -203,7 +214,7 @@ static void list(struct pd_ui* ui, struct pd_canvas* c, const struct pd_bag_pale
     // The selected row, and the row a host's D-pad cursor is on, come wholly into view when they change (a row cut at
     // the window's edge); after that the list scrolls freely (the D-pad walks on past the window).
     static int seenSel = -1, seenFocus = -1;
-    if (ui->bagSelected >= 0 && (ui->bagSource || ui->bagSelected != seenSel))
+    if (ui->bagSelected >= 0 && (ui->bagSource ? !ui->bagFree : ui->bagSelected != seenSel))
         ui->bagScroll = ui_scroll_to(ui->bagScroll, ui->bagSelected * BAG_ROW, BAG_ROW, ih);
     if (ui->focusId != seenFocus && ui->focusId >= HIT_BAG_ROW && ui->focusId < HIT_BAG_ROW + v->count)
         ui->bagScroll = ui_scroll_to(ui->bagScroll, (ui->focusId - HIT_BAG_ROW) * BAG_ROW, BAG_ROW, ih);

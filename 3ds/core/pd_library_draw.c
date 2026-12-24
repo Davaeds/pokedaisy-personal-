@@ -65,8 +65,8 @@ const struct pd_art LIB_ICON_SETTINGS = { 16, 16, SETTINGS_ROWS, "khsd", SETTING
 
 // The GAMES cartridge with its label in the console's colour (a hack's red).
 void lib_cartridge(struct pd_canvas* c, int x, int y, int scale, enum pd_console console, bool hack) {
-    uint32_t label = hack ? 0xE04040 : console == PD_CONSOLE_GBA ? 0x7048C8 : console == PD_CONSOLE_GBC ? 0xE8A820 : 0x38A890;
-    uint32_t light = hack ? 0xFF9080 : console == PD_CONSOLE_GBA ? 0xC0A8F8 : console == PD_CONSOLE_GBC ? 0xFFE890 : 0xA8E8D0;
+    uint32_t label = hack ? 0xE04040 : console == PD_CONSOLE_GBA ? 0x7048C8 : console == PD_CONSOLE_GBC ? 0xE8A820 : console == PD_CONSOLE_DS ? 0xC860A8 : 0x38A890;
+    uint32_t light = hack ? 0xFF9080 : console == PD_CONSOLE_GBA ? 0xC0A8F8 : console == PD_CONSOLE_GBC ? 0xFFE890 : console == PD_CONSOLE_DS ? 0xF0A8D8 : 0xA8E8D0;
     uint32_t colors[7] = { OUTLINE, 0xE0E0E8, 0xB4B4C4, 0x84849A, label, light, 0xF8D030 };
     struct pd_art art = { 16, 16, GAMES_ROWS, "khsdbwy", colors };
     ui_art_at(c, &art, x, y, scale);
@@ -159,7 +159,7 @@ void lib_draw_logo_24(struct pd_canvas* c, int x, int y) {
     draw_small(c, &smallLogo, x, y);
 }
 
-// --- the PokéDaisy page (the app's DaisyBackdrop, still): its light page, three soft blobs, a faint dot grid and the mark
+// --- the PokeDaisy page (the app's DaisyBackdrop, still): its light page, three soft blobs, a faint dot grid and the mark
 // floating faintly where the site's petals are; at night the blobs glow plum, amber and indigo on ink. Worked out once a
 // size and kept: per pixel it's too slow to redraw. ---
 
@@ -216,7 +216,12 @@ static void make_page(uint32_t* px, int w, int h, bool night) {
     }
 }
 
+void pd_page_backdrop(struct pd_canvas* c) {
+    lib_page_backdrop(c);
+}
+
 void lib_page_backdrop(struct pd_canvas* c) {
+    if (lib_embedded) return; // the host's page is behind it
     bool top = c->w == 400;
     uint32_t* page = top ? pageTop : pageBottom;
     int* key = top ? &pageTopKey : &pageBottomKey;
@@ -265,10 +270,10 @@ int lib_title(struct pd_canvas* c, const char* title, const char* right, bool lo
 }
 
 void lib_button(struct pd_canvas* c, int x, int y, int w, int h, const char* label, bool on, int hit) {
-    pd_layered_two_tone(c, x, y, w, h, 3, pd_cur->chip, pd_cur->chipCount, on ? pd_cur->tabSelectedFill : pd_cur->tabIdleFill, 0);
+    pd_chip_face(c, x, y, w, h, on);
     int tw = pd_text_width(pd_tr(label));
-    pd_text_fit(c, x + (w - tw > 8 ? (w - tw) / 2 : 4), pd_text_y(y, h), w - 8, pd_tr(label), on ? PD_VALUE : PD_LABEL,
-                on ? PD_VALUE_SHADOW : PD_LABEL_SHADOW);
+    pd_text_fit(c, x + (w - tw > 8 ? (w - tw) / 2 : 4), pd_text_y(y, h), w - 8, pd_tr(label), pd_chip_text(on),
+                pd_chip_shadow(on));
     if (hit) lib_hit(x, y, w, h, hit);
 }
 
@@ -343,7 +348,7 @@ static int lead_slot(struct pd_library* l, int game) {
     leads[oldest].used = ++leadClock;
     leads[oldest].has = false;
     const struct pd_library_host* h = l->host;
-    if (h && h->read_card && h->read_card(h->ctx, l->games[game].file, &card) && card.magic == PD_CARD_MAGIC) {
+    if (!pd_library_blocked(&l->games[game]) && h && h->read_card && h->read_card(h->ctx, l->games[game].file, &card) && card.magic == PD_CARD_MAGIC) {
         leads[oldest].hours = card.playHours;
         leads[oldest].minutes = card.playMinutes;
         if (card.partyCount > 0) {
@@ -380,20 +385,20 @@ static void draw_icon(struct pd_canvas* c, const uint32_t* px, int x, int y) {
 }
 
 const char* lib_console_tag(const struct pd_library_game* g) {
-    return g->console == PD_CONSOLE_GBA ? "GBA" : g->console == PD_CONSOLE_GBC ? "GBC" : "GB";
+    return g->console == PD_CONSOLE_GBA ? "GBA" : g->console == PD_CONSOLE_GBC ? "GBC" : g->console == PD_CONSOLE_DS ? "DS" : "GB";
 }
 
 // A small tag: [text] in a rounded box of [color].
 static int tag(struct pd_canvas* c, int x, int y, const char* text, uint32_t color) {
     text = pd_tr(text);
     int w = pd_text_width(text) + 6;
-    pd_round_rect(c, x, y, w, 13, 2, color);
+    pd_soft_rect(c, x, y, w, 13, 4, color);
     pd_text(c, x + 3, y - 2, text, 0xFFFFFF, PD_NO_SHADOW);
     return w;
 }
 
 static uint32_t console_color(const struct pd_library_game* g) {
-    return g->console == PD_CONSOLE_GBA ? 0x7048C8 : g->console == PD_CONSOLE_GBC ? 0xD89810 : 0x309880;
+    return g->console == PD_CONSOLE_GBA ? 0x7048C8 : g->console == PD_CONSOLE_GBC ? 0xD89810 : g->console == PD_CONSOLE_DS ? 0xB04890 : 0x309880;
 }
 
 static bool listFollow = true;
@@ -456,6 +461,7 @@ static void row(struct pd_library* l, struct pd_canvas* c, const struct pd_libra
     int ty = y + 16;
     tx += tag(c, tx, ty, lib_console_tag(g), console_color(g)) + 3;
     if (g->hack) tx += tag(c, tx, ty, "HACK", 0xD83838) + 3;
+    if (pd_library_blocked(g)) tx += tag(c, tx, ty, "BLOCKED", 0x202020) + 3;
     if (!g->named && g->console == PD_CONSOLE_GBA) tx += tag(c, tx, ty, "...", 0x909098) + 3;
     int i = lead_slot(l, game);
     if (leads[i].hours >= 0) {
@@ -478,7 +484,9 @@ static void tile(struct pd_library* l, struct pd_canvas* c, const struct pd_libr
     if (lead) draw_icon(c, lead, x + (w - 32) / 2, y + f + 2);
     else lib_cartridge(c, x + (w - 32) / 2, y + f + 4, 2, g->console, g->hack);
     tag(c, x + f + 2, y + f + 2, lib_console_tag(g), console_color(g));
-    if (g->hack) tag(c, x + w - f - 2 - pd_text_width(pd_tr("HACK")) - 6, y + f + 2, "HACK", 0xD83838);
+    const bool blocked = pd_library_blocked(g) != NULL; // BLOCKED in HACK's corner: the tile is narrow
+    const char* corner = blocked ? "BLOCKED" : g->hack ? "HACK" : NULL;
+    if (corner) tag(c, x + w - f - 2 - pd_text_width(pd_tr(corner)) - 6, y + f + 2, corner, blocked ? 0x202020 : 0xD83838);
     // The name without the "Pokémon" every game shares (the tile is narrow).
     const char* title = !strncmp(g->title, "Pokémon ", strlen("Pokémon ")) ? g->title + strlen("Pokémon ") : g->title;
     int tw = pd_text_width(title);
@@ -548,9 +556,9 @@ void lib_list_draw(struct pd_library* l, struct pd_canvas* c, struct lib_list* l
 
 // --- GAMES ---
 
-static const char* const VIEW_NAMES[PD_VIEW_COUNT] = { "ALL", "RECENT", "GBA", "GB", "HACKS" };
+static const char* const VIEW_NAMES[PD_VIEW_COUNT] = { "ALL", "RECENT", "GBA", "GB", "HACKS", "DS" };
 // Each view filled with its tag's colour (GBA's purple, GB's teal, a hack's red), RECENT a blue, ALL a slate.
-static const uint32_t VIEW_COLORS[PD_VIEW_COUNT] = { 0x687088, 0x3878E0, 0x7048C8, 0x309880, 0xD83838 };
+static const uint32_t VIEW_COLORS[PD_VIEW_COUNT] = { 0x687088, 0x3878E0, 0x7048C8, 0x309880, 0xD83838, 0xB04890 };
 
 // A view's chip in its tag's colour, white letters like the tags'; the picked one keeps its colour inside a white ring (the
 // app's RAINBOW tabs).
@@ -570,7 +578,7 @@ static void view_chip(struct pd_canvas* c, int x, int y, int w, int h, int view,
 }
 
 static void games_page(struct pd_library* l, struct pd_canvas* c) {
-    lib_title(c, "POKéDAISY", NULL, true);
+    lib_title(c, "POKEDAISY", NULL, true);
     // The views as chips under the title, sharing its width (L / R step them).
     int y = TITLE_Y + TITLE_H + LIB_M, h = 20, gap = 3, x = PAGE_X;
     int room = PAGE_W - gap * (PD_VIEW_COUNT - 1);
@@ -623,7 +631,7 @@ void lib_settings_draw(struct pd_library* l, struct pd_canvas* c) {
         pd_text_fit(c, vx, pd_text_y(ry, rowH), lx + lw - vx - (choices ? 8 : 0), pd_tr(value ? value : ""), info ? PD_MUTED : PD_VALUE,
                     info ? PD_MUTED_SHADOW : PD_VALUE_SHADOW);
         // A pick-list's row: a chevron at its end (the app's opensPage arrow).
-        if (choices) pd_triangle(c, lx + lw - 5, pd_text_y(ry, rowH) + 6, 4, PD_RIGHT, PD_VALUE);
+        if (choices) pd_triangle(c, lx + lw - 5, pd_text_y(ry, rowH) + 5, 4, PD_RIGHT, PD_VALUE);
         // A line under it, unless a group title follows.
         if (r + 1 < rows) {
             const char* nv;
@@ -687,7 +695,10 @@ void pd_library_draw(struct pd_library* l, struct pd_canvas* c) {
     lib_page_backdrop(c);
     lib_rail(l, c);
     switch (l->page) {
-    case PD_PAGE_GAMES: games_page(l, c); break;
+    case PD_PAGE_GAMES:
+        if (lib_ds_active(l)) lib_ds_draw(l, c);
+        else games_page(l, c);
+        break;
     case PD_PAGE_SETTINGS: lib_settings_draw(l, c); break;
     default: lib_saves_draw(l, c); break;
     }

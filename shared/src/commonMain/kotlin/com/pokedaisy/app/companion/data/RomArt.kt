@@ -30,7 +30,7 @@ object RomArt {
     const val DIR = "rom-art"
 
     /** Bump when [OUTPUTS] grows, so ROMs scanned before get scanned again. */
-    private const val SCAN_VERSION = 28
+    private const val SCAN_VERSION = 33
 
     /** Bumped whenever new art lands on disk, so loaders can retry. */
     val updates: StateFlow<Int> get() = _updates
@@ -70,7 +70,7 @@ object RomArt {
     fun prefetch(filesDir: Path, romKey: String, rom: Path) {
         val dir = dir(filesDir)
         val marker = dir / "scanned/v$SCAN_VERSION-$romKey"
-        if (marker.isFile || running || OUTPUTS.all { (dir / it).isFile }) return
+        if (marker.isFile || running || (OUTPUTS + Gen3BallArt.OUTPUTS).all { (dir / it).isFile }) return
         running = true
         background("pokedaisy-rom-art") {
             try {
@@ -89,8 +89,10 @@ object RomArt {
 
     /** Writes every art file [rom] can supply that [dir] doesn't have yet; returns their paths. */
     fun extractTo(rom: ByteArray, dir: Path): List<String> {
+        // The Gen 3 balls (the HUD's ball counts in the games with no item icons): found by their own table's shape.
+        val balls = runCatching { Gen3BallArt.extractTo(rom, dir) }.getOrDefault(emptyList())
         val wanted = OUTPUTS.filter { !(dir / it).isFile }
-        if (wanted.isEmpty()) return emptyList()
+        if (wanted.isEmpty()) return balls
         val found = find(rom)
         val images = compose(found)
         val raw = raw(found)
@@ -98,7 +100,7 @@ object RomArt {
             val bytes = images[path]?.png() ?: raw[path] ?: return@mapNotNull null
             (dir / path).writeAtomically(bytes)
             path
-        }
+        } + balls
     }
 
     /** The region map's player icons (16x16 heads) by art name: FireRed's Red / Leaf, Emerald's Brendan / May. */
@@ -143,9 +145,9 @@ object RomArt {
             listOf("$UNBOUND_FR_PARTY_DIR/status_icons.png", "$UNBOUND_FR_PARTY_DIR/font_small.png") +
             listOf(SWSH_BACKDROP) + (slots + "empty").map { "$SWSH_PARTY_DIR/slot_$it.png" } +
             listOf(LETS_GO_BACKDROP, "$LETS_GO_PARTY_DIR/status_icons.png") + (slots + "empty").map { "$LETS_GO_PARTY_DIR/slot_$it.png" } +
-            listOf("kanto", "sevii123", "sevii45", "sevii67", "hoenn", "seaglass", "lazarus", "soulgold", "glazed", "imperium", "hns", "recharged_emerald", "rowe_hoenn", "rowe_kanto", "rowe_sevii",
+            listOf("kanto", "sevii123", "sevii45", "sevii67", "hoenn", "seaglass", "lazarus", "soulgold", "glazed", "imperium", "emerald_ex", "hns", "recharged_emerald", "rowe_hoenn", "rowe_kanto", "rowe_sevii",
                 "mariomon", "quetzal_kanto", "quetzal_sevii123", "quetzal_sevii45", "quetzal_sevii67", "quetzal_johto", "dreamstone", "wishes", "monomyth",
-                "tr3_kanto", "tr3_sevii123", "tr3_sevii45", "tr3_sevii67", "tr3_johto", "tr3_hoenn", "tr3_sinnoh").map { "regionmap/$it.png" } +
+                "tr3_kanto", "tr3_sevii123", "tr3_sevii45", "tr3_sevii67", "tr3_johto", "tr3_hoenn", "tr3_sinnoh", "light_platinum").map { "regionmap/$it.png" } +
             PLAYER_ICONS.map { "regionmap/${it.first}.png" } +
             listOf(BAG_STARS_SOULGOLD, HOLD_ICONS, TYPE_TAGS_FIRERED, TYPE_TAGS_EMERALD) +
             TrainerCardArt.BLOBS.map { rawPath(it) }
@@ -445,6 +447,8 @@ object RomArt {
             "soulgold" to Triple(RomBlob.SG_REGION_GFX, RomBlob.SG_REGION_PAL, RomBlob.SG_REGION_MAP),
             // Glazed's Tunod and Johto (a 64x32 tilemap: only its first 20 rows show anyway).
             "glazed" to Triple(RomBlob.GZ_REGION_GFX, RomBlob.GZ_REGION_PAL, RomBlob.GZ_REGION_MAP),
+            // Light Platinum+'s Zhery and Lauren (Ruby's region_map.c, the same screen as Emerald's), its own art.
+            "light_platinum" to Triple(RomBlob.LPT_REGION_GFX, RomBlob.LPT_REGION_PAL, RomBlob.LPT_REGION_MAP),
             // R.O.W.E.'s three maps (Emerald's code, picked by the map's region), one palette.
             "rowe_hoenn" to Triple(RomBlob.RW_REGION_GFX, RomBlob.RW_REGION_PAL, RomBlob.RW_REGION_MAP),
             "rowe_kanto" to Triple(RomBlob.RW_KANTO_GFX, RomBlob.RW_REGION_PAL, RomBlob.RW_KANTO_MAP),
@@ -455,6 +459,8 @@ object RomArt {
             "recharged_emerald" to Triple(RomBlob.RE_REGION_GFX, RomBlob.RE_REGION_PAL, RomBlob.RE_REGION_MAP),
             // Imperium added markers for its new places, on Emerald's palette.
             "imperium" to Triple(RomBlob.IMP_REGION_GFX, RomBlob.EM_REGION_PAL, RomBlob.IMP_REGION_MAP),
+            // Emerald Ex drew its own routes and towns into the tilemap, on Emerald's tiles and palette.
+            "emerald_ex" to Triple(RomBlob.EM_REGION_GFX, RomBlob.EM_REGION_PAL, RomBlob.EMX_REGION_MAP),
             // Super Mariomon's world map: its own tiles, tilemap and palette.
             "mariomon" to Triple(RomBlob.MM_REGION_GFX, RomBlob.MM_REGION_PAL, RomBlob.MM_REGION_MAP),
             // Wishes of Tomorrow's JOKAIM map: its own tiles and tilemap (smol) and a 48-colour palette.
@@ -506,7 +512,7 @@ object RomArt {
      * there, under the game's own text box) stays transparent. [firstColour]: where the game loads the palette (Team
      * Rocket Edition 2026's Johto and Sevii maps load theirs at BG palette 0).
      */
-    private fun emeraldRegionMap(tiles: ByteArray, pal: IntArray, map: ByteArray, firstColour: Int = 112): Image {
+    internal fun emeraldRegionMap(tiles: ByteArray, pal: IntArray, map: ByteArray, firstColour: Int = 112): Image {
         val img = Image(240, 160)
         for (ty in 0 until 20) for (tx in 0 until 30) {
             val t = map[ty * 64 + tx].toInt() and 0xFF

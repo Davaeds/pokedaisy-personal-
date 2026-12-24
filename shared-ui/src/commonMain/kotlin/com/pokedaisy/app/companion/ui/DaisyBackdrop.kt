@@ -3,12 +3,6 @@ package com.pokedaisy.app.companion.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -38,7 +32,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * The PokéDaisy theme's backdrop, the website's (website/src/layouts/Base.astro's
+ * The PokeDaisy theme's backdrop, the website's (website/src/layouts/Base.astro's
  * `.backdrop`): its light page colour, three soft blobs of colour (peach, yellow,
  * blue) drifting over 30 s, a faint pixel dot grid, and with [logos] (the Library)
  * the PokeDaisy mark floating up and down and turning in steps, the site's
@@ -47,17 +41,13 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun DaisyBackdrop(logos: Boolean = false) {
-    val clock = rememberInfiniteTransition(label = "daisy-backdrop")
     // Seconds into a 10-minute loop: every drift and turn below is a whole number of times round it.
-    val raw = clock.animateFloat(
-        0f, LOOP_S, infiniteRepeatable(tween((LOOP_S * 1000).toInt(), easing = LinearEasing), RepeatMode.Restart),
-        label = "daisy-clock",
-    )
+    val steps = rememberSteps((1000 / TICKS_PER_S).toInt())
     // The drawing reads it in TICKS_PER_S steps, not every frame: the blobs drift a few pixels a second and the logos
     // turn in steps half a second apart, yet at 60 frames a second the whole screen was drawn again for every frame -
     // the Retroid Pocket Classic's GPU spent 15 ms of each 16 on it, behind menus standing still (2026-11-22). Read in
     // the draw only, so a step redraws the backdrop's layer and nothing is composed again.
-    val stepped = remember(raw) { derivedStateOf { floor(raw.value * TICKS_PER_S) / TICKS_PER_S } }
+    val stepped = remember(steps) { derivedStateOf { (steps.value / TICKS_PER_S) % LOOP_S } }
     // Dark mode: the same page at night - deep ink, the blobs as dim glows, the dots and logos fainter. A theme with
     // a dark page of its own (HALLOWEEN) keeps it then, a little deeper.
     val theme = com.pokedaisy.app.companion.ui.theme.AppColors.theme
@@ -151,15 +141,15 @@ private const val NIGHT_LOGO_ALPHA = 0.11f
 /** A blob: centre at [x] vw, [y] vh + [yw] of the longer side; radius [r] of the longer side. */
 private class Blob(val x: Float, val y: Float, val yw: Float, val r: Float, val color: Color, val delay: Float)
 
-// The site's b1 / b2 / b3 (46 / 40 / 50 vw circles), as centres and radii.
+// The site's b1 / b2 / b3 (46 / 40 / 50 vw circles), as centres and radii, in blues (the user's call, 2026-12-20: its peach and
+// yellow were too much of the page).
 private val BLOBS = listOf(
-    Blob(11f, 0f, 9f, 23f, Color(0xFFFFD2CC), 0f),
-    Blob(90f, 18f, 20f, 20f, Color(0xFFFFF0B0), 10f),
-    Blob(45f, 100f, 5f, 25f, Color(0xFFD6E2FF), 20f),
+    Blob(11f, 0f, 9f, 23f, Color(0xFFC6D8FF), 0f),
+    Blob(90f, 18f, 20f, 20f, Color(0xFFD3E9FF), 10f),
+    Blob(45f, 100f, 5f, 25f, Color(0xFFB9CDFF), 20f),
 )
 
-// The same three blobs at night: plum, amber and indigo glows where the peach, yellow and blue are.
-// POKéDAISY's night: navy glows on a navy page (the user's call, 2026-11-29: the plum and amber ones were too colourful).
+// POKEDAISY's night: navy glows on a navy page (the user's call, 2026-11-29: the plum and amber ones were too colourful).
 private val NIGHT_BLOBS = listOf(
     Blob(11f, 0f, 9f, 23f, Color(0xFF1E2F58), 0f),
     Blob(90f, 18f, 20f, 20f, Color(0xFF1A2A4E), 10f),

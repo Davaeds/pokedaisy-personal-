@@ -43,11 +43,13 @@ void pd_binput_init(struct pd_binput* b, const struct pd_game* g, pd_read_fn rea
 }
 
 bool pd_binput_available(const struct pd_binput* b) {
+    if (b->driver) return true;
     if (b->gb) return true;
     return b->cfg && b->cfg->battlerControllerFuncs && b->cfg->handleInputChooseAction && b->cfg->handleInputChooseMove;
 }
 
 bool pd_binput_can_switch(const struct pd_binput* b) {
+    if (b->driver) return b->driver->canSwitch(b->driver->ctx);
     if (b->gb) return true;
     return pd_binput_available(b) && b->cfg->partyMenu && b->cfg->waitForMonSelection;
 }
@@ -84,6 +86,7 @@ bool pd_binput_exclusive(const struct pd_binput* b) {
 }
 
 bool pd_binput_busy(const struct pd_binput* b) {
+    if (b->driver) return b->driver->busy(b->driver->ctx);
     return b->field.result == PD_FIELD_RUNNING || exclusive(b) || b->pendingMove >= 0 || b->awaitingTarget;
 }
 
@@ -171,17 +174,33 @@ static void end_switch(struct pd_binput* b) {
 }
 
 // gPlayerParty's slot holding the personality (the party menu's slot while it's open: OpenPartyMenuInBattle reorders
-// it to battle order), or -1; *count = the slots holding a Pokémon.
+// it to battle order), or -1; *count = the slots holding a Pokémon. Of several with one personality (a Ninjask and the
+// Shedinja left behind as it evolved, a cloned Pokémon), the one whose record is switchRecord.
 static int slot_of(struct pd_binput* b, uint32_t personality, int* count) {
     int found = -1, n = 0;
+    bool exact = false;
     for (int i = 0; i < PD_PARTY_SIZE; i++) {
         uint32_t p = 0;
         if (!b->read(b->ctx, b->cfg->playerParty + (uint32_t) (i * (uint32_t) b->cfg->monStride), &p, 4)) return -1;
         if (p) n++;
-        if (p == personality && found < 0) found = i;
+        if (p != personality) continue;
+        if (found < 0) found = i;
+        uint8_t record[sizeof b->switchRecord];
+        if (!b->switchRecorded || exact ||
+            !b->read(b->ctx, b->cfg->playerParty + (uint32_t) (i * (uint32_t) b->cfg->monStride), record, sizeof record))
+            continue;
+        if (!memcmp(record, b->switchRecord, sizeof record)) found = i, exact = true;
     }
     *count = n ? n : 1;
     return found;
+}
+
+// In a two-column grid (0 1 / 2 3 / 4 5): across to [want]'s column, then along it - or along it first when there's no
+// Pokémon beside [slot] (an odd party's last row).
+static int grid_key(int slot, int want, int count) {
+    if (slot < 0 || slot >= PD_PARTY_SIZE) return PD_KEY_UP; // CANCEL: back into the grid
+    if (slot % 2 != want % 2 && (slot ^ 1) < count) return want % 2 ? PD_KEY_RIGHT : PD_KEY_LEFT;
+    return want / 2 > slot / 2 ? PD_KEY_DOWN : PD_KEY_UP;
 }
 
 // DOWN or UP, the shorter way from slot to want round a wrapping list of count Pokémon, then CANCEL.
@@ -244,9 +263,7 @@ static void drive_switch(struct pd_binput* b) {
         } else {
             int key;
             if (!b->cfg->partyMenuGrid) key = list_key(slot, want, count);
-            else if (slot >= PD_PARTY_SIZE) key = PD_KEY_UP; // CANCEL: back into the grid
-            else if (slot % 2 != want % 2) key = want % 2 ? PD_KEY_RIGHT : PD_KEY_LEFT;
-            else key = want > slot ? PD_KEY_DOWN : PD_KEY_UP;
+            else key = grid_key(slot, want, count);
             press(b, key);
             enqueue(b, 0, CURSOR_FRAMES);
         }
@@ -406,7 +423,7 @@ static void drive_gb_switch(struct pd_binput* b) {
         } else if (b->switchPresses > MAX_CURSOR_PRESSES) {
             end_switch(b);
         } else {
-            press_gb(b, gb_list_key(menu.cursor, want, n, b->gb->gen == 2));
+            press_gb(b, b->gb->partyGrid ? grid_key(menu.cursor, want, n) : gb_list_key(menu.cursor, want, n, b->gb->gen == 2));
             enqueue(b, 0, CURSOR_FRAMES);
         }
         break;
@@ -575,6 +592,10 @@ static void action_pick(struct pd_binput* b, enum pd_battle_action action) {
 }
 
 void pd_binput_action(struct pd_binput* b, enum pd_battle_action action) {
+    if (b->driver) {
+        b->driver->action(b->driver->ctx, action);
+        return;
+    }
     if (b->field.result == PD_FIELD_RUNNING) return;
     b->pendingMove = -1;
     action_pick(b, action);
@@ -587,6 +608,10 @@ void pd_binput_action(struct pd_binput* b, enum pd_battle_action action) {
 }
 
 void pd_binput_move(struct pd_binput* b, int index) {
+    if (b->driver) {
+        b->driver->move(b->driver->ctx, index);
+        return;
+    }
     if (b->field.result == PD_FIELD_RUNNING) return;
     if (b->state == PD_BATTLE_ACTION) {
         b->pendingMove = index;
@@ -601,7 +626,11 @@ void pd_binput_move(struct pd_binput* b, int index) {
     }
 }
 
-void pd_binput_switch(struct pd_binput* b, uint32_t personality) {
+void pd_binput_switch(struct pd_binput* b, uint32_t personality, int slot) {
+    if (b->driver) {
+        b->driver->switchTo(b->driver->ctx, personality, slot);
+        return;
+    }
     if (b->field.result == PD_FIELD_RUNNING) return;
     if (!pd_binput_can_switch(b) || !personality) return;
     if (b->gb && gb_refused(b, personality)) return;
@@ -610,6 +639,12 @@ void pd_binput_switch(struct pd_binput* b, uint32_t personality) {
     b->gbForced = b->gbSwitchPressed = false;
     b->gbAPresses = 0;
     b->switchTarget = personality;
+    uint32_t there = 0;
+    b->switchRecorded = !b->gb && slot >= 0 && slot < PD_PARTY_SIZE && b->cfg->monStride >= (int) sizeof b->switchRecord &&
+        b->read(b->ctx, b->cfg->playerParty + (uint32_t) (slot * (uint32_t) b->cfg->monStride), b->switchRecord,
+                sizeof b->switchRecord);
+    if (b->switchRecorded) memcpy(&there, b->switchRecord, 4);
+    if (there != personality) b->switchRecorded = false;
     b->switchPhase = SWITCH_WAIT_MENU;
     b->switchFrames = 0;
     b->switchPresses = 0;
@@ -617,6 +652,10 @@ void pd_binput_switch(struct pd_binput* b, uint32_t personality) {
 }
 
 void pd_binput_back(struct pd_binput* b) {
+    if (b->driver) {
+        b->driver->back(b->driver->ctx);
+        return;
+    }
     if (b->field.result == PD_FIELD_RUNNING) return;
     b->pendingMove = -1;
     if (b->gb) press_gb(b, PD_KEY_B);

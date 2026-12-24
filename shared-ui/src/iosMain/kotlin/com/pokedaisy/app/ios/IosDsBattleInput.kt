@@ -12,19 +12,24 @@ import com.pokedaisy.app.companion.data.Gen5Battle
 import com.pokedaisy.app.companion.data.gen4SwitchSlot
 import com.pokedaisy.app.companion.data.gen5ConfigFor
 import com.pokedaisy.app.companion.data.gen5SwitchSlot
+import com.pokedaisy.app.companion.data.blazeBlack
 import com.pokedaisy.app.companion.data.isBw2
+import com.pokedaisy.app.companion.data.isGen5
 import com.pokedaisy.app.companion.data.isHgss
 import com.pokedaisy.app.companion.data.originHeartGold
+import com.pokedaisy.app.companion.data.renegadePlatinum
 
-/** Gen 4 DS battle config supporting stylus party switches (HeartGold/SoulSilver, matching Android PokeDaisyActivity). */
+/** Gen 4 DS battle config supporting stylus party switches (HeartGold / SoulSilver and Platinum, matching Android's
+ * PokeDaisyActivity.dsSwitchBattle). */
 internal fun iosDsSwitchBattle(game: GameKind?): Gen4Battle? {
-    if (!game.isHgss) return null
+    if (!game.isHgss && game != GameKind.PLATINUM) return null
+    if (game == GameKind.PLATINUM && renegadePlatinum) return null
     return gen4ConfigFor(game)?.battle?.takeIf { it.offBattleInput != 0 && !originHeartGold }
 }
 
-/** Black 2 / White 2's and their hacks' (matching Android's PokeDaisyActivity.dsSwitchBattle5). */
+/** Black 2 / White 2's and their hacks', and Black / White's (matching Android's PokeDaisyActivity.dsSwitchBattle5). */
 internal fun iosDsSwitchBattle5(game: GameKind?): Gen5Battle? {
-    if (!game.isBw2) return null
+    if (!game.isGen5 || (!game.isBw2 && blazeBlack)) return null
     return gen5ConfigFor(game)?.battle?.takeIf { it.offView != 0 }
 }
 
@@ -36,13 +41,15 @@ internal fun createIosDsBattleInput(
     taps: NdsBattleTaps,
     audioSilent: () -> Boolean,
     snapshot: () -> SnapshotView,
+    readTargetScreen: () -> com.pokedaisy.app.companion.data.TargetScreen? = { null },
     closeCompanionWindow: () -> Unit,
     reader: MemoryReader = InProcessReader,
 ): BattleInput = object : BattleInput {
     override val menuCursor: Int get() = -1
     override val busy: Boolean get() = taps.busy
     override val gameSilent: Boolean get() = audioSilent()
-    override val canSwitch: Boolean get() = taps.layout.partySlots != null &&
+    // A single battle's alone, as Android's dsSwitchWorks: a double's party is the game's own screen.
+    override val canSwitch: Boolean get() = taps.layout.partySlots != null && !snapshot().isDoubleBattle &&
         snapshot().game.let { iosDsSwitchBattle(it) != null || iosDsSwitchBattle5(it) != null }
 
     override fun selectAction(actionIndex: Int) {
@@ -51,7 +58,8 @@ internal fun createIosDsBattleInput(
     }
 
     override fun selectMove(moveIndex: Int) {
-        closeCompanionWindow()
+        // A double battle asks who to hit next, on the companion: it stays the player's.
+        if (!(doubles && snapshot().isDoubleBattle)) closeCompanionWindow()
         taps.selectMove(moveIndex)
     }
 
@@ -59,12 +67,22 @@ internal fun createIosDsBattleInput(
         taps.back()
     }
 
-    override fun switchTo(personality: Long) {
+    override val doubles: Boolean get() = taps.layout.targets != null
+    override val targetScreen: com.pokedaisy.app.companion.data.TargetScreen? get() = if (doubles) readTargetScreen() else null
+
+    override fun selectTarget(box: Int) {
+        closeCompanionWindow()
+        taps.selectTarget(box)
+    }
+
+    override fun switchTo(personality: Long) = switchTo(personality, -1)
+
+    override fun switchTo(personality: Long, slot: Int) {
         closeCompanionWindow()
         val game = snapshot().game
         val place = runCatching {
-            iosDsSwitchBattle(game)?.let { gen4SwitchSlot(reader, it, personality) }
-                ?: iosDsSwitchBattle5(game)?.let { gen5SwitchSlot(reader, it, personality) }
+            iosDsSwitchBattle(game)?.let { gen4SwitchSlot(reader, it, personality, slot) }
+                ?: iosDsSwitchBattle5(game)?.let { gen5SwitchSlot(reader, it, personality, slot) }
         }.getOrNull() ?: return
         taps.switchTo(place)
     }

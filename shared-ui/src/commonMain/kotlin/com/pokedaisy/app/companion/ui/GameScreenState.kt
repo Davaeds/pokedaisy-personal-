@@ -17,7 +17,10 @@ data class PortraitPanelState(
     /** TABLETOP CONTROLS: the touch controls below the hinge, either side of a narrower companion. */
     val controlsBelowHinge: Boolean = false,
     val canHide: Boolean = true,
-)
+) {
+    /** The companion is on screen: upright, and not folded away by its grip. */
+    val shown: Boolean get() = enabled && !(hidden && canHide)
+}
 
 /**
  * Shared screen interaction state. Hosts supply storage and manual-input ownership; Compose owns the panels,
@@ -66,6 +69,11 @@ class GameScreenState(
     private var dragHeight = 0
     internal var gripPlacement by mutableStateOf(PortraitLayout.Grip.ABOVE)
 
+    /** Upright, the top strip the game keeps clear of (px): the camera cutout and the screen's rounded top corners. A
+     * Galaxy S26's camera hole and corners covered the game's top (Discord, 2026-12-05). Set by the host from the
+     * window's insets; 0 where it has none. */
+    var topSafe by mutableStateOf(0)
+
     fun setSide(value: SidePanelState, save: Boolean = false) {
         val owned = side.windowOpen
         val wasShown = side.shown
@@ -76,9 +84,9 @@ class GameScreenState(
     }
 
     fun setPortrait(value: PortraitPanelState, save: Boolean = false) {
-        val wasShown = portrait.enabled && (!portrait.hidden || !portrait.canHide)
+        val wasShown = portrait.shown
         portrait = value
-        if (wasShown && (!value.enabled || value.hidden && value.canHide)) companionHidden()
+        if (wasShown && !value.shown) companionHidden()
         if (save) savePortrait(value)
     }
 
@@ -133,8 +141,22 @@ data class GameScreenFrames(
  * with the companion up, 1 = all the way. */
 const val HIDDEN_PAD_DROP = 0.6f
 
+/** These frames [dy] px lower (the upright layout under [GameScreenState.topSafe]). */
+fun GameScreenFrames.shiftedDown(dy: Int): GameScreenFrames = if (dy == 0) this else copy(
+    game = game.translate(0f, dy.toFloat()), controls = controls.translate(0f, dy.toFloat()),
+    companion = companion.translate(0f, dy.toFloat()),
+    portrait = portrait?.let { it.copy(gameBottom = it.gameBottom + dy, gameAreaBottom = it.gameAreaBottom + dy,
+        companionTop = it.companionTop + dy, gripTop = it.gripTop + dy, padTop = it.padTop + dy, padBottom = it.padBottom + dy) },
+)
+
+/** TABLETOP CONTROLS > BOTTOM SIDES: the thumbs' room (px) on each side of the companion, in a half [width] px wide. */
+fun tabletopSideMargin(width: Int): Int {
+    val max = (width * 0.3f).toInt()
+    return (width * 0.22f).toInt().coerceIn(minOf(120, max), max)
+}
+
 fun gameScreenFrames(width: Int, height: Int, gameHeight: Int, gripHeight: Int,
-                     side: SidePanelState, portrait: PortraitPanelState): GameScreenFrames {
+                     side: SidePanelState, portrait: PortraitPanelState, topSafe: Int = 0): GameScreenFrames {
     val w = width.coerceAtLeast(0)
     val h = height.coerceAtLeast(0)
     fun rect(top: Int, bottom: Int, right: Int = w, left: Int = 0) = Rect(
@@ -144,8 +166,7 @@ fun gameScreenFrames(width: Int, height: Int, gameHeight: Int, gripHeight: Int,
         portrait.hinge?.let {
             if (portrait.controlsBelowHinge) {
                 // The controls take the half below the fold, the companion its middle (a margin each side for the thumbs).
-                val max = (w * 0.3f).toInt()
-                val margin = (w * 0.22f).toInt().coerceIn(minOf(120, max), max)
+                val margin = tabletopSideMargin(w)
                 return GameScreenFrames(rect(0, it.first), rect(it.last, h), rect(it.last, h, w - margin, margin), true)
             }
             return GameScreenFrames(rect(0, it.first), rect(0, it.first), rect(it.last, h), true)
@@ -158,14 +179,27 @@ fun gameScreenFrames(width: Int, height: Int, gameHeight: Int, gripHeight: Int,
             portrait.underGame, portrait.expand, portrait.padStrip) else a
         // Put away, the touch controls keep near where they were with the companion up: their strip's bottom goes only
         // part of the way down ([HIDDEN_PAD_DROP]), not to the grip (their layout is anchored to the strip's bottom).
-        val (padTop, padBottom) = if (hidden && visible.padBottom > visible.padTop && a.padBottom > visible.padBottom)
-            visible.padTop to (visible.padBottom + (a.padBottom - visible.padBottom) * HIDDEN_PAD_DROP).toInt()
-        else a.padTop to a.padBottom
+        // The drop is measured on the whole screen, the way it was before the layout started under [topSafe], so the
+        // strip's bottom stays at the same spot on the screen; then it is put back in this layout's coordinates.
+        val (padTop, padBottom) = if (hidden && visible.padBottom > visible.padTop && a.padBottom > visible.padBottom) {
+            val full = if (topSafe > 0) h + topSafe else h
+            val shown = if (topSafe > 0) PortraitLayout.arrange(w, full, gameHeight, gripHeight, portrait.ratio,
+                portrait.underGame, portrait.expand, portrait.padStrip) else visible
+            val away = if (topSafe > 0) PortraitLayout.arrange(w, full, gameHeight, gripHeight, portrait.ratio,
+                portrait.underGame, portrait.expand, portrait.padStrip, true) else a
+            val bottom = (shown.padBottom + (away.padBottom - shown.padBottom) * HIDDEN_PAD_DROP).toInt() - topSafe
+            visible.padTop to bottom.coerceIn(visible.padBottom, a.padBottom)
+        } else a.padTop to a.padBottom
         return GameScreenFrames(rect(0, a.gameAreaBottom), rect(padTop, padBottom),
             rect(visible.companionTop, visible.companionTop + visible.companionHeight), !hidden, a)
     }
     val a = side.arrange(w)
     val panel = if (side.isWindow) rect(0, h) else rect(0, h, left = w - a.panelWidth)
-    return GameScreenFrames(rect(0, h, w - a.gameRightMargin), rect(0, h, w - a.controlsRightMargin),
+    val controlsW = w - a.controlsRightMargin
+    val controlsTop = if (side.controlsBelowGame && gameHeight in 1 until h && PortraitLayout.padInGap(controlsW, h - gameHeight)) {
+        gameHeight
+    } else 0
+    val gameBottom = if (controlsTop > 0) controlsTop else h
+    return GameScreenFrames(rect(0, gameBottom, w - a.gameRightMargin), rect(controlsTop, h, controlsW),
         panel, side.shown)
 }

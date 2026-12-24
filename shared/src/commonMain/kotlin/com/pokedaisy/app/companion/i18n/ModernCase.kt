@@ -13,14 +13,17 @@ package com.pokedaisy.app.companion.i18n
 object ModernCase {
     /** Short forms with a vowel (the rule below keeps ones without: FF, PC, HP, DS, GBC, TM...). */
     private val KEEP = setOf(
-        "HUD", "GBA", "EXP", "IV", "EV", "RA", "CPU", "FPS", "OK", "ID", "ROM", "BIOS", "USB", "UI",
+        "HUD", "GBA", "EXP", "IV", "EV", "RA", "CPU", "FPS", "OK", "KO", "ID", "ROM", "BIOS", "USB", "UI",
         "QR", "USA", "EU", "JPEG", "PNG", "GIF", "TTF", "OTF", "AI", "OT", "VS", "NPC", "IP", "DNS", "API", "AM", "PM",
-        "PKMN", "BGM", "IPS", "UPS", "BPS", "TV", "LED", "OLED", "GPU", "SOC",
+        "PKMN", "BGM", "SHA", "IPS", "UPS", "BPS", "TV", "LED", "OLED", "GPU", "SOC",
     )
+
+    /** German short forms with a vowel: experience points and a move's PP ("EP-Teiler", "AP-Plus"). */
+    private val GERMAN_KEEP = setOf("EP", "AP")
 
     /** Names spelled their own way, by their capitals. */
     private val NAMES = mapOf(
-        "POKéDAISY" to "PokéDaisy", "POKEDAISY" to "PokeDaisy", "POKéMON" to "Pokémon", "POKéDEX" to "Pokédex",
+        "POKEDAISY" to "PokeDaisy", "POKéMON" to "Pokémon", "POKéDEX" to "Pokédex",
         "POKé" to "Poké", "IVS" to "IVs", "EVS" to "EVs", "TMS" to "TMs", "HMS" to "HMs", "ROMS" to "ROMs", "NPCS" to "NPCs", "POKéNAV" to "PokéNav", "POKéGEAR" to "PokéGear", "POKéMART" to "PokéMart",
         "RETROACHIEVEMENTS" to "RetroAchievements", "SCREENSCRAPER" to "ScreenScraper", "STEAMGRIDDB" to "SteamGridDB",
         "DISCORD" to "Discord", "ANDROID" to "Android", "BOOTMII" to "BootMii", "KEYS.BIN" to "keys.bin", "WII" to "Wii",
@@ -29,7 +32,7 @@ object ModernCase {
         "CODEBREAKER" to "CodeBreaker", "XBRZ" to "xBRZ", "XBR" to "xBR", "SCALEFX" to "ScaleFX", "GITHUB" to "GitHub",
         "GOOGLE" to "Google", "KO-FI" to "Ko-fi", "PATREON" to "Patreon", "FIRERED" to "FireRed", "LEAFGREEN" to "LeafGreen",
         "HEARTGOLD" to "HeartGold", "SOULSILVER" to "SoulSilver", "THOR" to "Thor", "BLUETOOTH" to "Bluetooth",
-        "WI-FI" to "Wi-Fi", "NUZLOCKE" to "Nuzlocke", "RAOFFLINEPROXY" to "RAOfflineProxy", "DELTA" to "Delta",
+        "WI-FI" to "Wi-Fi", "NUZLOCKE" to "Nuzlocke", "RAOFFLINEPROXY" to "RAOfflineProxy", "DELTA" to "Delta", "NR" to "Nr", "SP" to "Sp",
     )
 
     /** German words that stay small inside a label (everything else keeps its capital: nouns can't be told apart). */
@@ -37,7 +40,14 @@ object ModernCase {
         "der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "und", "oder", "für", "mit",
         "im", "in", "am", "an", "auf", "aus", "von", "vom", "zu", "zum", "zur", "bei", "beim", "nach", "über", "unter",
         "nicht", "kein", "keine", "ist", "sind", "wird", "alle", "jedes", "jeden", "dieses", "diesen", "dieser", "als", "wie",
+        "gegen", "ohne", "durch", "bis", "um", "vor", "pro",
     )
+
+    /** Parts of a hyphenated German word that stay small after the first ("Pop-ups", "Level-up"). */
+    private val GERMAN_SMALL_PARTS = setOf("up", "ups")
+
+    /** Small words inside a hyphenated French name ("Bourg-en-Vol"). */
+    private val FRENCH_SMALL_PARTS = setOf("en", "de", "du", "des", "la", "le", "les", "sur", "sous", "et", "à")
 
     /** English words a name keeps small after its first word. */
     private val ENGLISH_SMALL = setOf("and", "or", "of", "the", "in", "on", "at", "to", "for", "a", "an", "by", "with")
@@ -79,7 +89,7 @@ object ModernCase {
     private val results = HashMap<AppLanguage, HashMap<String, String>>()
 
     private fun work(text: String, language: AppLanguage): String {
-        if (language != AppLanguage.JA && language != AppLanguage.KO && text !in labelsOf(language)) {
+        if (language != AppLanguage.JA && language != AppLanguage.KO && language != AppLanguage.ZH && text !in labelsOf(language)) {
             templatesOf(language).firstNotNullOfOrNull { it.matchEntire(text) }?.let { match -> return filled(text, match, language) }
         }
         return plain(text, language)
@@ -102,12 +112,14 @@ object ModernCase {
     }
 
     private fun plain(text: String, language: AppLanguage, forceLabel: Boolean = false, forceTitle: Boolean = false): String {
-        if (language == AppLanguage.JA || language == AppLanguage.KO) return text
+        if (language == AppLanguage.JA || language == AppLanguage.KO || language == AppLanguage.ZH) return text
         // Only a label in capitals: text mostly in small letters is someone's own words (a game's names, a description). A
         // label may carry a few small-letter words ("e.g.", "2x"), which stay as written.
-        val small = text.count { it.isLowerCase() && it != 'é' }
+        // (a multiplier's x, "ROCK 2x" / "ICE ½x", is a number's, not a word's).
+        val small = text.indices.count { i -> text[i].isLowerCase() && text[i] != 'é' && !(text[i] == 'x' && i > 0 && (text[i - 1].isDigit() || text[i - 1] in "½¼")) }
         val big = text.count { it.isUpperCase() }
-        if (big < 2 || small * 4 >= big) return text
+        if (big < 2) return text
+        if (small * 4 >= big) return paths(text, language)
         val title = forceTitle || !forceLabel && text !in labelsOf(language)
         val out = StringBuilder(text.length)
         var sentenceStart = true
@@ -130,7 +142,9 @@ object ModernCase {
                 while (j < text.length && isWordChar(text[j])) j++
             }
             val word = text.substring(i, j)
-            out.append(word(word, sentenceStart, title, previous, language, atEnd = j >= text.length))
+            // A plural's ending in brackets ("GAME(S)", "JEU(X)") is part of its word: "game(s)".
+            val ending = i >= 2 && text[i - 1] == '(' && text[i - 2].isLetter() && word.length <= 3 && text.getOrNull(j) == ')'
+            out.append(if (ending) word.lowercase() else word(word, sentenceStart, title, previous, language, atEnd = j >= text.length))
             previous = word
             sentenceStart = false
             i = j
@@ -138,15 +152,28 @@ object ModernCase {
         return out.toString()
     }
 
+    /** Where a sentence says where a setting is ("in SETTINGS > SETTINGS FILE."), each step reads as that label does on its own
+     * screen ("in Settings > Settings file."); the rest of the sentence is left as written. */
+    private fun paths(text: String, language: AppLanguage): String {
+        if (" > " !in text) return text
+        return PATH.replace(text) { m -> m.value.split(" > ").joinToString(" > ") { plain(it, language, forceLabel = true) } }
+    }
+
+    private const val PATH_WORD = """\p{Lu}[\p{Lu}é\d'’/-]*"""
+    private const val PATH_STEP = "$PATH_WORD(?: $PATH_WORD)*"
+    private val PATH = Regex("$PATH_STEP(?: > $PATH_STEP)+")
+
     private fun isWordChar(c: Char) = c.isLetterOrDigit() || c == '\'' || c == '-' || c == '’'
 
     private fun word(w: String, first: Boolean, title: Boolean, previous: String?, language: AppLanguage, atEnd: Boolean): String {
         if (w.any { it.isLowerCase() && it != 'é' }) return w
         NAMES[w]?.let { return it }
+        // A name's (and every German) hyphenated word has a capital in each part: "Top-Äther", "Ho-Oh", "3DS-Daten".
+        if ('-' in w && (title || language == AppLanguage.DE)) return hyphenated(w, language)
         // POKéDEX'S, POKéMON-LIKE: the name part, then the rest small.
         NAMES.entries.firstOrNull { (k, _) -> w.length > k.length && w.startsWith(k) && !w[k.length].isLetter() }
             ?.let { (k, v) -> return v + w.substring(k.length).lowercase() }
-        if (keeps(w, previous, atEnd)) return w
+        if (keeps(w, previous, atEnd) || language == AppLanguage.DE && w in GERMAN_KEEP || language == AppLanguage.EN && w == "PAR") return w
         val small = w.lowercase()
         return when {
             first -> capital(small)
@@ -156,6 +183,21 @@ object ModernCase {
             language == AppLanguage.EN && small == "i" -> "I"
             else -> small
         }
+    }
+
+    /** [w]'s parts each as a word of their own; a small word between two others stays small. */
+    private fun hyphenated(w: String, language: AppLanguage): String {
+        val parts = w.split('-')
+        return parts.mapIndexed { i, part ->
+            val small = part.lowercase()
+            val inside = i > 0 && i < parts.lastIndex
+            when {
+                part.isEmpty() -> part
+                language == AppLanguage.DE && (i > 0 && small in GERMAN_SMALL_PARTS || inside && small in GERMAN_SMALL) -> small
+                language == AppLanguage.FR && inside && small in FRENCH_SMALL_PARTS -> small
+                else -> word(part, first = true, title = true, previous = null, language = language, atEnd = false)
+            }
+        }.joinToString("-")
     }
 
     /** A short form or a button kept in capitals. */

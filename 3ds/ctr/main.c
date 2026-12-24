@@ -26,6 +26,7 @@
 #include <mgba/core/serialize.h>
 #include <mgba/internal/gba/audio.h>
 
+#include "dsbench_dev.h"
 #include "../core/pd_canvas.h"
 #include "../core/pd_pixels.h"
 #include "../core/pd_game.h"
@@ -44,9 +45,11 @@
 #include "../emu/pd_armgba.h"
 #include "../emu/pd_gpsp.h"
 #include "host.h"
-#include "../../shared/src/commonMain/cpp/pk_gb_audio.h"
+#include "rom_pager.h"
+#include "../emu/pd_gb_sound.h"
 #include "../../shared/src/commonMain/cpp/pk_host.h"
 #include "devlink.h"
+#include "twl.h"
 #include "../../shared/src/commonMain/cpp/pk_call.h"
 #include "gpu.h"
 #include "../../shared/src/commonMain/cpp/pk_wide.h"
@@ -58,6 +61,9 @@
 #define BASE_DIR "/pokedaisy"
 #endif
 #define ROM_DIR BASE_DIR "/roms"
+// DS games are also listed from TWiLight Menu++'s folder, as "@nds/<file>" (the library's file key).
+#define NDS_DIR "/roms/nds"
+#define NDS_PREFIX "@nds/"
 #define BACKUP_DIR ROM_DIR "/pokedaisy-backups"
 #define STATE_DIR BASE_DIR "/states"
 // An optional gba_bios.bin (else armGBA's own BIOS), and what armGBA keeps for itself: each game's warm list.
@@ -275,15 +281,15 @@ static void post_audio(struct mAVStream* s, blip_t* left, blip_t* right) {
     audio_send(b);
 }
 
-// A Game Boy game's sound comes from pk_gb_audio (never its core's own audio channels).
-static struct pk_gb_audio gbAudio;
+// A Game Boy game's sound comes from pd_gb_sound (never its core's own audio channels).
+static struct pd_gb_sound gbAudio;
 static bool gbAudioOn;
 
 static void gb_audio_pump(void) {
     if (!gbAudioOn) return;
     int16_t buf[FEED_SLICE * 2];
     for (;;) {
-        int n = pk_gb_audio_read(&gbAudio, buf, FEED_SLICE);
+        int n = pd_gb_sound_read(&gbAudio, buf, FEED_SLICE);
         if (n <= 0) return;
         audio_feed(buf, (size_t) n);
         if (n < FEED_SLICE) return;
@@ -344,9 +350,44 @@ static void make_dirs(void) {
     pd_romart_cache_dir("sdmc:" ROMART_DIR);
 }
 
-// What the app plays: a GBA game, or a Game Boy / Color one.
+// The games in folders inside ROM_DIR (list_roms): a game's key everywhere stays its file's own name, so its save, states,
+// card, cheats and place in the library are the same wherever it sits; this says which folder that is.
+static struct { char* file; char* dir; } romSubs[MAX_ROMS];
+static int romSubCount;
+
+static const char* rom_sub(const char* file) {
+    for (int i = 0; i < romSubCount; i++)
+        if (!strcmp(romSubs[i].file, file)) return romSubs[i].dir;
+    return "";
+}
+
+static void rom_path(const char* file, char* path, size_t len) {
+    if (!strncmp(file, NDS_PREFIX, sizeof NDS_PREFIX - 1)) snprintf(path, len, "sdmc:" NDS_DIR "/%s", file + sizeof NDS_PREFIX - 1);
+    else snprintf(path, len, "sdmc:" ROM_DIR "/%s%s", rom_sub(file), file);
+}
+
+// A game's save by its base name, without "sdmc:": beside the game, or in ROM_DIR itself when only that one is there (a game
+// moved into a folder without its save keeps it).
+static void save_path_for(const char* file, const char* base, char* path, size_t len) {
+    const char* dir = rom_sub(file);
+    char sd[600];
+    struct stat st;
+    snprintf(path, len, ROM_DIR "/%s%s.sav", dir, base);
+    snprintf(sd, sizeof sd, "sdmc:%s", path);
+    if (!*dir || stat(sd, &st) == 0) return;
+    snprintf(sd, sizeof sd, "sdmc:" ROM_DIR "/%s.sav", base);
+    if (stat(sd, &st) == 0) snprintf(path, len, ROM_DIR "/%s.sav", base);
+}
+
+static bool is_nds(const char* name) {
+    size_t n = strlen(name);
+    return n > 4 && !strcasecmp(name + n - 4, ".nds");
+}
+
+// What the library lists: a GBA game, a Game Boy / Color one, or a DS one (handed to TWiLight Menu++).
 static bool ends_with_gba(const char* name) {
     size_t gbn = strlen(name);
+    if (is_nds(name)) return true;
     if (gbn > 3 && !strcasecmp(name + gbn - 3, ".gb")) return true;
     if (gbn > 4 && !strcasecmp(name + gbn - 4, ".gbc")) return true;
     size_t n = strlen(name);
@@ -357,16 +398,66 @@ static int cmp_str(const void* a, const void* b) {
     return strcasecmp(*(const char* const*) a, *(const char* const*) b);
 }
 
-// The .gba files in ROM_DIR, sorted; each entry is malloc'd.
-static int list_roms(char** out) {
-    int n = 0;
-    DIR* d = opendir("sdmc:" ROM_DIR);
-    if (!d) return 0;
+#define ROM_DEPTH 3 // folders inside folders
+
+static bool is_folder(const char* path, const struct dirent* e) {
+    if (e->d_type != DT_UNKNOWN) return e->d_type == DT_DIR;
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+// The games in [root]/[sub] and the folders in it, [sub] "" or ending in a slash. [nds]: TWiLight Menu++'s folder, its DS
+// games by NDS_PREFIX and their place in it; else ROM_DIR, its games by name (one name once: the one nearest the top).
+static int scan_roms(const char* root, const char* sub, bool nds, int depth, char** out, int n) {
+    char path[512], name[300];
+    snprintf(path, sizeof path, "%s/%s", root, sub);
+    size_t end = strlen(path);
+    if (end && path[end - 1] == '/') path[end - 1] = 0;
+    DIR* d = opendir(path);
+    if (!d) return n;
+    char* folders[64];
+    int folderCount = 0;
     struct dirent* e;
     while ((e = readdir(d)) && n < MAX_ROMS) {
-        if (e->d_name[0] != '.' && ends_with_gba(e->d_name)) out[n++] = strdup(e->d_name);
+        if (e->d_name[0] == '.') continue;
+        if (nds ? is_nds(e->d_name) : ends_with_gba(e->d_name)) {
+            if (nds) {
+                if (snprintf(name, sizeof name, NDS_PREFIX "%s%s", sub, e->d_name) >= (int) sizeof name) continue;
+                out[n++] = strdup(name);
+                continue;
+            }
+            bool listed = false;
+            for (int i = 0; i < n && *sub && !listed; i++) listed = !strcasecmp(out[i], e->d_name);
+            if (listed) continue;
+            if (*sub) {
+                romSubs[romSubCount].file = strdup(e->d_name);
+                romSubs[romSubCount++].dir = strdup(sub);
+            }
+            out[n++] = strdup(e->d_name);
+        } else if (depth > 0 && folderCount < 64 && strcasecmp(e->d_name, "pokedaisy-backups")) {
+            if (snprintf(name, sizeof name, "%s%s/", sub, e->d_name) >= 200) continue;
+            char at[512];
+            if (snprintf(at, sizeof at, "%s/%s%s", root, sub, e->d_name) < (int) sizeof at && is_folder(at, e)) folders[folderCount++] = strdup(name);
+        }
     }
     closedir(d);
+    qsort(folders, (size_t) folderCount, sizeof(char*), cmp_str);
+    for (int i = 0; i < folderCount; i++) {
+        n = scan_roms(root, folders[i], nds, depth - 1, out, n);
+        free(folders[i]);
+    }
+    return n;
+}
+
+// The games in ROM_DIR, then TWiLight Menu++'s DS ones, with the folders inside both, sorted; each entry is malloc'd.
+static int list_roms(char** out) {
+    for (int i = 0; i < romSubCount; i++) {
+        free(romSubs[i].file);
+        free(romSubs[i].dir);
+    }
+    romSubCount = 0;
+    int n = scan_roms("sdmc:" ROM_DIR, "", false, ROM_DEPTH, out, 0);
+    n = scan_roms("sdmc:" NDS_DIR, "", true, ROM_DEPTH, out, n);
     qsort(out, (size_t) n, sizeof(char*), cmp_str);
     return n;
 }
@@ -470,11 +561,30 @@ static uint32_t gba_keys(u32 held) {
     return k;
 }
 
+// SIDE BARS as set now: its colour, or what's drawn over it. The flowers are the top screen's other picture, worked out
+// again after anything else was shown there.
+static int barsShown = -1;
+static void bars_sync(const struct pd_session* s) {
+    const struct pd_settings* st = s->settings;
+    const int now = st->sideBars | st->theme << 4 | (st->darkMode ? 1 << 20 : 0);
+    if (now == barsShown) return;
+    barsShown = now;
+    gpu_set_bars(pd_bars_color(st, pd_session_game_boy(s)));
+    if (st->sideBars == PD_BARS_PATTERN) {
+        struct pd_canvas top;
+        pd_canvas_init(&top, TOP_W, TOP_H, topPx);
+        pd_page_backdrop(&top);
+        gpu_set_top(topPx);
+    }
+    gpu_set_bars_fill(st->sideBars == PD_BARS_PATTERN ? GPU_BARS_PICTURE : st->sideBars == PD_BARS_BLUR ? GPU_BARS_BLUR : GPU_BARS_COLOR);
+}
+
 static void show_message(const char* line1, const char* line2) {
     struct pd_canvas top;
     pd_canvas_init(&top, TOP_W, TOP_H, topPx);
     pd_splash_draw(&top, line1, line2, "Press B.");
     gpu_set_top(topPx);
+    barsShown = -1;
     while (aptMainLoop()) {
         hidScanInput();
         if ((hidKeysDown() | devlink_keys()) & (KEY_B | KEY_A) || devlink_restart_wanted()) break;
@@ -617,9 +727,31 @@ static void pk_gb_settings(struct mCore* core) {
     core->reloadConfigOption(core, "volume", &core->config);
 }
 
+// The running game's file name without its extension, as its .sav is named (run_game).
+static char gameBase[256];
+static const char* gameSub = ""; // the folder it's in inside roms/ (rom_sub)
+
+// A game's cheats: by its CRC32, or a file named after the game as its save is (roms/<game>.cheats, beside the game, or the same name in
+// cheats/). Nothing on the 3DS shows a game's CRC32, so nobody could name the first by hand (Discord, 1.6.2.2).
 static void cheat_path(void* ctx, uint32_t crc, char* path, size_t len) {
     (void) ctx;
+    static const char* const BY_NAME[] = {"sdmc:" ROM_DIR "/%s.cheats", "sdmc:" BASE_DIR "/cheats/%s.cheats"};
+    struct stat st;
     snprintf(path, len, "sdmc:" BASE_DIR "/cheats/%08lX.cheats", (unsigned long) crc);
+    if (stat(path, &st) == 0 || !gameBase[0]) return;
+    char beside[600];
+    snprintf(beside, sizeof beside, "sdmc:" ROM_DIR "/%s%s.cheats", gameSub, gameBase);
+    if (stat(beside, &st) == 0) {
+        snprintf(path, len, "%s", beside);
+        return;
+    }
+    for (int i = 0; i < 2; i++) {
+        char named[512];
+        snprintf(named, sizeof named, BY_NAME[i], gameBase);
+        if (stat(named, &st) != 0) continue;
+        snprintf(path, len, "%s", named);
+        return;
+    }
 }
 
 // NUZLOCKE's run for a ROM: whether it's on, and the app's own text for the run.
@@ -692,16 +824,60 @@ static void rom_id_write(const char* file, const struct rom_id* id, const char* 
     fclose(f);
 }
 
+static bool run_game_now(const char* file);
+
+// A game's start reads its ROM from the SD card: an Old 3DS's core 1 is given back meanwhile (until the session has
+// started, or the start failed), which makes those reads several times faster (host_core1_quiet).
 static bool run_game(const char* file) {
+    host_core1_quiet(true);
+    bool ok = run_game_now(file);
+    host_core1_quiet(false);
+    return ok;
+}
+
+// The game read into romBuffer and handed to mGBA. mCorePreloadVF does the same but reads 64 KB at a time until a read gives
+// nothing: that last one asks for 64 KB past the game's end, which in the 64 MB mode isn't memory (the pager's window), and
+// the file system's process handing it to the kernel took the whole console down (Old 3DS, every Game Boy game, 1.7.2-beta.2
+// and beta.3; the dump is fs, R5 = 0x10000). This asks for what's left and no more. Closes rom, but for false.
+static bool preload_rom(struct mCore* core, struct VFile* rom) {
+    extern uint32_t* romBuffer; // host.c's
+    extern size_t romBufferSize;
+    size_t size = (size_t) rom->size(rom), at = 0;
+    if (size > romBufferSize) {
+        if (size - romBufferSize >= romBufferSize / 2) return false;
+        size = romBufferSize; // a hack a little over the cartridge's size, as mGBA cuts it
+    }
+    rom->seek(rom, 0, SEEK_SET);
+    while (at < size) {
+        size_t want = size - at < 0x10000 ? size - at : 0x10000;
+        ssize_t got = rom->read(rom, (uint8_t*) romBuffer + at, want);
+        if (got <= 0) return false;
+        at += (size_t) got;
+    }
+    struct VFile* mem = VFileFromMemory(romBuffer, size);
+    if (!mem) return false;
+    if (!core->loadROM(core, mem)) {
+        mem->close(mem);
+        return false;
+    }
+    rom->close(rom);
+    return true;
+}
+
+static bool run_game_now(const char* file) {
     char romPath[512], savePath[512], base[256];
-    snprintf(romPath, sizeof(romPath), ROM_DIR "/%s", file);
+    snprintf(romPath, sizeof(romPath), ROM_DIR "/%s%s", rom_sub(file), file);
     snprintf(base, sizeof(base), "%s", file);
     char* dot = strrchr(base, '.');
     if (dot) *dot = 0;
-    snprintf(savePath, sizeof(savePath), ROM_DIR "/%s.sav", base);
+    save_path_for(file, base, savePath, sizeof savePath);
+    snprintf(gameBase, sizeof gameBase, "%s", base);
+    gameSub = rom_sub(file);
     char saveSd[520];
     snprintf(saveSd, sizeof(saveSd), "sdmc:%s", savePath);
 
+    // The file's name first: a game that doesn't open (or takes the console with it) leaves it in the log.
+    host_log("game: opening %s%s", rom_sub(file), file);
     // Every core reads the game into the buffer reserved at start: without it nothing can run, so say so plainly.
     if (!host_rom_arena_ready()) {
         game_failed("The game didn't start:", host_cia_short_of_memory() ? CIA_SHORT_WHY
@@ -761,6 +937,18 @@ static bool run_game(const char* file) {
             return true;
         }
     }
+    // The 64 MB mode reading the game on demand (rom_pager.h): gpSP plays every game; armGBA and mGBA read the game in
+    // whole, into what the pager may keep.
+    if (pager_active() && !gpsp && !gbName && (size_t) rom->size(rom) > host_rom_resident_max()) {
+        char why[200];
+        // A New 3DS whose launch got the 64 MB mode: a restart from HOME gets the rest, its cores needn't change.
+        if (host_cia_short_of_memory()) snprintf(why, sizeof why, "%s", CIA_SHORT_WHY);
+        else snprintf(why, sizeof why, "this game is bigger than %u MB, and on this 3DS only gpSP plays those. Set its GBA CORE "
+                      "to AUTO or GPSP (X in the library)", (unsigned) (host_rom_resident_max() >> 20));
+        rom->close(rom);
+        game_failed("The game didn't start:", why);
+        return true;
+    }
     struct mCore* core = NULL;
     struct rom_id romId;
     {
@@ -809,7 +997,6 @@ static bool run_game(const char* file) {
                  pd_armgba_recompiling() ? "armGBA's recompiler" : "armGBA's INTERPRETER", (unsigned long) host_heap_free() >> 10,
                  (unsigned long) linearSpaceFree() >> 10);
         gpu_double_game(true);
-        gpu_set_bars(0);
     } else if (gpsp) {
         // gpSP: its ARM11 recompiler, its renderer on the New 3DS's third core (an Old 3DS's draws with the game, below),
         // drawing a few lines behind the game (the same picture, no frame later: EXPAND is fine), the cartridge in the arena.
@@ -825,7 +1012,9 @@ static bool run_game(const char* file) {
         if (!lend) host_log("gpSP drawn with the game, core 1 kept for the screens (an Old 3DS; lendcore1 lends it)");
         bool renderCore = host_is_new_3ds() || (lend && host_core1_take(HOST_CORE1_PERCENT));
         struct pd_gpsp_host emuHost = { .audio = armgba_audio, .log = host_emu_log, .systemDir = "sdmc:" SYSTEM_DIR,
-                                        .romBuffer = host_rom_arena, .knownCrc = romId.known ? romId.crc : 0,
+                                        .romBuffer = host_rom_arena, .romLazy = host_rom_lazy,
+                                        .romPages = pager_core_pages, .romPage = pager_core_page, .romTouch = pager_touch,
+                                        .knownCrc = romId.known ? romId.crc : 0,
                                         .threaded = renderCore, .renderCore = host_is_new_3ds() ? 2 : 1 };
 #ifdef PD_DEV
         // The dev build's switch, as armGBA's: sdmc:/pokedaisy-dev/armgba/nothreads draws on the game's core.
@@ -850,12 +1039,12 @@ static bool run_game(const char* file) {
         host_log("game: running on %s; heap %lu KiB free", pd_gpsp_recompiling() ? "gpSP's recompiler" : "gpSP's INTERPRETER",
                  (unsigned long) host_heap_free() >> 10);
         gpu_double_game(true);
-        gpu_set_bars(0);
     } else {
-        // On mGBA, read into the ROM arena (mCorePreloadVF: the linear memory can't map a game).
+        // On mGBA, read into the ROM arena (preload_rom: the linear memory can't map a game).
         core = mCoreFindVF(rom);
         if (!core || !core->init(core)) {
             rom->close(rom);
+            host_log("game: not a game PokeDaisy plays");
             show_message("Not a game PokeDaisy plays:", file);
             return true;
         }
@@ -865,8 +1054,18 @@ static bool run_game(const char* file) {
         core->setVideoBuffer(core, (color_t*) gpu_game_buffer(), GPU_GAME_STRIDE);
         pk_gb_settings(core);
         core->setAudioBufferSize(core, AUDIO_SAMPLES);
+        // The 64 MB mode's arena is real memory only once asked for (rom_pager.h). A Game Boy game too: mGBA reads every game
+        // into romBuffer, the pager's window, and one written there unasked went through the fault handler 64 KB at a time,
+        // which takes an Old 3DS down (Discord, 1.7.2-beta.2: Crystal, Ambrosia, Crystal Legacy, Polished Crystal).
+        if (pager_active() && !host_rom_arena((size_t) rom->size(rom))) {
+            rom->close(rom);
+            core->deinit(core);
+            game_failed("The game didn't start (mGBA):", "no room for it in the game buffer");
+            return true;
+        }
         // This closes rom.
-        if (!mCorePreloadVF(core, rom)) {
+        if (!preload_rom(core, rom)) {
+            rom->close(rom);
             core->deinit(core);
             char why[320];
             snprintf(why, sizeof why, "mGBA couldn't read %s into the game buffer (%s)", file,
@@ -880,14 +1079,13 @@ static bool run_game(const char* file) {
         if (save) core->loadSave(core, save);
         bool gb = core->platform(core) == mPLATFORM_GB;
         gpu_double_game(!gb);
-        gpu_set_bars(gb ? 0xFFFFFF : 0);
         // A game frame a refresh: its 59.73 frames' sound in the 59.83 the screen shows (both Game Boys' frames are the
         // GBA's length in time).
         double ratio = GBAAudioCalculateRatio(1, 268111856.f / 4481136.f, 1);
         dspBase = DSP_RATE;
         if (hasSound) ndspChnSetRate(0, dspBase);
         if (gb) {
-            gbAudioOn = pk_gb_audio_attach(&gbAudio, core, DSP_RATE * ratio);
+            gbAudioOn = pd_gb_sound_attach(&gbAudio, core, DSP_RATE * ratio);
         } else {
             stream.postAudioBuffer = post_audio;
             core->setAVStream(core, &stream);
@@ -918,6 +1116,7 @@ static bool run_game(const char* file) {
     struct pd_session_host files = { state_path, backup_for_load, settings_changed, cheat_path, &gameFiles,
                                      wideThread ? gpu_wide_go : NULL, wideThread ? gpu_wide_join : NULL, NULL, flight_area_path,
                                      nuzlocke_path };
+    files.romAhead = pager_active() ? pager_ahead : NULL;
     files.companionIntervalMs = host_is_new_3ds() ? 0 : PD_SNAPSHOT_INTERVAL_MS;
 #ifdef PD_DEV
     files.clock = svcGetSystemTick;
@@ -928,6 +1127,7 @@ static bool run_game(const char* file) {
     session.host.labels[1] = "SPEED|emulation";
     snprintf(session.host.values[1], sizeof(session.host.values[1]), "-");
     pd_session_start(&session, core, gpu_game_buffer(), &settings, &files);
+    host_core1_quiet(false);
     if (pickedSha1[0] && strcasecmp(session.game.sha1, pickedSha1))
         host_log("game: the running ROM hashes to %s, its file to %s (not kept)", session.game.sha1, pickedSha1);
     else if (!romId.known) rom_id_write(file, &romId, session.game.sha1, session.romCrc);
@@ -975,8 +1175,8 @@ static bool run_game(const char* file) {
 
     // An Old 3DS that can't run a frame in a refresh: what it's behind by builds up over the loops, and each whole refresh
     // of it is a frame run undrawn next loop (two at most), as gpSP 3D's frame skip keeps the game and its sound at full
-    // speed there. A New 3DS keeps every frame drawn. A long pause (HOME, a load) owes nothing.
-    int catchUpMax = (armgba || gpsp) && !host_is_new_3ds() ? 2 : 0;
+    // speed there, a Game Boy game's too. A New 3DS keeps every frame drawn. A long pause (HOME, a load) owes nothing.
+    int catchUpMax = (armgba || gpsp || core->platform(core) == mPLATFORM_GB) && !host_is_new_3ds() ? 2 : 0;
 #ifdef PD_DEV
     // The dev build's switch: sdmc:/pokedaisy-dev/catchup holding 0, 1 or 2, the most frames a loop may run undrawn.
     {
@@ -1284,6 +1484,7 @@ static bool run_game(const char* file) {
         gpu_set_native_pixels(nativePx, nativeStride);
         const struct pd_wide_hole* hole = &session.wideHole;
         gpu_set_wide_hole(hole->x, hole->y, hole->w, hole->h, hole->gameX, hole->gameY);
+        bars_sync(&session);
         if (session.overlayDirty) gpu_set_overlay(pd_session_overlay(&session));
         gpu_show_overlay(session.overlayShown, session.overlayDim);
         // What the frame leaves before the refresh compiles the game's warm list ahead of it, a block at a time, up to
@@ -1405,7 +1606,10 @@ static bool run_game(const char* file) {
     pk_finish_save(core, PK_FINISH_SAVE_FRAMES, NULL);
     audioMuted = false;
     if (hasSound) ndspChnWaveBufClear(0);
-    if (gbAudioOn) pk_gb_audio_detach(&gbAudio, core);
+    barsShown = -1;
+    pd_top_wings_end(&session.wings);
+    gpu_set_bars_fill(GPU_BARS_COLOR);
+    if (gbAudioOn) pd_gb_sound_detach(&gbAudio);
     gbAudioOn = false;
     gpu_wide_join();
     write_card(file, &session.game, &session.snap);
@@ -1432,7 +1636,7 @@ static void base_of(const char* file, char* base, size_t len) {
 static long lib_read_rom(void* ctx, const char* file, long offset, void* buf, long len) {
     (void) ctx;
     char path[512];
-    snprintf(path, sizeof path, "sdmc:" ROM_DIR "/%s", file);
+    rom_path(file, path, sizeof path);
     FILE* f = fopen(path, "rb");
     if (!f) return -1;
     long n = fseek(f, offset, SEEK_SET) ? 0 : (long) fread(buf, 1, (size_t) len, f);
@@ -1443,7 +1647,9 @@ static long lib_read_rom(void* ctx, const char* file, long offset, void* buf, lo
 static void save_path_of(const char* file, char* path, size_t len) {
     char base[256];
     base_of(file, base, sizeof base);
-    snprintf(path, len, "sdmc:" ROM_DIR "/%s.sav", base);
+    char at[560];
+    save_path_for(file, base, at, sizeof at);
+    snprintf(path, len, "sdmc:%s", at);
 }
 
 static long lib_read_save(void* ctx, const char* file, uint8_t* buf, long max) {
@@ -1518,12 +1724,20 @@ static bool lib_edit_text(void* ctx, const char* hint, const char* initial, int 
 static const uint8_t* lib_load_rom(void* ctx, const char* file, size_t* size) {
     (void) ctx;
     char path[512];
-    snprintf(path, sizeof path, "sdmc:" ROM_DIR "/%s", file);
+    if (is_nds(file)) return NULL;
+    rom_path(file, path, sizeof path);
     FILE* f = fopen(path, "rb");
     if (!f) return NULL;
     fseek(f, 0, SEEK_END);
     long len = ftell(f);
     fseek(f, 0, SEEK_SET);
+    // The 64 MB mode: the game read on demand, where the library looks (rom_pager.h).
+    uint8_t* lazy = len > 0 ? host_rom_lazy(path, (size_t) len) : NULL;
+    if (lazy) {
+        fclose(f);
+        *size = (size_t) len;
+        return lazy;
+    }
     uint8_t* buf = len > 0 ? host_rom_arena((size_t) len) : NULL;
     bool ok = buf && fread(buf, 1, (size_t) len, f) == (size_t) len;
     fclose(f);
@@ -1580,6 +1794,36 @@ static void lib_cache_changed(void* ctx) {
     cacheDirty = true;
 }
 
+// TWiLight Menu++'s save for a DS game: <rom folder>/saves/<name>.sav, else beside the ROM. The path of the one there,
+// and the game's name (for its backups); false when it has none yet.
+static bool ds_save_path(const char* file, char* path, size_t pathLen, char* base, size_t baseLen) {
+    char rom[512];
+    rom_path(file, rom, sizeof rom);
+    char* slash = strrchr(rom, '/');
+    char* dot = strrchr(rom, '.');
+    if (!slash || !dot || dot < slash) return false;
+    *dot = 0;
+    if (base) snprintf(base, baseLen, "%s", slash + 1);
+    for (int i = 0; i < 2; i++) {
+        if (i == 0) snprintf(path, pathLen, "%.*s/saves/%s.sav", (int) (slash - rom), rom, slash + 1);
+        else snprintf(path, pathLen, "%s.sav", rom);
+        struct stat st;
+        if (!stat(path, &st) && S_ISREG(st.st_mode)) return true;
+    }
+    return false;
+}
+
+static long lib_read_ds_save(void* ctx, const char* file, uint8_t* buf, long max) {
+    (void) ctx;
+    char path[560];
+    if (!ds_save_path(file, path, sizeof path, NULL, 0)) return -1;
+    FILE* f = fopen(path, "rb");
+    if (!f) return -1;
+    long n = (long) fread(buf, 1, (size_t) max, f);
+    fclose(f);
+    return n;
+}
+
 static void write_cache(void) {
     static char text[PD_LIBRARY_MAX * 400];
     size_t n = pd_library_cache_write(&library, text, sizeof text);
@@ -1618,6 +1862,9 @@ static unsigned library_keys(u32 down) {
 }
 
 // Picks a game; false when the app should close.
+// Set once the jump to TWiLight Menu++ is made: the app closes (main returns) and the system switches.
+static bool twlJumped;
+
 static bool pick_rom(char* out, size_t outLen) {
     static char* names[MAX_ROMS];
     static int page, view = -1;
@@ -1628,7 +1875,7 @@ static bool pick_rom(char* out, size_t outLen) {
     static struct pd_library_host host = {
         .read_rom = lib_read_rom, .read_save = lib_read_save, .write_saves = lib_write_saves, .load_rom = lib_load_rom,
         .read_card = lib_read_card, .settings_changed = lib_settings_changed, .cache_changed = lib_cache_changed,
-        .version = PD_VERSION " (3DS)", .edit_text = lib_edit_text,
+        .version = PD_VERSION " (3DS)", .edit_text = lib_edit_text, .read_ds_save = lib_read_ds_save,
     };
     int n = list_roms(names);
     pd_library_init(&library, &settings, &host);
@@ -1640,12 +1887,20 @@ static bool pick_rom(char* out, size_t outLen) {
     library.page = page == PD_PAGE_SETTINGS ? page : PD_PAGE_GAMES;
     pd_library_refresh(&library);
     pd_library_select(&library, lastFile);
+    // Back from a DS game: its page again, the save as the game left it.
+    static bool askedReturn;
+    if (!askedReturn) {
+        askedReturn = true;
+        char back[256];
+        if (twl_take_return(back, sizeof back)) pd_library_open_page(&library, back);
+    }
     pd_look_apply(NULL, &settings);
     struct pd_canvas top, bottom;
     pd_canvas_init(&top, TOP_W, TOP_H, topPx);
     pd_canvas_init(&bottom, PD_UI_WIDTH, PD_UI_HEIGHT, bottomPx);
 
     bool touching = false, picked = false, running = true;
+    twlJumped = false;
     u32 lastInjected = 0;
     while ((running = aptMainLoop())) {
         hidScanInput();
@@ -1656,6 +1911,11 @@ static bool pick_rom(char* out, size_t outLen) {
             running = false;
             break;
         }
+#if defined(PD_DEV) && defined(PD_DS_SPIKE)
+        char bench[1024];
+        if (devlink_take_dsbench(bench, sizeof bench)) dsbench_dev_run(bench);
+#endif
+        devlink_take_leave(); // nothing to leave here: kept, it closed the next game after its first frame
         char wanted[256];
         if (devlink_take_launch(wanted, sizeof(wanted))) {
             for (int i = 0; i < library.count; i++)
@@ -1673,6 +1933,24 @@ static bool pick_rom(char* out, size_t outLen) {
         } else if (touching) {
             touching = false;
             pd_library_touch(&library, 0, 0, false);
+        }
+        if (library.picked >= 0 && library.games[library.picked].console == PD_CONSOLE_DS) {
+            char dsPath[512];
+            rom_path(library.games[library.picked].file, dsPath, sizeof dsPath);
+            twl_remember(library.games[library.picked].file); // before the jump: the app closes with it
+            // Save files are sacred: TWiLight Menu++ is handed the save as it is, a copy kept first (as every start does).
+            char dsSave[560], dsBase[256];
+            if (ds_save_path(library.games[library.picked].file, dsSave, sizeof dsSave, dsBase, sizeof dsBase)) backup_save(dsBase, dsSave);
+            if (twl_launch(dsPath, library.notice, sizeof library.notice)) {
+                pd_library_played(&library, library.picked, (uint32_t) time(NULL));
+                write_cache();
+                twlJumped = true;
+                running = false;
+                break;
+            }
+            twl_remember(NULL);
+            library.picked = -1;
+            library.dirty = true;
         }
         if (library.picked >= 0) {
             // LOADING on both screens before the game is read: the draw thread shows a job a frame later, so a few.
@@ -1715,6 +1993,13 @@ static bool pick_rom(char* out, size_t outLen) {
         // The names the library worked out, kept for the next start (written between games, not every frame).
         if (cacheDirty && library.hashing < 0) write_cache();
         gpu_draw(false, 0);
+        {
+            static bool firstShown;
+            if (!firstShown) {
+                firstShown = true;
+                host_log("library: first frame on screen");
+            }
+        }
         devlink_after_frame();
     }
     page = library.page;
@@ -1743,7 +2028,9 @@ static void read_system_language(void) {
     pd_tr_set_system(lang == CFG_LANGUAGE_FR ? PD_LANG_FR : lang == CFG_LANGUAGE_DE ? PD_LANG_DE :
                      lang == CFG_LANGUAGE_IT ? PD_LANG_IT : lang == CFG_LANGUAGE_ES ? PD_LANG_ES :
                      // A US console's Portuguese is Brazil's (the app's ofLocale: pt-BR), a European one's Portugal's.
-                     lang == CFG_LANGUAGE_PT ? (region == CFG_REGION_USA ? PD_LANG_BR : PD_LANG_PT) : PD_LANG_EN);
+                     lang == CFG_LANGUAGE_PT ? (region == CFG_REGION_USA ? PD_LANG_BR : PD_LANG_PT) :
+                     lang == CFG_LANGUAGE_JP ? PD_LANG_JA : lang == CFG_LANGUAGE_KO ? PD_LANG_KO :
+                     lang == CFG_LANGUAGE_ZH || lang == CFG_LANGUAGE_TW ? PD_LANG_ZH : PD_LANG_EN);
 }
 
 static void writer_log(const char* line) {
@@ -1751,6 +2038,8 @@ static void writer_log(const char* line) {
 }
 
 int main(void) {
+    // An Old 3DS's 64 MB mode reads the game on demand: this thread's handler first (rom_pager.h; the others' come with them).
+    pager_thread_init();
     // First, while the heap is whole: the 32 MB every game is read into.
     bool arena = host_rom_arena_init();
     make_dirs();
@@ -1774,7 +2063,12 @@ int main(void) {
     if (host_is_new_3ds() && !envIsHomebrew())
         host_log("New 3DS CIA: asked for 124 MB, got %lu KiB (%s)", (unsigned long) osGetMemRegionSize(MEMREGION_APPLICATION) >> 10,
                  host_cia_short_of_memory() ? "LESS: a restart from HOME may get it" : "as asked");
-    if (!arena || host_rom_arena_size() < (32u << 20)) {
+    if (pager_active()) {
+        char report[256];
+        host_memory_report(report, sizeof report);
+        host_log("game read on demand: %lu KiB of it kept at most (armGBA / mGBA: games up to that size): %s",
+                 (unsigned long) pager_pool() >> 10, report);
+    } else if (!arena || host_rom_arena_size() < (32u << 20)) {
         char report[256];
         host_memory_report(report, sizeof report);
         if (!arena) host_log("no memory for the 32 MB game buffer: %s", report);
@@ -1808,6 +2102,7 @@ int main(void) {
     mcuHwcInit();
     ptmuInit(); // the battery's charge state (a bolt by the battery)
     devlink_start();
+    twl_restore();
     char file[256];
     while (pick_rom(file, sizeof(file))) {
         if (!run_game(file)) break;

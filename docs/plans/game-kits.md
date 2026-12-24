@@ -110,7 +110,8 @@ no scripts, no expressions, no plugins or native libraries, and no URLs the app 
 7. **No way in from the network.**
    - Kits come in only through the file picker, or by opening a `.pdkit` with the app (`LaunchActivity`'s rules: a
      size cap, never the app's own files).
-   - There's no in-app catalog, download, QR or link import.
+   - There's no catalog of players' kits, no download of them, no QR or link import. The only downloads are our own
+     signed kits ("Official kits", "Kit downloads").
    - Kits stay in the app's private `files/kits/`, are left out of the SETTINGS FILE and cloud sync, and only the
      player can delete them.
 
@@ -178,7 +179,8 @@ like `gamedata/`), but only our private key can sign one, and any change to a si
   hold the key.
   - The site lists a game with an official kit (the user's call, 2026-11-27): the APK runs it once the kit is in,
     so the site's rule holds. Its row says "with an official kit".
-- **Lifecycle.** A built-in config always wins over a kit for the same game. When a release adds the game, the
+- **Lifecycle.** A kit naming the exact ROM wins over the app's own support for it (since 1.7.1, the user's call: below,
+  "Kits for supported games"); a game code alone never takes over. When a release adds the game, the
   official kit gets a `retiredIn` version in the index, and the app drops the kit on that version. Official beats a
   player's kit by default; a player can still pick their own in PLAYS AS.
 - **Rules official kits keep.** An official kit is our support, under our own rules. It never matches a blocked game:
@@ -303,13 +305,19 @@ record shapes as new named readers, and raw ROM patches (inside the emulator, wi
   (`kits/official/hyper-emerald/`): drafted by `kit_draft.py`, its names tables found the same way, checked on a new
   game played headless (`hyper_emerald` fixture, `HyperEmeraldKitTest`). Staged by `publish_kits.py` into
   `build/kits/v1/`, not uploaded. EXPAND isn't in the kit: an in-place hack of retail gets it from `RetailEngine`'s
-  proof when that holds (not checked for this game).
+  proof when that holds (not checked for this game). Version 2 (2026-12-02) adds EN+QoL v2.0 (`[build.en-qol-2]`, Nn-Exe's
+  .hpatch over bugfix 2): bugfix 2's RAM word for word (every RAM pool word paired through the code before it), most ROM
+  tables moved and 1,326 species, each table found where bugfix 2's code sites now point; its names read from its ROM in
+  `HyperEmeraldKitTest` (no save of its own was made). Not yet published: `publish_kits.py` is the owner's. Version 3
+  (2026-12-13) adds the first 5.7 release (`[build.original]`, before its bugfixes): bugfix 2 less 318 bytes of trainer and
+  learnset move lists, every table where bugfix 2 has it and every RAM word in its code bugfix 2's; its names read from its
+  ROM in `HyperEmeraldKitTest`. Signing and upload are the owner's step.
 - **Feature switches** (2026-11-28): `[features]` (`KitFeatures`: `off`, and places `{ at, crc32 }` per feature,
   `[build.<name>.features]` too). `KitFeatureFinds` runs each finder the kit's way: off finds nothing, a place is checked
   by its CRC32 (32 bytes) and then by the finder's own shape there (`WildEncounters.findAt`, `InstantText.findAt`,
   `ReusableTms.findAt`, `HmFree.locateAt`, `ExpShare` / `LevelCap.find(at)`, `QuietPatches.findAt`,
   `PokemonCenter.findAt`), never searched elsewhere. `GameOptions.start(kit)` gets the kit's from the activity, only for
-  a game the kit reads (not one the app supports itself; a blocked game keeps them off). `kit_check.py` checks the table
+  a game the kit reads (since 1.7.1 also one the app supports, when a kit names it; a blocked game keeps them off). `kit_check.py` checks the table
   and the CRCs (`--place` prints one). `KitFeaturesTest` (retail Emerald / FireRed / Ruby: each place gives what the
   search does). Hyper Emerald needs none: the search finds the rest, and its own EXP code and reusable TMs are its own.
 - **DS kits** (2026-11-28): `engine` heartgold / platinum / black / black2, `revision`, `crc32` (no SHA-1: a DS cart
@@ -326,13 +334,104 @@ record shapes as new named readers, and raw ROM patches (inside the emulator, wi
 - **Tests**: `GameKitTest` (every built-in config read back as a kit, bad kits, signatures, RFC 8032), `OfficialKitIndexTest`,
   `KitWideTest`, app `GameKitFilesTest`; ui-preview `settings-game-kits*`.
 
+- **Kit downloads** (2026-12-06): the official kits shown where players look for them.
+  - **The catalog.** `scripts/kits_catalog.py` writes what each kit is (title, author, platform, builds with their
+    version names and hashes, the parts it maps past PARTY / BAG / BATTLE, `minApp`, `retiredIn`): into
+    `website/src/data/kits.json` (the site's list at build time, `make gen-check` fails while it's stale), and through
+    `publish_kits.py` as `catalog.json` beside the signed index on dl.pokedaisy.com/kits/v1/, with each signed file's
+    size and SHA-256. It isn't signed and doesn't need to be: it only names kits, and GET still goes through the signed
+    index and the kit's signature. (`OfficialKitIndex.read` refuses keys it doesn't know, so the titles couldn't go in
+    the index without breaking 1.7.0.)
+  - **The site.** `/kits/` (nav GAME KITS, `src/views/Kits.astro`): a card a kit, from kits.json, replaced in the browser
+    by `/api/kits/v1/kits.json` (the downloads function reads the bucket's catalog, `cleanCatalog`) when one was published
+    since the deploy. The homepage has a strip, the ROM check matches an unsupported ROM against the catalog (SHA-1 or
+    CRC32, in the browser) and offers WITH A KIT / DOWNLOAD THE KIT.
+  - **The app.** TOOLS > GAME KITS (`kitTools()`, NEW tag `KIT_DOWNLOADS`, opens Settings' GAME KITS page as a browser):
+    OFFICIAL KITS (the catalog, `OfficialKitCatalog` / `OfficialKitCatalogs`, 30 min cache) with GET / ADDED / UPDATE / OFF /
+    NEWER APP, then YOUR KITS. GET is `OfficialKitUpdater.getOne` (the signed index, then the kit's SHA-256 and
+    signature). A game's INFO matches an unsupported ROM against the catalog on the device and shows GET THE KIT.
+  - **Counting.** Every kit file goes through `pokedaisy.com/dl/kits/<id>-<n>.pdkit?via=site|app|auto` (functions'
+    `parseKitDownload`, 302 to the bucket): the site's DOWNLOAD THE KIT (`site`), the app's GET (`app`), OFFICIAL KITS:
+    AUTO (`auto`). Only the kit id and the way are counted (sharded `downloadCounts/<n>.kits.<id>.<via>`); count.json's
+    `kits` sums them, apart from the release total. The site's GA4 adds `kit_download` (kit id, where). The index itself
+    is still read straight from the bucket. The project hub reads count.json's `kits`.
+
+- **Kits for supported games, PC / FLY / USE, Boundless builds** (2026-12-06, for 1.7.1; the user's request: "load kit
+  for a game it already supports and also give game kits more options to support features like PC, FLY or bag USE").
+  - **Which wins.** A kit naming the exact ROM (SHA-1 / CRC32) wins over the app's own support, official or a player's:
+    the player added it and can turn it off in GAME KITS. The Poller's `sampleUntagged` tries `useKit` before anything
+    else (a blocked game too, as before) and clears the built-in reads' leftovers (`retailEngine`, `randomizedRom`,
+    `mappedText`); `CompanionSupport.verdict` and INFO show KIT for it; the activity passes the kit's `[features]`. EXPAND
+    keeps the app's own row (a kit's `[wide]` is used only for a CRC the app doesn't know).
+  - **PC / FLY / USE.** `[config.fieldItems]` is a record the kit spells out (`record = 'gen3_field_items'` in the schema;
+    KitConfigsGen's builders for FieldItemFns / PartyItemFns / PcFns / FlyFns / HealWarp, a `base` naming any table a
+    config uses, Epsilon Emerald's builds included). `KitFieldChecks` refuses one that isn't whole: a CRC per function
+    (the runtime checks zip functions with CRCs and would skip an unpaired one), functions in ROM, the RAM the app writes
+    in work RAM, small indexes, no `nativeMenu`. The runtime checks (`fieldItemCodeMatches`, `pcCodeMatches`,
+    `flyCodeMatches`) are unchanged and still run on every start. FREE FLIGHT stays by identity (`flightAllowed`).
+    `kit_check.py` checks the tables (and their CRCs on `--rom`, `--crcs` prints a list); `kit_draft.py` adds the retail
+    game's table with its ROM tables followed.
+  - **Boundless Black 2 builds.** A DS kit's `[boundless]` (`KitBoundless`: `base` a built-in build, then arm9Crc,
+    arm9Size and the table offsets) instead of `[ds]`, for code IMWE only: the one supported DS cart a kit can add to.
+    The activity puts the kit's build in `BoundlessBlack2.kitBuilds` (checked before `BUILDS` in `buildOf`) and its
+    ARM9 size on the native side (`pkNdsKitArm9` -> `pk_nds_set_kit_arm9` -> `pk_nds_field_set_kit_arm9`, BananaDS's copy
+    too); `gen5BoundlessConfig` makes a config for a ram shift no built-in build has, `isBoundless` goes by the extra
+    dex's magic. Other supported DS carts stay refused for `[ds]` (a port row over a US cart isn't what that cart is).
+  - **New builds without a kit** (2026-12-15, for 1.7.2): `BoundlessFinder` reads an unknown build's offsets off the
+    cart (docs/DEVELOPMENT.md's "Boundless Black 2, a build the app doesn't know"), and `scripts/boundless_kit.py` is
+    the same search writing a kit, for 1.7.1. `pkNdsKitArm9` takes the ARM9's offset too now.
+
+- **Kits for games that weren't possible** (2026-12-10, for 1.7.2; the user's request: extend kits so the games that
+  couldn't be kits can be). Each new section is proven by a real game written as a kit in `docs/game-kits/examples/`,
+  checked against the app's own support for it (`KitExamplesRomTest`, the ROMs needed); an older app refuses the new keys,
+  so a kit using them needs `minApp = '1.7.2'`.
+  - **`[names]` in any shape** (`KitNames`, `KitText`): names behind pointers or inside bigger records (species / move /
+    item strides and name offsets), base stats and move data of any record size, expansion's packed move u16, places
+    (`mapSections`: gRegionMapEntries' names and boxes) and `typeNames` (an id's type by the app's English name). Elite
+    Redux 2.65.5.2b and Journey's own names read as the app's generated tables do (an apostrophe aside: the app's tables
+    write ' or ’ by generator, a kit the ROM's own).
+  - **Names on any kind** (`kitOverlay`, ActiveTables): a kit's `HackText` used to reach only `fireRedHack` /
+    `emeraldHack`, so it did nothing on a kind with tables of its own (ELITE_REDUX, MARIOMON, GEN3_EVOLVED). The active
+    species / moves / items / types / places now merge base + the kit's overlay (a cache per base table and overlay).
+  - **`[map]`** (`KitMap`, `KitRegionMaps`): an Emerald-style region map screen from the ROM (tiles, tilemap, palette,
+    each LZ77 / smol / plain), drawn once by `RomArt.emeraldRegionMap` into `rom-art/regionmap/kit-<sha1>-<hash>.png`,
+    with its cursor grid as a `RegionLayout`; `activeRegionMapImages` / `activeRegionMap` take it first. Light Platinum+'s
+    and Super Mariomon 1.4.2's pictures equal RomArt's pixel for pixel, their grids the built-in ones.
+  - **`evoLayout` spelled out** (`KitNode.evoLayout`): `{ scheme, table, perMon, record, conditionsEnd, probeLevel }`.
+  - **`[cart] ownTables`** (DS, engine black, IRBO / IRAO rev 0): a Black / White hack on retail's header read with its
+    tables from the cart (`BlazeBlack.ownTables`, `kitCart`, which the activity sets for the kit's game): Blaze Black /
+    Volt White without their maker code.
+  - **The official kits for 1.7.1** (same day): Journey (`kits/official/journey/`, from 1.7.0), Boundless Black 2's
+    Overworld Encounters and Definitive Edition builds (`kits/official/boundless-black2/`, `[boundless]` over v1.0.9) and
+    Super Mariomon 1.4.2 (`kits/official/super-mariomon/`, over v1.5.1's records): `index.toml`'s `[minApp]` 1.7.1 for the
+    last two, all three `[retired]` in 1.7.2, which reads them itself. Not signed or published (the owner's).
+  - `kit_check.py` checks all of it (`[names]`' ranges and record bounds, `[map]`, `[cart]`, an inline evoLayout).
+  - Left out then: a GUIDE of its own and a FireRed-style map (both done 2026-12-15, below); a packed bag's own item list
+    (Elite Redux's) still is.
+- **The third round** (2026-12-15, for 1.7.2; what players asked for in the hub, and what was left over):
+  - **Moving a kit to a new build**: `scripts/kit_update.py` (README, "When the game gets a new build"; `--check` on every
+    pair of builds the app knows, `scripts/test_kit_update.py`). `BoundlessFinder` does it in the app for Boundless Black 2.
+  - **Battle** (`KitBattle`): the cursors (used only when the ROM's own code names the same two), gPartyMenu,
+    gEnemyParty, `shinyBelow` and `[battle]`: one-press picks, the POKéMON switch, shiny marks, SHINY ODDS.
+  - **Field** (`KitFieldChecks`): the TM screen, FLASH and TRADE EVOS beside the PC, FLY and USE, each behind its CRCs.
+  - **Guide** (`KitGuide`): `[guide]`'s bosses (NEXT BOSS, LEVEL CAP) and `guide.txt`'s pages, the author shown first.
+    `scripts/kit_trainers.py` drafts the bosses.
+  - **Layouts spelled out** (`KitNode`, `KitLayoutChecks`): the party and battle records, the PC, wild records and odds. A
+    layout that reads past its record is refused.
+  - **FireRed-style maps** (`KitScreensMap`, `scripts/kit_map.py`), several screens and all.
+  - **iPhone and iPad** match kits by the same code as Android (`KitMatch`), DS kits too.
+  - **Linux, Windows, Mac and Switch** read GBA kits in C: `3ds/core/pd_kit.c` (the same caps and refusals as `KitToml`),
+    its fields, bases and records generated by `make gamedata` from `gamedata/targets/3ds.toml`
+    (`pd_kit_fields_gen.h`, so they can't drift from what the port reads), the files by `linux/kit_files.c`, hooked up in
+    `libretro/pd_libretro.c`'s `kit_setup` before BEST EFFORT. Tests: `make -C 3ds test-kit [ROM_DIR=...] [SAN=1]` (every
+    GBA kit in the repo on its ROM and fixtures against the port's own reading), `linux/test_kit_files.py`. Left out
+    there: DS kits, the guide and bosses, `[features]` places, USE / GIVE / TAKE on a Pokémon, the OFFICIAL tag, fetching and updating. A
+    removed game's kit is refused there (`pd_blocked_crc`, the list `BlockedGames.kt` makes: `3ds/core/pd_blocked.h`).
+
 **Not done (follow-ups):**
-- The website's game list and ROM check don't show official kits yet: the site only deploys with a release, so showing a
-  kit published in between needs the ROM check to read `kits/v1/index.toml` in the browser (R2 CORS) and the index to
-  carry each game's title and hashes.
-- Spelling out new layouts (WildLayout, BattleMonLayout, SaveBank, bag layouts) as tables; a kit names the built-in
-  ones for now.
-- The 3DS / Linux companion reading kits; Game Boy kits; DS hacks edited in place under a cart the app reads (they run as
-  that cart already; their own tables, like Renegade Platinum's, need code per hack).
+- Packed bags (Elite Redux's owned bits, Quetzal's BAG3 / BAG4) spelled out; a kit names the built-in ones.
+- On the desktop: DS kits, a kit's guide, and a page to see and turn off kits. The 3DS version reads none.
+- Game Boy kits; DS hacks edited in place under a cart the app reads (they run as that cart already; their own tables,
+  like Renegade Platinum's, need code per hack).
 - The site's legal page paragraph (with the flag going): we don't host or list other people's kits; they're the player's
   and their author's responsibility.
